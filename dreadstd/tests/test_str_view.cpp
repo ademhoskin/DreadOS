@@ -14,10 +14,13 @@
 #include <dreadstd/unit.hpp>
 #include <dreadstd/widths.hpp>
 
+#include <utility>
+
 #include "death.hpp"
 #include <doctest/doctest.h>
 
 using dreadstd::is_default_constructible_v;
+using dreadstd::is_same_v;
 using dreadstd::is_trivially_copyable_v;
 using dreadstd::Result;
 using dreadstd::String;
@@ -30,6 +33,8 @@ using dreadstd::usize;
 
 namespace
 {
+using std::declval;
+
 /// Three bytes with no terminator: a view is a pointer and a count, and the
 /// array's extra byte is not part of the view.
 constexpr char ABC[] = "abc";
@@ -111,6 +116,8 @@ static_assert(VIEW_ABC.size() == usize{3});
 static_assert(VIEW_ABC.data() == ABC, "the view keeps the pointer it was given");
 static_assert(VIEW_ABC[usize{0}] == 'a', "operator[] is the byte at the index");
 static_assert(VIEW_ABC[usize{2}] == 'c');
+static_assert(is_same_v<decltype(declval<StrView const>()[usize{0}]), u8>,
+              "operator[] reads a byte as u8, whatever the target's char signedness");
 
 // ---------------------------------------------------------------------------
 // Bytes, not characters
@@ -267,6 +274,18 @@ static_assert(!(StrView{&HIGH_BYTE, usize{1}} < StrView{&LOW_BYTE, usize{1}}));
 // And an ordering, not merely a comparison: 0x80 sorts after 0x01 in both directions
 // of the pair above, which is the definition of a total order over bytes.
 static_assert(static_cast<u8>(HIGH_BYTE) == 0x80, "the byte really is 0x80");
+
+// A high-bit byte read through the value API is 0xFF, and `bytes()` aliases the same
+// storage. `bytes()` cannot be constant-evaluated -- its pointer comes from a
+// `reinterpret_cast` -- so this half is a run-time test.
+TEST_CASE("operator[] and bytes() read a high-bit byte as 0xFF")
+{
+    char raw[2] = {static_cast<char>(0xFF), '\0'};
+    StrView const view{raw};
+    CHECK(view.operator[](usize{0}) == u8{0xFF});
+    CHECK(view.bytes().size() == view.size());
+    CHECK(view.bytes()[usize{0}] == u8{0xFF});
+}
 
 // ---------------------------------------------------------------------------
 // String<N>: capacity, and the terminator it maintains

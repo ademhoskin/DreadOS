@@ -18,6 +18,14 @@
 /// **Both hold bytes, not characters.** Neither type decodes UTF-8, counts code points or knows
 /// what a character is. `String::c_str` is the one place a NUL ends the value, and it says so.
 ///
+/// **Storage is `char`, the value API is `u8`.** A literal is a `char[]`, so the storage and the
+/// raw pointers (`data`, `begin`, `end`, `c_str`) stay `char const*` and stay `constexpr`; that is
+/// the literal and C-interop boundary. Everything that reads a byte as a value — `operator[]`,
+/// `find`, `bytes()` and the byte-taking `String::push_back` — speaks `u8`, so a `char` whose
+/// signedness the target chooses can never sign-extend into a comparison or an arithmetic result.
+/// Comparisons here already compared unsigned bytes; this makes that the type, not a cast at each
+/// call site.
+///
 /// @unc Neither type requires a terminator, and
 /// nothing here knows whether `data()` points at a byte that is still alive: a view of a dead
 /// buffer is accepted, because a lifetime is not something this type can see (design §5.7). A
@@ -120,14 +128,24 @@ public:
         return m_data.data() + m_data.size();
     }
 
+    /// @return the same storage, read as unsigned bytes
+    /// @note Not `constexpr`, unlike the accessors around it: the pointer is reached through a
+    /// `reinterpret_cast`, which a constant expression cannot contain. The view aliases the
+    /// literal or buffer `data()` points at, so it is valid exactly as long as that storage is.
+    [[nodiscard]] auto bytes() const noexcept -> Span<u8 const>
+    {
+        return Span<u8 const>(reinterpret_cast<u8 const*>(m_data.data()), m_data.size());
+    }
+
     /// @param index the byte index
-    /// @return the byte, copied out; the view is read-only, so there is nothing to write through it
+    /// @return the byte as an unsigned value, copied out; the view is read-only, so there is
+    /// nothing to write through it
     /// @pre `index < size()`
     /// @warning Unchecked: no branch. Use `first`/`last`/`substr` when the bound is not already
     /// proven.
-    [[nodiscard]] constexpr auto operator[](usize index) const noexcept -> char
+    [[nodiscard]] constexpr auto operator[](usize index) const noexcept -> u8
     {
-        return m_data[index];
+        return static_cast<u8>(m_data[index]);
     }
 
     /// @param pos the first byte to include
@@ -179,7 +197,7 @@ public:
         }
         for (usize i = 0; i < prefix.size(); ++i)
         {
-            if (m_data[i] != prefix[i])
+            if (static_cast<u8>(m_data[i]) != prefix[i])
             {
                 return false;
             }
@@ -187,15 +205,15 @@ public:
         return true;
     }
 
-    /// @param needle the byte to look for
+    /// @param needle the byte to look for, as an unsigned value
     /// @return the index of the first occurrence, or `StrViewError::NotFound`
     /// @note Linear, and no sentinel: the "not there" answer is an error arm a caller cannot read
     /// as an index.
-    [[nodiscard]] constexpr auto find(char needle) const noexcept -> Result<usize, StrViewError>
+    [[nodiscard]] constexpr auto find(u8 needle) const noexcept -> Result<usize, StrViewError>
     {
         for (usize i = 0; i < m_data.size(); ++i)
         {
-            if (m_data[i] == needle)
+            if (static_cast<u8>(m_data[i]) == needle)
             {
                 return Result<usize, StrViewError>::ok(i);
             }
@@ -238,8 +256,8 @@ private:
     usize const common = lhs.size() < rhs.size() ? lhs.size() : rhs.size();
     for (usize i = 0; i < common; ++i)
     {
-        auto const left  = static_cast<u8>(lhs[i]);
-        auto const right = static_cast<u8>(rhs[i]);
+        u8 const left  = lhs[i];
+        u8 const right = rhs[i];
         if (left != right)
         {
             return left < right;
@@ -303,13 +321,13 @@ public:
     /// @param value the byte to append, which may be `'\0'`
     /// @return success, or `StringError::Full` when `k_capacity` bytes are already stored
     /// @post on failure nothing was written and the string is unchanged
-    [[nodiscard]] constexpr auto push_back(char value) noexcept -> Result<Unit, StringError>
+    [[nodiscard]] constexpr auto push_back(u8 value) noexcept -> Result<Unit, StringError>
     {
         if (m_size == k_capacity)
         {
             return Result<Unit, StringError>::err(StringError::Full);
         }
-        bytes()[m_size] = value;
+        bytes()[m_size] = static_cast<char>(value);
         ++m_size;
         bytes()[m_size] = '\0';
         return Result<Unit, StringError>::ok(Unit{});
@@ -328,7 +346,7 @@ public:
         }
         for (usize i = 0; i < text.size(); ++i)
         {
-            bytes()[m_size + i] = text[i];
+            bytes()[m_size + i] = static_cast<char>(text[i]);
         }
         m_size          += text.size();
         bytes()[m_size]  = '\0';

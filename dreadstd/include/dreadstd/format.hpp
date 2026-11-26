@@ -170,7 +170,7 @@ constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, T valu
     Span<char> const out{buffer, ARGUMENT_BUFFER_SIZE};
     for (usize i = 0; i < word.size(); ++i)
     {
-        out[position + i] = word[i];
+        out[position + i] = static_cast<char>(word[i]);
     }
     length = static_cast<char>(position + word.size());
 }
@@ -196,7 +196,7 @@ constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, StrVie
     Span<char> const out{buffer, ARGUMENT_BUFFER_SIZE};
     for (usize i = 0; i < text.size(); ++i)
     {
-        out[position + i] = text[i];
+        out[position + i] = static_cast<char>(text[i]);
     }
     length = static_cast<char>(position + text.size());
 }
@@ -343,7 +343,7 @@ constexpr auto format_to(S& sink, StrView format, Args const&... args) noexcept 
     usize literal_start = 0;
     for (usize i = 0; i < format.size(); ++i)
     {
-        char const byte = format[i];
+        u8 const byte = format[i];
         if (byte == '{')
         {
             if (i + 1 >= format.size() || format[i + 1] != '}')
