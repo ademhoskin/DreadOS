@@ -1,0 +1,15 @@
+# Build output: presets, ISOs, serial logs, gate state, benchmark rows.
+build/
+
+# Nix
+/result
+/result-*
+
+# Editor / tool caches
+.cache/
+.direnv/
+compile_commands.json
+
+# OCaml harness build and editor state
+dreadtools/_build/
+dreadtools/.merlin

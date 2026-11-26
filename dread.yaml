@@ -1,0 +1,14 @@
+# DreadheadOS host configuration.
+#
+# Every knob that depends on the machine, the network layout or the deployment
+# lives here, not in C++. The tools read this file from the repository root.
+#
+# An environment variable, when set, overrides the matching key. That is for a
+# one-off run, not for a permanent change: edit this file instead.
+
+# The kernel boot matrix and the interactive runner (`dread qemu`, `dread
+# matrix`, `dread bench`, `just run`).
+qemu:
+  binary: qemu-system-x86_64
+  memory: 2G
+  smp: 4

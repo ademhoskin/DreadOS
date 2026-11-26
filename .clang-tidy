@@ -1,0 +1,79 @@
+---
+# No NOLINT is ever allowed in this repository. If a check is wrong here, it is
+# excluded below with the reason written above the exclusion.
+Checks:
+  - "-*"
+  - "bugprone-*"
+  - "cert-*"
+  - "clang-analyzer-*"
+  - "cppcoreguidelines-*"
+  - "misc-*"
+  - "modernize-*"
+  - "performance-*"
+  - "readability-*"
+  # Pointer arithmetic, reinterpret_cast and unions are the job in a kernel:
+  # MMIO windows, descriptor rings, frame headers and register overlays.
+  - "-cppcoreguidelines-pro-bounds-pointer-arithmetic"
+  - "-cppcoreguidelines-pro-type-reinterpret-cast"
+  - "-cppcoreguidelines-pro-type-union-access"
+  - "-cppcoreguidelines-avoid-magic-numbers"
+  - "-cppcoreguidelines-avoid-non-const-global-variables"
+  - "-cppcoreguidelines-macro-usage"
+  # The kernel defines __stack_chk_guard and the mem* family on purpose; the
+  # reserved-identifier rule would flag the names the ABI requires.
+  - "-bugprone-reserved-identifier"
+  - "-cert-dcl37-c"
+  - "-cert-dcl51-cpp"
+  # Types are written on the left (AGENTS.md naming), and i/n are the loop
+  # counters the design uses in the datapath.
+  - "-modernize-use-trailing-return-type"
+  - "-readability-identifier-length"
+  # Include hygiene has its own cheaper gate; this check needs a full include
+  # graph and noisily disagrees with freestanding headers.
+  - "-misc-include-cleaner"
+  # Hardware constants are named by the datasheet, not by a magic-number rule
+  # that would force a constant per register field.
+  - "-readability-magic-numbers"
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(kernel|user)/.*'
+FormatStyle: file
+CheckOptions:
+  - key: readability-identifier-naming.NamespaceCase
+    value: lower_case
+  - key: readability-identifier-naming.ClassCase
+    value: CamelCase
+  - key: readability-identifier-naming.StructCase
+    value: CamelCase
+  - key: readability-identifier-naming.EnumCase
+    value: CamelCase
+  - key: readability-identifier-naming.EnumConstantCase
+    value: CamelCase
+  - key: readability-identifier-naming.FunctionCase
+    value: lower_case
+  - key: readability-identifier-naming.VariableCase
+    value: lower_case
+  - key: readability-identifier-naming.ParameterCase
+    value: lower_case
+  - key: readability-identifier-naming.MemberCase
+    value: lower_case
+  - key: readability-identifier-naming.MemberPrefix
+    value: "m_"
+  # A public member of an aggregate is data, not hidden state: a `Point{int x,
+  # int y}` or a config struct has no invariant for a class to protect, so it
+  # takes no `m_`. Private members keep the prefix through MemberPrefix above.
+  - key: readability-identifier-naming.PublicMemberCase
+    value: lower_case
+  - key: readability-identifier-naming.PublicMemberPrefix
+    value: ""
+  - key: readability-identifier-naming.ClassConstantCase
+    value: CamelCase
+  - key: readability-identifier-naming.ClassConstantPrefix
+    value: "k_"
+  - key: readability-identifier-naming.ConstexprVariableCase
+    value: UPPER_CASE
+  - key: readability-identifier-naming.TypeAliasCase
+    value: CamelCase
+  - key: readability-identifier-naming.TypedefCase
+    value: CamelCase
+  - key: readability-identifier-naming.MacroDefinitionCase
+    value: UPPER_CASE

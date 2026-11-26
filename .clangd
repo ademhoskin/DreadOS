@@ -1,0 +1,10 @@
+# clangd reads the kernel preset's compile database. `just configure-debug`
+# creates it; `just tidy` uses the same one.
+#
+# The Nix compiler wrapper injects the standard library at invocation time, so
+# those paths never reach the database. The devshell exports them through
+# CPLUS_INCLUDE_PATH (see flake.nix); start the editor from `nix develop`.
+CompileFlags:
+  CompilationDatabase: build/debug
+Diagnostics:
+  UnusedIncludes: Strict

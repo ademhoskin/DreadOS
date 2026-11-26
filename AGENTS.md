@@ -1,0 +1,131 @@
+# DreadheadOS — working agreement
+
+The global two-lane agreement applies here. This file adds what is specific to this
+repository. Read [`docs/design.md`](docs/design.md) before arguing about the what.
+
+## Priorities
+
+In this order, and the order is the tie-break:
+
+1. **Correctness.** No UB, no silent truncation, no unchecked failure path reachable
+   from a device, a packet or the shell. A fast wrong answer is a bug.
+2. **Latency and throughput.** No allocation, no sleeping lock, no formatted output and
+   no syscall on the datapath. Measure before optimizing; a claim without a number or a
+   gate is a comment.
+3. **Simplicity.** No abstraction with one caller, no framework, no dependency that
+   saves ten lines. Simplicity yields to the two above, never the reverse.
+
+The datapath is not "the fast path" because it is high priority. It is the fast path
+because it runs on an isolated CPU that takes no tick, no IPI and no interrupt.
+
+## Division of labour
+
+**The user writes the kernel.** Boot, arch, memory management, scheduler, drivers, the
+network stack, syscalls — the logic and the invariants are the user's. A header or
+function shape is a design decision, not a chore.
+
+**Agents write the boilerplate.** Concretely:
+
+- test suites, fixtures, expected-value tables, the QEMU harness
+- build plumbing: `CMakeLists.txt`, `CMakePresets.json`, `justfile`, linker script,
+  ISO tooling, CI files, clang-format/tidy config
+- generated artifacts and data tables (ACPI table dumps, checksum tables)
+- mechanical work: renames, formatting, include hygiene, doc tables
+
+Not boilerplate, do not hand to an agent: the concurrency model, the allocator, the
+scheduler, the ring shape, the packet path, anything that decides a trade-off.
+
+## The red → green split
+
+1. **Agree the spec.** Signature, semantics, context rules (which lock, which context,
+   may it sleep, may it allocate), and the proof command. Written down before anything
+   runs.
+2. **Agent writes the tests from the spec, not from the code.** They start red.
+3. **User implements until green**, and may change the spec — in which case the tests are
+   re-derived, not patched.
+4. **The gate runs, then the commit.** Agents do not commit and do not update status.
+
+If the user is implementing, do not implement in parallel.
+
+## Gates
+
+Intended names; `just check` depends on all of them except the nightly lanes.
+
+```sh
+just check          # host tests, fmt, tidy, kernel-flag compile, nm -u, no ctors
+just test-host      # native tests for arch-free code, seconds
+just test-qemu      # boot matrix, debug + release, serial assertions
+just test-shape     # -icount forwarding budget, deterministic
+just bench-latency  # wakeup jitter and forward rate; KVM nightlies
+just iso            # Limine hybrid ISO
+just run            # QEMU with the ISO, local loop
+```
+
+A claim without a gate is a comment. Budgets are numbers in `docs/benchmarks.md` or a
+`tests/budgets/*.txt`, never adjectives.
+
+## Kernel code rules
+
+- Freestanding: no libc, no C++ standard library, no exceptions, no RTTI, no
+  `operator new`, no TLS, no global constructors. In the kernel build every TU compiles
+  with `-ffreestanding -fno-exceptions -fno-rtti -mno-red-zone -mcmodel=kernel
+  -mgeneral-regs-only`. The arch-free sources compile hosted, without the kernel flag
+  set, for the host tier.
+- The kernel defines exactly these and nothing else may be undefined: `memcpy`,
+  `memmove`, `memset`, `memcmp`, `__stack_chk_fail`, `__stack_chk_guard`.
+  `-mstack-protector-guard=global` is mandatory; the default canary is TLS-based.
+  The `mem*` TU compiles with `-fno-builtin`.
+- `arch/x86_64/` is the only place with inline assembly, MSRs, port I/O and control
+  registers. Anything else must also compile hosted and carry a host test.
+- The datapath never allocates, never takes a `Mutex`, never faults, never formats.
+  A `Spinlock` section is bounded and contains no calls except leaf helpers.
+- A per-CPU pointer is only valid inside a `preempt_guard`.
+- No 128-bit division, no VLAs, no recursion past a documented bound, no virtual call on
+  the packet path.
+- **No `NOLINT`, ever.** If a check is wrong here, exclude it in `.clang-tidy` with the
+  reason written above the exclusion.
+- C++23, clang 23 from the devshell, 100 columns, Allman braces, pointers left.
+- A `using` declaration goes at the narrowest scope that covers all of that name's uses
+  in the file: inside the single function body that needs it, in the enclosing namespace
+  block when several functions there need it, and at file scope only when the name is
+  used across more than one namespace block. Headers spell names fully qualified and
+  never write `using namespace`.
+- Naming: `snake_case` functions and variables, `PascalCase` types/concepts/enumerators,
+  `m_` members, `k_` member constants, `SCREAMING_SNAKE_CASE` namespace-scope
+  `constexpr`, `namespace dread::...` closed with `}  // namespace dread`.
+- Every primitive states what it does **not** catch.
+
+## Harness code rules
+
+The CI harness is not kernel code, and the freestanding C++ rules above do not
+apply to it.
+
+- OCaml 5.4.1, built with dune from `dreadtools/`. Libraries come from the pinned
+  devshell; there is no opam and no vendored OCaml dependency.
+- `ocamlformat` is mandatory and pinned by `dreadtools/.ocamlformat`;
+  `dune build @fmt` is part of `just fmt-check`.
+- The binary contract is unchanged: dune builds
+  `dreadtools/_build/default/bin/dread.exe`, `dreadtools/tools/bridge.sh <preset>`
+  installs it at `build/<preset>/dread`, and the exit codes stay `0` pass
+  (including `SKIP`), `1` fail, `2` usage, `78` missing prerequisite.
+- `compile_commands.json` omits the include directories the nix cc-wrapper
+  injects, so `clang-tidy` is not wrapped and the harness probes the compiler's
+  own search list. That probe needs the devshell, which is why `just tidy` runs
+  under `nix develop`.
+
+## Where things live
+
+- `docs/design.md` — the why, the decisions, the milestones, the open questions.
+- `docs/tasks.md` — the only status source. Do not mirror status elsewhere.
+- `docs/benchmarks.md` — recorded numbers, the machine they were recorded on, and what
+  each gate's threshold is. Re-record, do not widen.
+- `dreadtools/` — the OCaml CI harness: gate table, QEMU, benchmark parsing.
+- `kernel/tests/` — in-kernel self-tests, run in the QEMU tier only.
+- `tests/host/` — native tests, run on every commit.
+
+## Never
+
+- Commit, push, tag or open a PR unless asked.
+- Run destructive commands or rewrite history without explicit confirmation.
+- Claim a rate, a latency or a correctness property that no gate verified.
+- Put secrets in files, logs, docs or commits.
