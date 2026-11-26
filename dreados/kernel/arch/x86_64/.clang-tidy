@@ -1,0 +1,12 @@
+---
+# clang-tidy cannot see that an inline asm output operand writes its variable, so
+# misc-const-correctness reports "can be declared const" on every port, MSR and TSC
+# read. Those live in this directory; the check stays on everywhere else.
+InheritParentConfig: true
+Checks: "-misc-const-correctness"
+CheckOptions:
+  # The stack protector emits these names itself; renaming them breaks the link.
+  - key: readability-identifier-naming.GlobalVariableIgnoredRegexp
+    value: "^__stack_chk_(guard|fail)$"
+  - key: readability-identifier-naming.FunctionIgnoredRegexp
+    value: "^__stack_chk_(guard|fail)$"
