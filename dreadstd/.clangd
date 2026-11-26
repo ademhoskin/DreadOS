@@ -1,0 +1,41 @@
+# clangd configuration for dreadstd.
+#
+# This file is the bridge between the build and the editor. clangd reads it
+# from the directory of the file being edited, walking upward, so it applies to
+# everything under the repo root.
+---
+CompileFlags:
+  # CMake writes compile_commands.json into build/ (see CMakePresets.json).
+  # Pointing at it explicitly rather than relying on clangd's upward search
+  # means a stale database elsewhere can never shadow it.
+  #
+  # Nothing is added with `Add:`. The build's flags ARE the editor's flags; any
+  # flag listed here would be one the build does not use, which is how the
+  # editor starts reporting diagnostics the gate does not.
+  CompilationDatabase: build
+
+Index:
+  # Build the background index so cross-file navigation works in a
+  # header-only library, where there is no single obvious translation unit.
+  Background: Build
+
+Diagnostics:
+  UnusedIncludes: Strict
+  MissingIncludes: Strict
+  # No ClangTidy block here on purpose. The check list lives in .clang-tidy
+  # so that the exact same configuration drives both clangd and the
+  # clang-tidy CLI -- a check that only fires in the editor is not a gate.
+  # Listing checks in both places is how the two drift apart.
+
+InlayHints:
+  Designators: true
+  ParameterNames: true
+  DeducedTypes: true
+  BlockEnd: true
+
+Hover:
+  ShowAKA: true
+
+Completion:
+  AllScopes: true
+  HeaderInsertion: IWYU

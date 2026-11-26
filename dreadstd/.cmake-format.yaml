@@ -1,0 +1,7 @@
+# cmake-format / cmake-lint configuration for dreadstd.
+#
+# The project's line width is 100 everywhere (see .clang-format); the tools'
+# default of 80 produces a wall of warnings on lines that are fine. Indentation
+# is 4 spaces to match the C++ in this repo.
+line_width: 100
+tab_size: 4

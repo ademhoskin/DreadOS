@@ -1,0 +1,204 @@
+# dreadstd code style.
+#
+# C++26. Allman braces, type-oriented pointers, east const, 4/100.
+---
+Language: Cpp
+# clang-format 22 has no `c++23`/`c++26` enum value -- naming one is a hard
+# config error. `Latest` tracks whatever the installed toolchain knows.
+Standard: Latest
+
+# ---------------------------------------------------------------- geometry
+ColumnLimit: 100
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ContinuationIndentWidth: 4
+ConstructorInitializerIndentWidth: 4
+
+# ------------------------------------------------------------------ braces
+# Allman: every opening brace gets its own line. (Pairs with
+# AllowShortFunctionsOnASingleLine: None -- see the "short things" section.)
+BreakBeforeBraces: Allman
+
+# --------------------------------------------------------- types and names
+# Type-oriented, not name-oriented: the `*` binds to the type.
+#   int* p;
+# DerivePointerAlignment is off so one stray `int *p` cannot silently flip
+# the style for a whole file.
+PointerAlignment: Left
+DerivePointerAlignment: false
+
+# East const: `T const&`, not `const T&`. Note the trap -- `Right` is the
+# east-const setting despite reading like "the wrong side".
+QualifierAlignment: Right
+SpaceAroundPointerQualifiers: Default
+
+# Declarations only: these attrs are always followed by the thing they
+# annotate, so no space is wanted after the closing `]]`.
+AttributeMacros:
+    - __capability
+
+# ----------------------------------------------------------- concepts (C++23)
+# requires-clauses are the heart of a verified library, so they get their
+# own line and real indentation rather than being crammed inline.
+BreakBeforeConceptDeclarations: Always
+IndentRequiresClause: true
+RequiresClausePosition: OwnLine
+RequiresExpressionIndentation: OuterScope
+AllowShortCompoundRequirementOnASingleLine: true
+
+# ------------------------------------------------------------- short things
+# None, not InlineOnly: a single-line body would contradict Allman.
+AllowShortFunctionsOnASingleLine: None
+AllowShortLambdasOnASingleLine: Inline
+AllowShortBlocksOnASingleLine: Never
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+AllowShortNamespacesOnASingleLine: false
+
+# ------------------------------------------------------------- whitespace
+SpaceBeforeParens: Custom
+SpaceBeforeParensOptions:
+    AfterControlStatements: true
+    AfterForeachMacros: true
+    AfterFunctionDeclarationName: false
+    AfterFunctionDefinitionName: false
+    AfterIfMacros: true
+    AfterNot: false
+    AfterOverloadedOperator: false
+    AfterPlacementOperator: true
+    # `requires (P<T>)` -- the space separates keyword from clause.
+    AfterRequiresInClause: true
+    AfterRequiresInExpression: false
+    BeforeNonEmptyParentheses: false
+
+SpaceAfterTemplateKeyword: false      # template<typename T>
+SpaceBeforeCtorInitializerColon: true
+SpaceBeforeInheritanceColon: true
+SpaceBeforeRangeBasedForLoopColon: true
+SpaceInEmptyBraces: Never
+SpaceAfterCStyleCast: false
+SpaceAfterLogicalNot: false
+SpacesInAngles: Leave                 # required: `>>` must close two templates
+SpacesInContainerLiterals: false
+SpacesInSquareBrackets: false
+SpacesBeforeTrailingComments: 2
+
+# --------------------------------------------------------------- alignment
+# Assignments aligned -- a block of related bindings reads as a table.
+# Declarations deliberately NOT aligned: type names vary wildly in length
+# and the result is noise, not structure.
+AlignConsecutiveAssignments:
+    Enabled: true
+    AcrossEmptyLines: false
+    AcrossComments: true
+    AlignCompound: true
+    AlignFunctionDeclarations: false
+    AlignFunctionPointers: false
+    PadOperators: true
+AlignConsecutiveDeclarations:
+    Enabled: false
+AlignConsecutiveMacros:
+    Enabled: true
+    AcrossEmptyLines: true
+    AcrossComments: true
+    AlignCompound: false
+    AlignFunctionDeclarations: false
+    AlignFunctionPointers: false
+    PadOperators: false
+AlignConsecutiveBitFields:
+    Enabled: true
+    AcrossEmptyLines: false
+    AcrossComments: true
+
+AlignAfterOpenBracket: Align
+AlignOperands: Align
+AlignArrayOfStructures: Right
+AlignEscapedNewlines: Left
+AlignTrailingComments:
+    Kind: Always
+    OverEmptyLines: 0
+    AlignPPAndNotPP: true
+
+# ---------------------------------------------------------------- binaries
+BreakBinaryOperations: RespectPrecedence
+BreakBeforeBinaryOperators: None
+BreakBeforeTernaryOperators: true
+BreakStringLiterals: true
+BreakAdjacentStringLiterals: true
+
+# ---------------------------------------------------------------- comments
+ReflowComments: true
+CommentPragmas: '^ NOLINT|^ clang-format|^ dreadstd:'
+MaxEmptyLinesToKeep: 1
+KeepEmptyLines:
+    AtEndOfFile: false
+    AtStartOfBlock: true
+    AtStartOfFile: true
+
+# --------------------------------------------------------------- structure
+# Brace every single-statement body. A dangling-else mistake in verified
+# code is a soundness bug, and this makes it impossible for free.
+InsertBraces: true
+RemoveParentheses: ReturnStatement
+RemoveSemicolon: false
+
+# Leave, not Always: `Always` injects a blank line between every member and
+# turns a tight interface into sprawl. Blank lines are the author's call.
+SeparateDefinitionBlocks: Leave
+EmptyLineBeforeAccessModifier: Always
+EmptyLineAfterAccessModifier: Never
+
+# Flush access modifiers with a flat namespace body: `public:` sits at
+# column 0 and namespace contents get no extra indent. In a header-heavy
+# library this saves a level on nearly every line.
+AccessModifierOffset: -4
+IndentAccessModifiers: false
+NamespaceIndentation: None
+FixNamespaceComments: true
+ShortNamespaceLines: 0
+CompactNamespaces: false
+WrapNamespaceBodyWithEmptyLines: Never
+
+# `dread style` orders a using block by the imported name, not by the
+# qualified path clang-format sorts on, so leaving using blocks untouched
+# keeps the two gates from fighting.
+SortUsingDeclarations: false
+
+# ---------------------------------------------------------------- includes
+# Three blocks: our headers, the standard library, everything else.
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeCategories:
+    - Regex: '^<dreadstd/'
+      Priority: 1
+    - Regex: '^<[a-z_]+>$'             # <concepts>, <span>, <expected>, ...
+      Priority: 2
+    - Regex: '.*'
+      Priority: 3
+IncludeIsMainRegex: '(_test)?$'
+
+# ---------------------------------------------------------------- literals
+IntegerLiteralSeparator:
+    Binary: 4
+    Decimal: 3
+    Hex: 0
+    BinaryMinDigits: 9
+    DecimalMinDigits: 5
+    HexMinDigits: 0
+NumericLiteralCase:
+    Prefix: Lower
+    HexDigit: Upper
+    ExponentLetter: Lower
+    Suffix: Lower
+
+# ------------------------------------------------------------------ misc
+PenaltyBreakBeforeMemberAccess: 150
+PenaltyBreakAssignment: 2
+PenaltyBreakComment: 300
+PenaltyBreakString: 1000
+PenaltyExcessCharacter: 1000000
+LineEnding: LF
+InsertNewlineAtEOF: true

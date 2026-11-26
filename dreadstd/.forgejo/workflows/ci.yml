@@ -1,0 +1,20 @@
+# The gate, on every push to main and every pull request.
+#
+# `runs-on: self-hosted` because the runner is registered on the same machine as
+# the forge, where nix and the devshell are already cached: a container per job
+# would rebuild the toolchain. The job is the same `just check` you run locally,
+# so "green in CI" and "green here" cannot mean different things.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: just check
+        run: nix develop --command just check

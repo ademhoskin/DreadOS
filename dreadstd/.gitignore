@@ -1,0 +1,62 @@
+# Git ignores for dreadstd.
+#
+# Rule of thumb: anything the build, the test suite, the doc generator, or the
+# editor can regenerate from committed sources is ignored. What is committed is
+# sources, config, and lockfiles -- nothing else.
+
+# --- generated hook ---------------------------------------------------------
+# `just hooks` installs the compiled review binary here; the recipe is the source.
+/.githooks/pre-push
+
+# --- C++ build ------------------------------------------------------------
+# CMake with the Ninja generator puts every object, binary, and generated file
+# under build/ (see CMakePresets.json). `just clean` removes it. The sanitizer
+# presets have their own trees so a checkpoint of the release build never mixes
+# sanitizer objects into the binary the tests ship with.
+/build/
+/build-ubsan/
+/build-asan/
+/build-rescope-*/
+
+# --- clangd / editor caches ----------------------------------------------
+# `.clangd` (the config) is committed; `.cache/` is clangd's regenerated index.
+/.cache/
+
+# --- generated compile database ------------------------------------------
+# CMake writes the real file to build/compile_commands.json; `just cc` symlinks
+# it at the root for tools that only look in the working directory. It holds
+# machine-specific absolute paths, so it is build output, not source.
+/compile_commands.json
+
+# --- docs -----------------------------------------------------------------
+# Doxygen output lands under build/docs (covered by /build/); this is the
+# warnings file the docs workflow writes and then checks.
+doxygen-warnings.txt
+
+# --- local agent settings -------------------------------------------------
+# Shared config belongs in .claude/settings.json; the .local file is
+# machine-specific.
+.claude/settings.local.json
+
+# --- OS / editor cruft ----------------------------------------------------
+.DS_Store
+*.swp
+*~
+# Obsidian writes these into the vault if you open the repo as one.
+/.obsidian/
+/.trash/
+
+# --- local scratch --------------------------------------------------------
+# A locally built compiler binary, kept in the working tree only.
+/g26
+
+# Obsidian vault state in any subdirectory.
+**/.obsidian/
+
+# --- JetBrains / CLion ---------------------------------------------------
+/.idea/
+
+# --- lean -----------------------------------------------------------------
+# Compiler output from the proof modules, not sources.
+*.olean
+.lake/

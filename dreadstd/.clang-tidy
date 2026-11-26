@@ -1,0 +1,119 @@
+---
+# clang-tidy for dreadstd.
+#
+# Philosophy: catch defects, not enforce a style guide. Formatting is
+# clang-format's job. A check earns its place here only if it catches a bug
+# that would otherwise ship, or a pessimization that would otherwise cost
+# cycles. Anything that merely expresses a preference is out.
+#
+# cppcoreguidelines is excluded AS A GROUP, deliberately. It is written for
+# application code and actively fights library code:
+#
+#   pro-bounds-pointer-arithmetic   bans `p[i]` -- the core operation of
+#                                   every container and view in a stdlib
+#   pro-type-reinterpret-cast       bans the cast a hash function, an arena,
+#                                   or a verified memory model needs
+#   avoid-c-arrays                  fights the raw buffers we are literally
+#                                   implementing
+#   avoid-magic-numbers             noise on bit-manipulation constants
+#   owning-memory / gsl::owner      dogmatic, and gsl is not a dependency
+#   pro-bounds-array-to-pointer-decay
+#                                   fires on every span construction
+#
+# The handful of checks in that group which genuinely catch defects are
+# re-enabled individually at the bottom. Those are worth keeping.
+
+# Checks: defect catchers and pessimizations only.
+#
+# The value is one comma-separated string. Every `#` comment MUST live above
+# this key, not inside the folded scalar: a block scalar has no comments, so a
+# `#` line is literal text, and the commas inside that text silently split the
+# list and disable every exclusion that follows. That is exactly what happened
+# here -- every exclusion below the first comment was dead.
+#
+#   bugprone  : noisy on ordinary correct code
+#       -bugprone-easily-swappable-parameters
+#       -bugprone-multi-level-implicit-pointer-conversion
+#       -bugprone-implicit-widening-of-multiplication-result
+#       -bugprone-branch-clone
+#       -bugprone-signal-handler
+#
+#   modernize : the pedantic tail, dropped as agreed. Note that
+#       modernize-use-trailing-return-type is NOT dropped: trailing return
+#       types are wanted, so it stays enabled (see CheckOptions).
+#       -modernize-avoid-c-arrays
+#       -modernize-use-auto
+#       -modernize-return-braced-init-list
+#       -modernize-use-nodiscard
+#       -modernize-use-std-print
+#           the benchmark prints with printf on purpose: <print> is a hosted
+#           header, and a measurement tool should not grow a dependency that
+#           may not exist in the toolchain it is measuring against
+#
+#   performance: keep the group, drop the pedantic tail.
+#       -performance-enum-size
+#       -performance-avoid-endl
+#
+#   portability: -portability-avoid-pragma-once conflicts with the mandated
+#       `#pragma once` style (AGENTS.md). It has no fix-it and would demand
+#       include guards, so it reports a policy conflict, not a defect.
+#
+#   cppcoreguidelines: group excluded above; the genuine defect catchers are
+#       re-enabled individually below.
+Checks: >-
+    -*,
+    bugprone-*,
+    performance-*,
+    readability-identifier-naming,
+    portability-*,
+    modernize-*,
+    -bugprone-easily-swappable-parameters,
+    -bugprone-multi-level-implicit-pointer-conversion,
+    -bugprone-implicit-widening-of-multiplication-result,
+    -bugprone-branch-clone,
+    -bugprone-signal-handler,
+    -modernize-avoid-c-arrays,
+    -modernize-use-auto,
+    -modernize-return-braced-init-list,
+    -modernize-use-nodiscard,
+    -modernize-use-std-print,
+    -performance-enum-size,
+    -performance-avoid-endl,
+    -portability-avoid-pragma-once,
+    cppcoreguidelines-pro-type-const-cast,
+    cppcoreguidelines-pro-type-cstyle-cast,
+    cppcoreguidelines-rvalue-reference-param-not-moved,
+    cppcoreguidelines-virtual-class-destructor,
+    cppcoreguidelines-slicing,
+    cppcoreguidelines-no-malloc
+
+# Header-only library, so headers ARE the product. Analyzing them is the
+# whole point; without this, clang-tidy only ever sees the .cpp files that
+# include them.
+HeaderFilterRegex: '.*'
+
+# Let clang-tidy's fixits follow the project style rather than its own.
+FormatStyle: file
+
+# Every diagnostic from project code is an error. The zero-warning property is
+# a claim in AGENTS.md; this is what enforces it. Third-party headers stay out
+# of the report via --header-filter in the justfile, not via this setting.
+WarningsAsErrors: '*'
+
+CheckOptions:
+    # Signed/unsigned narrowing is a real bug source, so make it loud.
+    bugprone-narrowing-conversions.WarnOnIntegerToFloatingPointNarrowingConversion: true
+
+    # dreadstd models raw resources on purpose, so a few of these need room.
+    # (Nothing here yet -- add as the library grows.)
+
+    # Modernize should not suggest changes we have deliberately rejected.
+    modernize-use-default-member-init.UseAssignment: false
+
+    # Types are PascalCase (AGENTS.md). Only the three type cases are enforced:
+    # functions, variables and the Rust-style aliases already follow the
+    # convention, and switching every case on would flag historic names that
+    # are not worth a rename.
+    readability-identifier-naming.ClassCase: CamelCase
+    readability-identifier-naming.StructCase: CamelCase
+    readability-identifier-naming.UnionCase: CamelCase

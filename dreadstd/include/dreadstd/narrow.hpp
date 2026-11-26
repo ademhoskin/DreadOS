@@ -1,0 +1,100 @@
+#pragma once
+
+/// @file narrow.hpp
+/// @brief Checked and unchecked conversions between integer widths.
+///
+/// `narrow<T>` returns the value or `NarrowError::OutOfRange`; `narrow_cast<T>` is `static_cast`
+/// whose name says so. C++ spells value-preserving and value-destroying conversions alike, and in a
+/// kernel the second is how a length becomes a buffer overrun. Both take `Integer`, so `bool` and
+/// character types are refused: a character is a code unit, its width a question of encoding.
+///
+/// @unc No conversion here is bound to a destination width by
+/// the type: `narrow<u8>(x)` returns a `Result<u8, NarrowError>`, so forgetting
+/// the `has_value()` is caught by `[[nodiscard]]`, but `narrow_cast<u8>` is a
+/// `static_cast` with a longer name and truncates silently -- that is its
+/// purpose, and nothing checks that the caller's range proof was real. Neither
+/// form accepts an enum or a pointer: widths only, and going through an integer
+/// to reach a pointer is `bit_cast`'s job, not this header's.
+
+#include <dreadstd/detail/limits.hpp>
+#include <dreadstd/detail/traits.hpp>
+#include <dreadstd/nums.hpp>
+#include <dreadstd/result.hpp>
+#include <dreadstd/widths.hpp>
+
+namespace dreadstd
+{
+/// Why a narrowing conversion failed.
+enum class NarrowError : u8
+{
+    OutOfRange  ///< the value is not representable in the destination type
+};
+
+/// Converts `value` to `To` when the value survives the conversion.
+///
+/// @tparam To the destination integer type
+/// @tparam From the source integer type, deduced
+/// @param value the value to convert
+/// @return the converted value, or `NarrowError::OutOfRange` when `value` is
+/// not representable in `To`
+/// @note Every comparison is made in a 64-bit type wide enough to hold both
+/// operands, so no intermediate conversion can wrap and turn a failure into a
+/// success.
+template<Integer To, Integer From>
+[[nodiscard]] constexpr auto narrow(From value) noexcept -> Result<To, NarrowError>
+{
+    if constexpr (is_same_v<To, From>)
+    {
+        return Result<To, NarrowError>::ok(static_cast<To>(value));
+    }
+    else if constexpr (is_unsigned_v<To>)
+    {
+        if constexpr (!is_unsigned_v<From>)
+        {
+            if (value < From{})
+            {
+                return Result<To, NarrowError>::err(NarrowError::OutOfRange);
+            }
+        }
+        if (static_cast<u64>(value) > static_cast<u64>(detail::max_value<To>()))
+        {
+            return Result<To, NarrowError>::err(NarrowError::OutOfRange);
+        }
+        return Result<To, NarrowError>::ok(static_cast<To>(value));
+    }
+    else
+    {
+        if constexpr (is_unsigned_v<From>)
+        {
+            if (static_cast<u64>(value) > static_cast<u64>(detail::max_value<To>()))
+            {
+                return Result<To, NarrowError>::err(NarrowError::OutOfRange);
+            }
+        }
+        else
+        {
+            if (static_cast<i64>(value) < static_cast<i64>(detail::min_value<To>()) ||
+                static_cast<i64>(value) > static_cast<i64>(detail::max_value<To>()))
+            {
+                return Result<To, NarrowError>::err(NarrowError::OutOfRange);
+            }
+        }
+        return Result<To, NarrowError>::ok(static_cast<To>(value));
+    }
+}
+
+/// Converts `value` to `To` with `static_cast` semantics.
+///
+/// @tparam To the destination integer type
+/// @tparam From the source integer type, deduced
+/// @param value the value to convert
+/// @return the converted value, truncated modulo `2^width(To)` when it does not
+/// fit, and adjusted by the sign representation when either type is signed
+/// @warning Not value-preserving. Reach past it only when the range has already
+/// been proven, and prefer `narrow` where that proof is not written down.
+template<Integer To, Integer From>
+[[nodiscard]] constexpr auto narrow_cast(From value) noexcept -> To
+{
+    return static_cast<To>(value);
+}
+}  // namespace dreadstd

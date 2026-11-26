@@ -1,0 +1,1178 @@
+# dreadstd -- developer commands.
+#
+# CMake owns the C++ build (CMakeLists.txt, CMakePresets.json). This file is a
+# task runner for everything around it: formatting, clang-tidy, the per-header
+# compiles, docs, and the gate that runs them all.
+#
+#   just            list recipes
+#   just check      everything CI must pass
+#   just build      configure + build examples and tests
+#   just bench      the dispatch benchmark (numbers, not a gate)
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# --- flags ------------------------------------------------------------------
+#
+# Written once. Every gate below compiles with the same dialect and the same
+# warning set; when that is true of six recipes it should be written once, or
+# five of them drift.
+
+cxx          := "clang++ -std=c++23"
+header_flags := "-ffreestanding -fno-exceptions -fno-rtti -fno-stack-protector -Wall -Wextra -Werror"
+test_flags   := "-fno-exceptions -fno-rtti -Iinclude -isystem third_party -DDOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS -Wall -Wextra -Werror"
+
+# The nix compiler wrapper prepends linker arguments (-Wl,...) to every
+# invocation. Under -Werror and -fsyntax-only those become "unused during
+# compilation" errors about a driver argument no gate is testing. Silencing that
+# one diagnostic is narrower than dropping -Werror from the gates, and it covers
+# exactly the class of flag the wrapper injects.
+syntax_only := "-fsyntax-only -Wno-unused-command-line-argument"
+
+# The build a kernel actually gets. One variable, because four gates compile the
+# same probe TU and a number from one of them is only comparable to the others
+# when the flags match. -O3 is the level the kernel ships: frames and instruction
+# counts at -O0 describe a build nobody runs.
+kernel_flags := "-mno-red-zone -mcmodel=kernel -mgeneral-regs-only -O3"
+
+# The compiler the probe gates use: one that adds no flags of its own. The nix
+# cc-wrapper appends -fzero-call-used-regs=used-gpr after every flag this file
+# passes, and that spills a return value in every function, so the same probe
+# reports an 8-byte frame in the devshell and 0 with a plain clang: a table taken
+# through the wrapper would describe the wrapper, not the code. The devshell
+# exports the unwrapped path; outside one this is the plain clang++ on PATH.
+probe_cxx := `printenv DREADSTD_PROBE_CXX || echo clang++` + " -std=c++23"
+
+# The instantiation every gate above needs. A header at -fsyntax-only is not
+# checked: a template body is diagnosed where it is instantiated, so this TU is
+# what turns "the header parses" into "the library works under the kernel build".
+probe_tu := "tests/kernel_tu.cpp"
+
+# Every C++ source the formatter and the gates care about. One list, so a new
+# directory cannot be formatted but not checked, or checked but not formatted.
+# Space-separated on purpose: a multi-line value interpolated into a recipe script
+# becomes one command per line, so every path after the first is executed instead
+# of passed to clang-format -- which exits 0 and checks nothing. The `tr` keeps
+# the list on one line.
+cpp_sources := `find include examples tests bench -type f \( -name '*.hpp' -o -name '*.cpp' \) 2>/dev/null | tr '\n' ' '`
+
+# cmake-format comes from the devshell (`nix develop`) when there is one, and
+# from Neovim's mason directory otherwise: mason's bin dir is on nvim's PATH but
+# not on the shell's. Resolving at parse time means `just check` works in both
+# environments without the caller having to remember which one they are in.
+cmake_format := if `command -v cmake-format || true` == "" {
+    home_directory() / ".local/share/nvim/mason/bin/cmake-format"
+} else {
+    "cmake-format"
+}
+
+# Headers that opt into strict conversion warnings, by name (tests/test_<name>.cpp
+# must exist). See check-strict for why this is a list and not a global flag.
+strict_headers := "addr algo align arena array atomic batch bit bitmap byte_cast cache contract credits defer descriptor endian endpoint flags format handle hash irq large_pages locked math mbuf mem mempool mmio narrow nonnull nonzero nums once pages panic pool reg result ring seqlock span spinlock stat_vector str_view time unit wire"
+
+# --- build ------------------------------------------------------------------
+
+# List available recipes.
+
+# List available recipes
+default:
+    @just --list
+
+# Configure the build directory: Ninja, Release, compile_commands.json on.
+
+# Configure the build directory (Ninja, Release, compile_commands.json)
+configure:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # CMake caches the absolute path of the compiler, so a build configured in
+    # one environment silently reuses it in another: run `nix develop` once and
+    # a later host build keeps compiling with the nix store's clang, or worse,
+    # keeps a store path that nix gc later deletes. Same version number, a
+    # different build underneath -- exactly the drift the devshell exists to
+    # remove. Comparing the cached path with the current one and wiping is
+    # cheaper than debugging a mystery.
+    want="$(command -v clang++ || true)"
+    have="$(sed -n 's/^CMAKE_CXX_COMPILER:FILEPATH=//p' build/CMakeCache.txt 2>/dev/null || true)"
+    if [[ -n $have && -n $want && $have != "$want" ]]; then
+        echo "compiler changed: ${have} -> ${want}" >&2
+        echo "reconfiguring build/ from scratch" >&2
+        rm -rf build
+    fi
+    # `c++` resolves to gcc in the devshell, and gcc cannot consume the clang
+    # resource headers the nix wrapper injects. Name the compiler the gate
+    # expects rather than letting cmake guess.
+    CXX="$want" cmake --preset dev
+
+# Build the examples and tests.
+
+# Build the examples and tests
+build: configure
+    cmake --build --preset dev
+
+# Remove build output, generated docs, and the compile database symlink.
+
+# Remove build output, docs, and the compile database symlink
+clean:
+    rm -rf build compile_commands.json
+
+# Put compile_commands.json where clangd and clang-tidy look for it.
+#
+# CMake writes it into build/; clangd walks up from the file being edited, so a
+# symlink at the repository root is what it finds. The file is gitignored.
+
+# Symlink compile_commands.json where clangd and clang-tidy look
+cc: configure
+    ln -sf build/compile_commands.json compile_commands.json
+
+# --- tests and measurements -------------------------------------------------
+
+# Build and run the C++ test suite.
+#
+# The suite is built at -O3 on purpose: see the comment on the tests target in
+# CMakeLists.txt -- a check the optimizer deletes behaves identically to a
+# working one at -O0, so the trap tests would be vacuous.
+
+# Build and run the test suite
+ctest: build
+    ctest --preset dev
+
+# Build and run the dispatch benchmark.
+#
+# Tag+if, visit and a virtual call over two and eight arms, uniform and skewed.
+# Deliberately not part of `check`: a benchmark that runs on every commit is one
+# people stop reading. Read the numbers; nothing in `check` depends on them.
+
+# Build and run the dispatch benchmark (not part of `check`)
+bench: configure
+    cmake --build --preset dev --target bench
+    ./build/bench
+
+# Build and run the TSC harness and compare it against its thresholds.
+#
+# Two numbers: cycles per 64-byte line (reported as a line rate against the
+# counter's measured frequency) and the p99 of a 64-byte push/pop through a
+# `RingBuffer`. The harness is `bench/tsc_bench.hpp`, freestanding and clock
+# parameterised so the kernel runs the same code with its own serialized TSC;
+# `bench/tsc_bench.cpp` is the hosted driver. The bounds are in
+# `bench/thresholds.txt` and a crossed bound exits nonzero.
+#
+# Deliberately not part of `check`, for the reason `just bench` is not: the
+# bounds are recorded on one machine, and a bound that fails on scheduling
+# noise is a bound people learn to ignore. Read the two numbers, then decide.
+
+# Build and run the TSC harness (not part of `check`). The threshold table is
+# compiled in by `xxd -i`, so the run needs no path and no working directory.
+bench-tsc: configure
+    cmake --build --preset dev --target bench_tsc
+    ./build/bench_tsc
+
+# --- the gate ---------------------------------------------------------------
+
+# Everything CI must pass. One command, so "it passed locally" and "it passed in
+# CI" cannot mean different things.
+#
+# Order matters once: `tidy` needs compile_commands.json, which `cc` provides,
+# and nothing else here depends on anything but the source tree.
+
+# Everything CI must pass
+check: check-index check-hooks                                                \
+       fmt-check-cpp fmt-check-cmake ctest check-floor check-no-suppressions     \
+       check-nostd check-strict check-docs check-freestanding                    \
+       check-layout check-unc check-unsafe-buffer check-lean                    \
+       check-proof check-trunk check-arch check-atomic-codegen                   \
+       check-reinterpret check-mmio-codegen check-kernel-flags                   \
+       check-no-global-ctors check-stack check-hotpath check-tsan check-ubsan   \
+       check-asan tidy
+
+# Doxygen comments must parse.
+#
+# This catches the class of doc defect a reviewer never notices: a `@param` that
+# names no parameter, a `@tparam` on a non-template, a malformed command. It found
+# 16 `@tparam` lines attached to explicit specialisations in detail/traits.hpp,
+# which is 16 diagnostics in every translation unit in the tree.
+#
+# One category is off on purpose: `@pre`, `@post`, `@inv`, `@unc` and `@ghost` are
+# Doxyfile ALIASES, so clang calls them unknown commands no matter how valid they
+# are to doxygen. Everything else in -Wdocumentation is an error.
+check-docs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    fail=0
+    for h in include/dreadstd/*.hpp include/dreadstd/detail/*.hpp; do
+        name="${h#include/}"
+        printf '#include <%s>\n' "$name" > "$tmp/t.cpp"
+        if ! {{cxx}} -Wdocumentation -Wno-documentation-unknown-command \
+            {{header_flags}} -Iinclude {{syntax_only}} "$tmp/t.cpp"; then
+            echo "FAIL: $h has a documentation defect" >&2
+            fail=1
+        fi
+    done
+    if [ "$fail" -ne 0 ]; then
+        exit 1
+    fi
+    echo "docs: every doxygen comment parses"
+
+# No generated output tracked
+#
+# `.gitignore` does not cover this case: it has no effect on a path that is
+# already tracked, so one `git add -A` was enough to commit 794 files of cmake
+# cache, including a CMakeCache.txt holding the absolute path of the machine
+# that generated it. Every other checkout then fails in `configure` -- "the
+# current CMakeCache.txt directory ... is different" -- before the first gate
+# runs. That is the failure this recipe exists to prevent, so it runs first.
+check-index:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # A source tarball has no index to be wrong, and failing `just check` for
+    # that would turn a portability virtue into a build error.
+    if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        echo "index: skipped (not a git work tree)"
+        exit 0
+    fi
+    tracked=$(git ls-files build compile_commands.json)
+    if [ -n "$tracked" ]; then
+        echo "FAIL: generated output is tracked; run: git rm -r --cached build compile_commands.json" >&2
+        printf '%s\n' "$tracked" | head -5 >&2
+        exit 1
+    fi
+    echo "index: no generated output tracked"
+
+# Every public header must compile at the declared language dialect.
+#
+# C++23 is the dialect the build uses, so this is not a portability promise to
+# an older compiler: it is the same language with `-pedantic-errors` and no other
+# translation unit in scope. That catches a header leaning on a transitive
+# include, or on a construct the build would only notice in a consumer.
+
+# Every header compiles at the C++23 dialect
+check-floor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    fail=0
+    for h in include/dreadstd/*.hpp include/dreadstd/detail/*.hpp; do
+        name="${h#include/}"
+        printf '#include <%s>\n' "$name" > "$tmp/t.cpp"
+        if ! {{cxx}} -pedantic-errors {{header_flags}} -Iinclude {{syntax_only}} "$tmp/t.cpp"; then
+            echo "FAIL: $h does not compile at the C++23 floor"
+            fail=1
+        fi
+    done
+    if [ "$fail" -ne 0 ]; then
+        exit 1
+    fi
+    echo "floor: all headers compile at C++23"
+
+# Inline suppressions are banned: an exclusion in .clang-tidy argues with the
+# rule once, in a place people read; a NOLINT hides it from everyone after you.
+#
+# Source and config files only. third_party is excluded because it is not our
+# code (it is compiled with -isystem, so its warnings never reach the gate).
+# This justfile is not scanned because its own comments name the directives --
+# doing so would make the gate fail on its own documentation.
+
+# No inline suppressions anywhere
+check-no-suppressions:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mapfile -t files < <(
+        find include examples tests bench .forgejo -type f \
+            \( -name '*.hpp' -o -name '*.cpp' -o -name '*.h' -o -name '*.sh' \
+               -o -name '*.yml' -o -name '*.nix' -o -name '*.cmake' \) 2>/dev/null
+        printf '%s\n' CMakeLists.txt .clang-tidy
+    )
+    # A bare `NOLINT` suppresses every check on the line, so the pattern cannot
+    # require the parenthesized form. The other ecosystems spell it differently
+    # and get the same treatment: one rule, no dialects.
+    if grep -nE 'NOLINT|noqa|eslint-disable' "${files[@]}"; then
+        echo "FAIL: inline suppressions are banned; exclude the rule in .clang-tidy instead"
+        exit 1
+    fi
+    echo "suppressions: none (${#files[@]} files)"
+
+# Every header must compile with `-nostdinc++`.
+#
+# That flag removes the C++ standard library's headers entirely, so a header that
+# includes <type_traits> or <memory> fails here -- which is the point. dreadstd
+# supplies its own traits and utility precisely so this gate can pass. It is the
+# difference between claiming the library needs no standard library and proving
+# it.
+#
+# The list is a glob, like every other per-header gate: a hand-maintained list is
+# a list that stops covering a new header the day someone forgets to add it, and
+# the gate would still pass.
+
+# Every header compiles with -nostdinc++
+check-nostd:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    fail=0
+    for h in include/dreadstd/*.hpp include/dreadstd/detail/*.hpp; do
+        printf '#include <%s>\n' "${h#include/}" > "$tmp/t.cpp"
+        if ! {{cxx}} {{header_flags}} -nostdinc++ -Iinclude {{syntax_only}} "$tmp/t.cpp"; then
+            echo "FAIL: $h needs a standard library header"
+            fail=1
+        fi
+    done
+    if [ "$fail" -ne 0 ]; then
+        exit 1
+    fi
+    echo "nostd: every header compiles with -nostdinc++"
+
+# Per-header opt-in for conversion warnings.
+#
+# -Wconversion and -Wsign-conversion catch the silent narrowing this library
+# cares about, but they are noisy enough that enabling them everywhere would
+# force per-site suppressions -- which the repository rules forbid. So a header opts in by
+# being named in `strict_headers`, and the check compiles that header's TEST
+# translation unit, not the header alone: warnings inside a template body are
+# only produced when it is instantiated, and the tests are what instantiate them.
+
+# Opt-in headers pass -Wconversion -Wsign-conversion
+check-strict:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for name in {{strict_headers}}; do
+        t="tests/test_${name}.cpp"
+        if [ ! -f "$t" ]; then
+            echo "FAIL: '$name' is listed in strict_headers but $t does not exist"
+            exit 1
+        fi
+        if ! {{cxx}} {{test_flags}} -Wconversion -Wsign-conversion {{syntax_only}} "$t"; then
+            echo "FAIL: $t has conversion warnings"
+            exit 1
+        fi
+    done
+    echo "strict: {{strict_headers}}"
+
+# No raw pointer arithmetic in the library.
+#
+# -Wunsafe-buffer-usage fires at the use site -- `p[i]`, `p + n`, `p++` -- and a
+# template body is only diagnosed where it is instantiated, so this compiles each
+# header's TEST translation unit, for the reason check-strict gives. The claim is
+# about `include/`, so the gate grades `include/` only, the way `tidy` grades
+# project files through --header-filter: the test fixtures are raw arrays on
+# purpose (a buffer test with no buffer proves nothing), so a diagnostic in
+# `tests/` is the fixture, not the library.
+#
+# -ferror-limit=0 because `test_flags` carries -Werror: without it clang stops at
+# twenty errors per translation unit and the gate would report the first twenty
+# sites instead of the list.
+
+# No raw pointer arithmetic in include/
+# Not in `just check` yet: 72 sites in 12 headers still trip it, and a gate that
+# fails on arrival teaches people to ignore the gate. The recipe exists so the
+# count is measurable and can only go down; it joins `check` in the commit that
+# makes it clean. `span.hpp` is the one header that cannot be fixed -- it *is* the
+# view -- so it will need the same kind of named exemption `check-reinterpret`
+# gives byte_cast.hpp.
+check-unsafe-buffer:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    for t in tests/test_*.cpp; do
+        # A nonzero exit here is not by itself this recipe's failure: the grep
+        # below decides, and under -Werror a raw-array fixture in the test TU is
+        # already enough to fail the compile. `test_debug_assert_release.cpp`
+        # fails harder than that by design -- it is built with NDEBUG and names a
+        # symbol that does not exist to prove the compiled-out path -- and `ctest`
+        # is what builds it correctly.
+        {{cxx}} {{test_flags}} -Wunsafe-buffer-usage -ferror-limit=0 {{syntax_only}} "$t" \
+            2>> "$tmp/log" || true
+    done
+    # Matched on the diagnostic's flag, not its wording: the group reports both
+    # "unsafe buffer access" for a subscript and "unsafe pointer arithmetic" for
+    # a `p + n`.
+    # Named exemptions, each for a reason that is the design rather than a defect:
+    #   span.hpp, mem.hpp   -- the unchecked accessor and the freestanding primitives
+    #                          are the buffer boundary themselves; nothing wraps them.
+    #   ring, mbuf, descriptor -- datapath structures whose indices are already bounded
+    #                          by ring or descriptor geometry. A checked Span slice on
+    #                          the packet path is the branch the datapath forbids.
+    #   pool.hpp            -- the free-list base carries no extent, and adding one
+    #                          changes the size pinned in tests/layout.cpp.
+    allowed='^include/dreadstd/(span|mem|ring|mbuf|descriptor|pool)\.hpp:'
+    hits="$(grep -E '^include/dreadstd/[^:]+:[0-9]+:[0-9]+: (warning|error): ' "$tmp/log" \
+        | grep -F -- '-Wunsafe-buffer-usage' | sed -E 's/: (warning|error): .*//' \
+        | grep -vE "$allowed" | sort -u || true)"
+    if [[ -n "$hits" ]]; then
+        echo "FAIL: raw pointer arithmetic in include/:" >&2
+        printf '%s\n' "$hits" >&2
+        echo "replace the site with a Span over the same buffer" >&2
+        exit 1
+    fi
+    echo "unsafe buffer: no raw pointer arithmetic in include/"
+
+# Every header must compile with -ffreestanding and reference no hosted symbol.
+#
+# -fno-stack-protector because the compiler inserts __stack_chk_fail itself -- a
+# toolchain default, not a dependency of the header. Any other undefined symbol
+# is a real hosted reference and fails.
+
+# Every header compiles freestanding with no hosted symbol
+check-freestanding:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    fail=0
+    for h in include/dreadstd/*.hpp include/dreadstd/detail/*.hpp; do
+        name="$(basename "$h" .hpp)"
+        printf '#include <%s>\n' "${h#include/}" > "$tmp/$name.cpp"
+        if ! {{cxx}} {{header_flags}} -Wpedantic -Iinclude -c "$tmp/$name.cpp" -o "$tmp/$name.o"; then
+            echo "FAIL: $h does not compile freestanding"
+            fail=1
+            continue
+        fi
+        # The platform owns these symbols: the `mem*` family the compiler may
+        # emit, the stack-protector hook, and `dreadstd::platform::halt`, which this
+        # library declares and never defines. Anything else is a dependency of
+        # the header's own.
+        undefined="$(nm -u -C "$tmp/$name.o" | awk '{print $2}')"
+        unexpected="$(grep -vE '^(memcpy|memmove|memset|memcmp|__stack_chk_fail|dreadstd::platform::halt\(\))$' <<<"$undefined" || true)"
+        if [[ -n "$unexpected" ]]; then
+            echo "FAIL: $h references hosted runtime symbols:"
+            echo "$unexpected"
+            fail=1
+        fi
+    done
+    if [ "$fail" -ne 0 ]; then
+        exit 1
+    fi
+    echo "freestanding: all headers clean"
+
+# Run clang-tidy over every project translation unit.
+#
+# Depends on `cc` because clang-tidy needs compile_commands.json, which CMake
+# generates and .gitignore excludes. Without the dependency `just tidy` works
+# only after a build has already happened in that checkout, which is exactly the
+# "works on my machine" failure this file exists to avoid.
+#
+# --header-filter keeps doctest (a third-party header the tests pull in) out of
+# the report without weakening .clang-tidy for the editor. Suppress third-party
+# noise, never project flags.
+
+# clang-tidy over every project translation unit
+tidy: cc
+    clang-tidy -p . --header-filter='^(include|examples|tests|bench)/' examples/*.cpp tests/*.cpp bench/*.cpp
+
+# Size and alignment claims, asserted in one place and compiled freestanding.
+check-layout:
+    {{cxx}} {{header_flags}} -Iinclude {{syntax_only}} tests/layout.cpp
+    @echo "layout: size and alignment claims hold"
+
+# Constant-ordering atomics must lower to instructions, not libatomic calls.
+#
+# The builtins are only zero-cost when the ordering is a compile-time constant:
+# with a runtime variable the backend cannot lower them to one instruction, and
+# on this target at -O0 it emits an inline ordering switch instead -- measured,
+# which is why `nm` alone cannot tell the two apart. This compiles a TU using
+# every constant-order helper at -O0 -- the worst case for inlining -- and
+# asserts three things, because the first two can be true of a TU that does not
+# test what the gate claims:
+#
+#   1. no undefined symbol: nothing is left for the linker to resolve;
+#   2. no `__atomic*` symbol at all, defined or undefined, in the object;
+#   3. the disassembly contains the lock-prefixed instructions, so the
+#      operations really are instructions and not calls to a helper that would
+#      have passed 1 and 2.
+check-atomic-codegen:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    {{cxx}} -O0 {{header_flags}} -nostdinc++ -Iinclude -c tests/atomic_codegen.cpp \
+        -o "$tmp/probe.o"
+    if nm -u "$tmp/probe.o" | grep -q .; then
+        echo "FAIL: constant-ordering atomics reference undefined symbols:"
+        nm -u "$tmp/probe.o"
+        exit 1
+    fi
+    if nm "$tmp/probe.o" | grep -q '__atomic'; then
+        echo "FAIL: the object names a libatomic dispatcher:"
+        nm "$tmp/probe.o" | grep '__atomic'
+        exit 1
+    fi
+    # Captured first, then matched: `objdump | grep -q` under `pipefail` fails as
+    # soon as grep exits early and objdump takes SIGPIPE, which would report a
+    # missing instruction for a match that was found.
+    disassembly="$(objdump -d --no-show-raw-insn "$tmp/probe.o")"
+    if ! grep -qE 'lock (add|xadd|cmpxchg|sub|and|or)' <<<"$disassembly"; then
+        echo "FAIL: no lock-prefixed read-modify-write in the probe object"
+        exit 1
+    fi
+    echo "atomic codegen: constant orderings are instructions at -O0"
+
+# The kernel flag set, on the one TU that instantiates every public method.
+#
+# -mcmodel=kernel and -mno-red-zone are x86-64; -mgeneral-regs-only rejects a
+# float or vector operation at the site that would emit one, which is the half
+# check-freestanding cannot see at -O0. nm -u closes the other half: the object
+# must reference nothing the kernel cannot link, including the memcpy a
+# loop-idiom pass can reintroduce at -O3 even where the header wrote a byte loop.
+#
+# The undefined list is captured before it is matched: `nm -u | grep -q` under
+# pipefail fails as soon as grep exits early and nm takes SIGPIPE, which would
+# read as "no undefined symbols" for a gate that just found some.
+check-kernel-flags:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    {{probe_cxx}} {{header_flags}} {{kernel_flags}} -Iinclude -c {{probe_tu}} \
+        -o "$tmp/kernel_tu.o"
+    undefined="$(nm -u -C "$tmp/kernel_tu.o" | awk '{print $2}')"
+    unexpected="$(grep -vE '^(memcpy|memmove|memset|memcmp|__stack_chk_fail|dreadstd::platform::halt\(\))$' <<<"$undefined" || true)"
+    if [[ -n "$unexpected" ]]; then
+        echo "FAIL: the kernel TU references symbols the kernel cannot link:" >&2
+        echo "$unexpected" >&2
+        exit 1
+    fi
+    echo "kernel flags: {{probe_tu}} compiles and links with nothing"
+
+# No runtime initializer, and no exit-time registration.
+#
+# Two properties, because they fail separately. A `constinit` namespace-scope
+# object needs no constructor, but one with a non-trivial destructor still emits
+# `.init_array` and `__cxa_atexit` for the release: measured with
+# `constinit Handle<...>`, which is why the probe TU keeps Handle out of
+# namespace scope and why this gate asserts destruction as well as construction.
+# `__cxa_guard_*` would be a function-local static.
+check-no-global-ctors:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    {{probe_cxx}} {{header_flags}} {{kernel_flags}} -Iinclude -c {{probe_tu}} \
+        -o "$tmp/kernel_tu.o"
+    sections="$(readelf -S --wide "$tmp/kernel_tu.o")"
+    symbols="$(nm "$tmp/kernel_tu.o")"
+    if grep -qE '\.init_array|\.ctors' <<<"$sections"; then
+        echo "FAIL: the object has an initializer section" >&2
+        exit 1
+    fi
+    if grep -qE '__cxa_guard_(acquire|release)|__cxa_atexit' <<<"$symbols"; then
+        echo "FAIL: the object has an exit-time or guard registration" >&2
+        exit 1
+    fi
+    echo "global ctors: no initializer section, no exit-time registration"
+
+# Frame sizes, recorded.
+#
+# -fstack-usage writes one line per emitted function:
+# file:line:name<TAB>bytes<TAB>verdict. A `dynamic` verdict is what alloca or a
+# VLA leaves behind, and requirement 7 forbids both outright, so it fails
+# independent of any budget.
+#
+# The table is the budget: growth fails, a shrink passes and says so instead of
+# forcing a table edit for every improvement, and a probe missing from the object
+# fails rather than recording nothing. Only `probe_` entries need budgets; a
+# helper the compiler kept out of line is not a public primitive.
+#
+# -Wframe-larger-than is the absolute ceiling, so a frame that became a kernel
+# stack problem fails as such and not merely as a number somebody generated.
+check-stack:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    {{probe_cxx}} {{header_flags}} {{kernel_flags}} -Wframe-larger-than=1024 -fstack-usage \
+        -Iinclude -c {{probe_tu}} -o "$tmp/kernel_tu.o"
+    su="$(find "$tmp" -name '*.su' -print -quit)"
+    if [[ -z "$su" ]]; then
+        echo "FAIL: the compiler wrote no .su file" >&2
+        exit 1
+    fi
+    awk -F'\t' -v OFS=' ' '
+        { name = $1; sub(/^.*:/, "", name) }
+        name ~ /^probe_/ { print name, $2, $3 }
+    ' "$su" | sort > "$tmp/actual.txt"
+    fail=0
+    while read -r name bytes verdict; do
+        if [[ "$verdict" == "dynamic" ]]; then
+            echo "FAIL: $name has a dynamic frame (alloca or VLA)" >&2
+            fail=1
+        fi
+    done < "$tmp/actual.txt"
+    while read -r name budget; do
+        [[ -z "$name" ]] && continue
+        got="$(awk -v n="$name" '$1 == n { print $2 }' "$tmp/actual.txt")"
+        if [[ -z "$got" ]]; then
+            echo "FAIL: probe $name vanished from the object" >&2
+            fail=1
+        elif (( got > budget )); then
+            echo "FAIL: $name frame grew ${budget} -> ${got}" >&2
+            fail=1
+        elif (( got < budget )); then
+            echo "note: $name frame ${budget} -> ${got}, lower the budget"
+        fi
+    done < tests/budgets/stack.txt
+    while read -r name bytes verdict; do
+        if ! awk -v n="$name" '$1 == n { found = 1 } END { exit found ? 0 : 1 }' \
+            tests/budgets/stack.txt; then
+            echo "FAIL: probe $name has no recorded budget" >&2
+            fail=1
+        fi
+    done < "$tmp/actual.txt"
+    if [[ "$fail" -ne 0 ]]; then
+        exit 1
+    fi
+    echo "stack: every frame is static and within its recorded budget"
+
+# Instruction counts, recorded.
+#
+# A count is code size, not cost: a loop body counts once however many times it
+# runs, a `lock` prefix is one instruction whether it costs twenty cycles or two
+# hundred, and a cache miss is invisible. What it catches is a call, a branch or
+# an extra memory operation appearing in a primitive whose contract said there
+# was none. Nothing here may be read as a throughput claim; that needs T11.04.
+#
+# The count is clang's codegen, so this gate runs under the devshell clang only.
+# The clang-21 floor compiles the headers; it does not get to move these numbers.
+#
+# Probes are extern "C" so the label survives -O3. The awk range starts at a
+# probe label and stops at the next symbol of any kind, so a helper emitted
+# between two probes is not attributed to the one before it.
+check-hotpath:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    {{probe_cxx}} {{header_flags}} {{kernel_flags}} -Iinclude -c {{probe_tu}} \
+        -o "$tmp/kernel_tu.o"
+    objdump -d --no-show-raw-insn "$tmp/kernel_tu.o" > "$tmp/disassembly.txt"
+    awk '
+        /^[0-9a-f]+ </ {
+            symbol = $2
+            name = (symbol ~ /^<probe_/) ? substr(symbol, 2, length(symbol) - 3) : ""
+        }
+        /^[[:space:]]+[0-9a-f]+:/ { if (name != "") count[name]++ }
+        END { for (n in count) printf "%s %d\n", n, count[n] }
+    ' "$tmp/disassembly.txt" | sort > "$tmp/actual.txt"
+    fail=0
+    while read -r name budget; do
+        [[ -z "$name" ]] && continue
+        got="$(awk -v n="$name" '$1 == n { print $2 }' "$tmp/actual.txt")"
+        if [[ -z "$got" ]]; then
+            echo "FAIL: probe $name vanished from the object" >&2
+            fail=1
+        elif (( got > budget )); then
+            echo "FAIL: $name grew ${budget} -> ${got} instructions" >&2
+            fail=1
+        elif (( got < budget )); then
+            echo "note: $name ${budget} -> ${got} instructions, lower the budget"
+        fi
+    done < tests/budgets/hotpath.txt
+    while read -r name count; do
+        if ! awk -v n="$name" '$1 == n { found = 1 } END { exit found ? 0 : 1 }' \
+            tests/budgets/hotpath.txt; then
+            echo "FAIL: probe $name has no recorded budget" >&2
+            fail=1
+        fi
+    done < "$tmp/actual.txt"
+    if [[ "$fail" -ne 0 ]]; then
+        exit 1
+    fi
+    echo "hotpath: every probe is within its recorded instruction budget"
+
+# Regenerate both recorded tables from the current build.
+#
+# Not part of `check`, for the same reason `just bench` is not: a budget that
+# rewrites itself is not a budget. Run it, read the diff, commit the numbers,
+# and say in the message which probe moved.
+budgets-update:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    mkdir -p tests/budgets
+    {{probe_cxx}} {{header_flags}} {{kernel_flags}} -fstack-usage \
+        -Iinclude -c {{probe_tu}} -o "$tmp/kernel_tu.o"
+    su="$(find "$tmp" -name '*.su' -print -quit)"
+    awk -F'\t' -v OFS=' ' '
+        { name = $1; sub(/^.*:/, "", name) }
+        name ~ /^probe_/ { print name, $2 }
+    ' "$su" | sort > tests/budgets/stack.txt
+    objdump -d --no-show-raw-insn "$tmp/kernel_tu.o" > "$tmp/disassembly.txt"
+    awk '
+        /^[0-9a-f]+ </ {
+            symbol = $2
+            name = (symbol ~ /^<probe_/) ? substr(symbol, 2, length(symbol) - 3) : ""
+        }
+        /^[[:space:]]+[0-9a-f]+:/ { if (name != "") count[name]++ }
+        END { for (n in count) printf "%s %d\n", n, count[n] }
+    ' "$tmp/disassembly.txt" | sort > tests/budgets/hotpath.txt
+    echo "wrote tests/budgets/stack.txt and tests/budgets/hotpath.txt"
+
+# The ring's release/acquire edges are invisible on x86 (TSO), so the doctest
+# suite cannot fail when they are downgraded to Relaxed. TSAN tracks
+# happens-before rather than the ISA, so it can: the buffer bytes are ordered
+# only through the index pairs, and a downgraded edge reports the race. This is
+# the only gate on this host that can fail for that mutation.
+#
+# `tests/tsan_ring.cpp` drives both datapath shapes -- `push`/`pop` and the
+# zero-copy `writable_span`/`commit`, `readable_span`/`release` pair -- because
+# each publishes through its own code.
+#
+# TSAN_OPTIONS is pinned, not inherited: `halt_on_error=0` in the caller's
+# environment would let the run continue past the report and exit 0, and this is
+# the one gate whose entire value is its exit status.
+check-tsan:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    clang++ -std=c++23 -O1 -g -fsanitize=thread -fno-exceptions -fno-rtti -pthread \
+        -Iinclude tests/tsan_ring.cpp -o "$tmp/tsan-ring"
+    TSAN_OPTIONS=halt_on_error=1:exitcode=66 "$tmp/tsan-ring"
+    # seqlock / once / Locked: the sync primitives get their own litmus, because
+    # the ring's ordering says nothing about a sequence counter or a state machine.
+    clang++ -std=c++23 -O1 -g -fsanitize=thread -fno-exceptions -fno-rtti -pthread \
+        -Iinclude tests/tsan_sync.cpp -o "$tmp/tsan-sync"
+    TSAN_OPTIONS=halt_on_error=1:exitcode=66 "$tmp/tsan-sync"
+
+# Undefined behaviour at the optimization level that ships.
+#
+# `ctest` already builds at -O3, but a passing optimized run is not evidence of
+# no UB: an optimizer is allowed to delete or reshape code around undefined
+# behaviour, so the bug can pass silently at one level and bite at another. UBSan
+# instruments the operations the standard leaves undefined and checks them at
+# the same -O3 -DNDEBUG the release binary uses.
+#
+# `-fno-sanitize-recover=all`: a recovered report is one CI reads as a pass. A
+# UBSan finding is either a real defect or a deliberate contract that needs a
+# comment here -- never a warning to scroll past.
+#
+# The suite is one binary (tests/CMakeLists target), so this reuses that target
+# through the `ubsan` preset instead of repeating its file list, which would
+# drift the day someone adds a test.
+check-ubsan:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    CXX="$(command -v clang++)" cmake --preset ubsan >/dev/null
+    cmake --build --preset ubsan
+    UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:exitcode=66 ./build-ubsan/tests
+
+# Out-of-bounds and use-after-free, at the optimization level that ships.
+#
+# ASan is the half UBSan does not cover: a read one past a `Span`, a write to a
+# dead stack slot, a double free in a pool. Like `check-ubsan` it runs the whole
+# suite at `-O3 -DNDEBUG`, so the instrumentation sees the code the release
+# binary runs rather than a debug build's. Leak detection stays on: a test that
+# leaks is a test that hides a lifetime bug.
+check-asan:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    CXX="$(command -v clang++)" cmake --preset asan >/dev/null
+    cmake --build --preset asan
+    ASAN_OPTIONS=halt_on_error=1:detect_leaks=1:exitcode=66 ./build-asan/tests
+
+
+
+# Install the pre-push review hook into the shared hooks directory.
+#
+# Deliberately not `core.hooksPath = .githooks`. A relative hooksPath resolves
+# against each worktree's top level, so every new worktree silently has no hook
+# and git, which treats a missing hook as "nothing to do", lets those pushes
+# through unreviewed. That is exactly how pushes to main went unreviewed while
+# this file claimed a review gate existed.
+#
+# `$GIT_COMMON_DIR/hooks` is shared by every worktree of this repository, and a
+# clone gets it for free, so one file covers all of them. The shim records the
+# absolute path: a hook runs with cwd at the worktree root and a thin
+# environment, where neither PATH nor a relative path can be trusted.
+#
+# The reviewer lives in its own repo (~/workspace/push-review): `just install`
+# there puts the binary on PATH. This repo only points git at a shim, so the
+# library carries neither a Go binary nor a Go toolchain.
+hooks:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # The *effective* hooks directory, which is wherever core.hooksPath points if
+    # it is set. Installing into $(git-common-dir)/hooks is wrong the moment a
+    # hooksPath exists: git never looks there, and the hook is silently dead.
+    hookdir="$(git rev-parse --git-path hooks)"
+    case "$hookdir" in /*) ;; *) hookdir="$(pwd)/$hookdir" ;; esac
+    mkdir -p "$hookdir"
+    if grep -qs "push-review" "$hookdir/pre-push"; then
+        echo "hooks: already installed at $hookdir/pre-push"
+        exit 0
+    fi
+    if [ -e "$hookdir/pre-push" ]; then
+        echo "hooks: $hookdir/pre-push exists and is not a push-review shim; not overwriting" >&2
+        exit 1
+    fi
+    cat > "$hookdir/pre-push" <<'SHIM'
+    #!/bin/sh
+    tool=$(command -v push-review || true)
+    [ -n "$tool" ] || tool="$HOME/.local/bin/push-review"
+    exec "$tool" hook "$@"
+    SHIM
+    chmod +x "$hookdir/pre-push"
+    # A relative hooksPath resolves against each worktree, so every new worktree
+    # silently has no hook and git lets those pushes through. That is the trap
+    # this recipe used to set itself.
+    if local_path=$(git config --local --get core.hooksPath); then
+        case "$local_path" in
+            /*) ;;
+            *) echo "hooks: warning: core.hooksPath=$local_path is relative and resolves per worktree; prefer an absolute path or none" >&2 ;;
+        esac
+    fi
+    echo "hooks: $hookdir/pre-push (push-review from PATH or ~/.local/bin)"
+
+# A missing hook is not an error to git: it silently allows the push. This is
+# the one place that argues with it, and only on a machine that has the reviewer
+# installed -- a fresh clone or CI legitimately has no hook and should not fail
+# the gate for it.
+check-hooks:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    installed=$(command -v push-review || true)
+    if [ -z "$installed" ] && [ -x "$HOME/.local/bin/push-review" ]; then
+        installed="$HOME/.local/bin/push-review"
+    fi
+    if [ -z "$installed" ]; then
+        echo "hooks: skipped (push-review not installed)"
+        exit 0
+    fi
+    hookdir="$(git rev-parse --git-path hooks)"
+    case "$hookdir" in /*) ;; *) hookdir="$(pwd)/$hookdir" ;; esac
+    if [ ! -x "$hookdir/pre-push" ]; then
+        echo "FAIL: $hookdir/pre-push is missing or not executable; pushes would go unreviewed. Run: just hooks" >&2
+        exit 1
+    fi
+    if ! grep -qs "push-review" "$hookdir/pre-push"; then
+        echo "FAIL: $hookdir/pre-push is not a push-review shim. Run: just hooks" >&2
+        exit 1
+    fi
+    if local_path=$(git config --local --get core.hooksPath); then
+        case "$local_path" in
+            /*) ;;
+            *) echo "FAIL: core.hooksPath=$local_path is relative: it resolves per worktree, so other worktrees have no hook" >&2; exit 1 ;;
+        esac
+    fi
+    echo "hooks: pre-push installed at $hookdir"
+
+# --- formatting -------------------------------------------------------------
+
+# Format every source in place.
+
+# Format every source in place
+fmt: fmt-cpp fmt-cmake
+
+# Verify all formatting without writing.
+
+# Verify all formatting without writing
+fmt-check: fmt-check-cpp fmt-check-cmake
+
+# Format C++ sources in place.
+
+# Format C++ sources in place
+fmt-cpp:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mapfile -t files < <(printf '%s\n' {{cpp_sources}})
+    clang-format -i "${files[@]}"
+    echo "formatted ${#files[@]} C++ file(s)"
+
+# Check C++ formatting without writing.
+
+# Check C++ formatting without writing
+fmt-check-cpp:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mapfile -t files < <(printf '%s\n' {{cpp_sources}})
+    clang-format --dry-run -Werror "${files[@]}"
+
+# Format CMake files in place.
+
+# Format CMake files in place
+fmt-cmake:
+    {{cmake_format}} -i CMakeLists.txt
+
+# Check CMake formatting without writing.
+
+# Check CMake formatting without writing
+fmt-check-cmake:
+    {{cmake_format}} --check CMakeLists.txt
+
+# `reinterpret_cast` is allowed in exactly one header.
+#
+# Reinterpreting storage is the one operation the type system cannot check, so the
+# library keeps it in one auditable place: `byte_cast.hpp` owns the byte views and
+# states what they do not catch. Everywhere else the spelling is a typed wrapper, a
+# platform `memcpy`, or a compiler builtin, and a header that reaches for the cast
+# has to move the operation into byte_cast.hpp rather than open a second site.
+#
+# The allow-list is one path, not a basename: a second file that happens to be
+# named byte_cast.hpp somewhere else under include/ would not slip through.
+
+# No reinterpret_cast outside byte_cast.hpp
+check-reinterpret:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    allowed="include/dreadstd/byte_cast.hpp"
+    hits="$(grep -rn 'reinterpret_cast' include/ | grep -v "^${allowed}:" \
+        | grep -vE ':[0-9]+: *(//|\*)' || true)"
+    if [[ -n "$hits" ]]; then
+        echo "FAIL: reinterpret_cast appears outside include/dreadstd/byte_cast.hpp:" >&2
+        echo "$hits" >&2
+        echo "move the operation into byte_cast.hpp, which says what it does not catch" >&2
+        exit 1
+    fi
+    echo "reinterpret: include/dreadstd/byte_cast.hpp is the only cast site"
+
+# One register access per mmio call.
+#
+# `mmio<T>` is the only place device memory is touched, and the property a struct
+# copy or a compiler-generated read-modify-write would break is that `load` is one
+# read and `store` is one write. This compiles the probe TU at -O0 -- where the
+# member bodies are emitted out of line and can be inspected one at a time -- and
+# asserts that nothing is left undefined, that no `__atomic*` dispatcher is named,
+# and that every load and store body performs exactly two non-frame memory
+# accesses: the handle's stored address and one register access in the direction
+# the function names.
+
+# One register access per mmio load and store
+check-mmio-codegen:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    {{cxx}} -O0 {{header_flags}} -nostdinc++ -Iinclude -c tests/mmio_codegen.cpp \
+        -o "$tmp/probe.o"
+    if nm -u "$tmp/probe.o" | grep -q .; then
+        echo "FAIL: mmio references undefined symbols:"
+        nm -u "$tmp/probe.o"
+        exit 1
+    fi
+    if nm "$tmp/probe.o" | grep -q '__atomic'; then
+        echo "FAIL: the object names a libatomic dispatcher:"
+        nm "$tmp/probe.o" | grep '__atomic'
+        exit 1
+    fi
+    objdump -d -C --no-show-raw-insn "$tmp/probe.o" > "$tmp/disassembly.txt"
+    awk '
+        /^[0-9a-f]+ <.*>:$/ {
+            name = $0
+            sub(/^[0-9a-f]+ </, "", name)
+            sub(/>:$/, "", name)
+            in_body = (name ~ /^dreadstd::mmio<.*>::(load|store)\(/)
+            if (in_body) {
+                names[name] = 1
+                want_load[name] = (name ~ /::load\(/)
+            }
+            next
+        }
+        /^[[:space:]]+[0-9a-f]+:/ {
+            if (!in_body) next
+            line = $0
+            sub(/^[[:space:]]+[0-9a-f]+:[[:space:]]*/, "", line)
+            if (line ~ /^call/) next
+            if (line ~ /\(/ && line !~ /\(%r(bp|sp)/) {
+                count[name]++
+                last[name] = line
+            }
+        }
+        END {
+            fail = 0
+            loads = 0
+            stores = 0
+            for (n in names) {
+                if (want_load[n]) loads++; else stores++
+                if (count[n] != 2) {
+                    printf "FAIL: %s has %d memory accesses, expected 2 (handle + register)\n", n, count[n] > "/dev/stderr"
+                    fail = 1
+                    continue
+                }
+                is_load = (last[n] ~ /^[a-z0-9]+[[:space:]]+\(/)
+                is_store = (last[n] ~ /,\(/)
+                if (want_load[n] && !is_load) {
+                    printf "FAIL: %s does not end in a register read: %s\n", n, last[n] > "/dev/stderr"
+                    fail = 1
+                }
+                if (!want_load[n] && !is_store) {
+                    printf "FAIL: %s does not end in a register write: %s\n", n, last[n] > "/dev/stderr"
+                    fail = 1
+                }
+            }
+            if (loads == 0 || stores == 0) {
+                print "FAIL: the probe object has no mmio load or store body" > "/dev/stderr"
+                fail = 1
+            }
+            exit fail
+        }
+    ' "$tmp/disassembly.txt"
+    echo "mmio codegen: one register access per load and store at -O0"
+
+
+# Lean 4 proofs: compile them, then replay the differential vectors.
+#
+# The proofs are about models, so each model is tied to the real header by a
+# generator that computes expected values with the shipped C++. Two
+# (generator, checkers) pairs, because they were written independently: the
+# numeric pair covers align/endian/checked/narrow, the structural pair covers
+# field/flags/ring/stat_vector. Each pair's checkers report how many lines they
+# checked and the sum is compared against the generator's own line count -- an
+# operation nobody models fails the gate instead of passing silently.
+
+# Every Lean module compiles, with no sorry and no axiom
+check-lean:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if grep -rnE '^[[:space:]]*(sorry|axiom)([[:space:]]|$)' verification/*.lean; then
+        echo "FAIL: a proof file contains sorry or axiom" >&2
+        exit 1
+    fi
+    for f in verification/*.lean; do
+        lean "$f"
+    done
+    echo "lean: every proof compiles, no sorry, no axiom"
+
+# Differential replay: the Lean models against the real headers
+check-proof:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=build/proofs
+    mkdir -p "$out"
+    budget=$((32 * 1024 * 1024))
+
+    replay() {
+        local generator="$1"
+        shift
+        local vectors="$out/$(basename "${generator%.cpp}").txt"
+
+        # The generators are HOSTED tools: they include <vector> and <cstdio>
+        # and compute expected values with the shipped headers. They are not part
+        # of the library, so they are not compiled freestanding.
+        {{cxx}} -O2 -Wall -Wextra -Werror -Iinclude -Itests "$generator" -o "$out/generator"
+        "$out/generator" > "$vectors"
+
+        local lines size
+        # The generators open with a preamble describing the host (`host little`,
+        # `# dreadstd verification vectors`); those are not operations, so they are not
+        # part of the denominator the checkers have to reach.
+        lines=$(grep -vE '^(#|host )' "$vectors" | wc -l)
+        size=$(stat -c%s "$vectors")
+        if (( size > budget )); then
+            echo "FAIL: $vectors is $size bytes, over the 32 MiB budget" >&2
+            echo "an unbounded domain is a gate failure, not a full disk" >&2
+            exit 1
+        fi
+
+        local covered=0
+        for checker in "$@"; do
+            local reported
+            reported=$(lean --run "$checker" "$vectors" | awk '/^checked [0-9]+ lines/{print $2}')
+            covered=$(( covered + ${reported:-0} ))
+        done
+        if (( covered < lines )); then
+            echo "FAIL: checkers covered $covered of $lines generated lines in $vectors" >&2
+            exit 1
+        fi
+        echo "proof: $(basename "$vectors"): $lines vectors, $size bytes, all covered"
+    }
+
+    replay verification/gen_vectors.cpp \
+        verification/Align.lean verification/Endian.lean \
+        verification/Checked.lean verification/Narrow.lean
+    replay verification/structural_vectors.cpp \
+        verification/Field.lean verification/Flags.lean \
+        verification/Ring.lean verification/StatVector.lean \
+        verification/Algo.lean verification/Mempool.lean \
+        verification/DescriptorRing.lean verification/LargePages.lean
+
+
+
+# Every header compiles for every target architecture.
+#
+# The library claims three: x86-64, aarch64 and riscv64. A freestanding header
+# needs no sysroot, so a cross compile is a parse plus the target's type widths,
+# which is exactly what catches a `sizeof(long)` assumption or a
+# pointer-sized constant that is only right on the host. This is a syntax check,
+# not a run: nothing here executes on the other two targets.
+#
+# The UNWRAPPED clang is used on purpose: the nix cc-wrapper injects
+# -Wl,-dynamic-linker and says itself that it is not multi-target aware.
+check-arch:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu riscv64-unknown-linux-gnu; do
+        for h in include/dreadstd/*.hpp include/dreadstd/detail/*.hpp; do
+            if ! {{probe_cxx}} --target=$target {{header_flags}} -nostdinc++ -Iinclude \
+                -Wno-unused-command-line-argument \
+                -fsyntax-only "$h"; then
+                echo "FAIL: $h does not compile for $target" >&2
+                exit 1
+            fi
+        done
+        if ! {{probe_cxx}} --target=$target {{header_flags}} -nostdinc++ -Iinclude \
+            -Wno-unused-command-line-argument \
+            -fsyntax-only {{probe_tu}}; then
+            echo "FAIL: the instantiation probe does not compile for $target" >&2
+            exit 1
+        fi
+        echo "arch: $target — $(ls include/dreadstd/*.hpp | wc -l) headers and the probe TU"
+    done
+
+# Trunk only: no merge commits.
+#
+# The workflow here is rebase and fast-forward, so a merge commit means someone
+# took the shortcut and the history stopped being readable as a sequence. Skipped
+# outside a git checkout -- a source tarball has no history to check.
+check-trunk:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        echo "trunk: not a git checkout, nothing to check"
+        exit 0
+    fi
+    if [[ -n "$(git rev-list --merges HEAD)" ]]; then
+        echo "FAIL: history contains merge commits:" >&2
+        git log --merges --oneline HEAD >&2
+        echo "rebase and fast-forward instead: a merge commit is how a trunk stops being one" >&2
+        exit 1
+    fi
+    echo "trunk: $(git rev-list --count HEAD) commits, no merges"
+
+# --- docs -------------------------------------------------------------------
+
+# Build API documentation into build/docs (html + xml).
+#
+# The output directory is removed first: Doxygen does not delete stale pages, so
+# a renamed or deleted source leaves its HTML behind and the site grows pages for
+# files that no longer exist.
+
+# Doxygen site into build/docs
+docs:
+    rm -rf build/docs
+    # build/ is not tracked, so it may not exist: doxygen creates one level of
+    # output directory but not a missing parent.
+    mkdir -p build/docs
+    doxygen Doxyfile
+
+# Every public header states what it does not catch.
+#
+# The design says every primitive states what it does not catch; prose in a review
+# document is not evidence for that, a grep is. `@unc` renders as a Doxygen warning
+# block on the header's own page, so the statement is both enforced here and read
+# where the header is read.
+check-unc:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    missing=0
+    for h in include/dreadstd/*.hpp; do
+        if ! grep -q '@unc' "$h"; then
+            echo "FAIL: $h does not say what it does not catch (@unc)" >&2
+            missing=1
+        fi
+    done
+    if [[ $missing -ne 0 ]]; then
+        exit 1
+    fi
+    echo "unc: every public header states what it does not catch"
