@@ -1,0 +1,9 @@
+# Datapath budgets. 0 means "not recorded yet": the gate prints the number and
+# does not compare. Re-record; never widen.
+cycles_per_packet_64b = 201
+shape_packets = 10000
+allocations_per_packet = 0
+copies_per_packet = 0
+doorbells_max_per_burst = 32
+shape_cycles_per_packet = 0
+uapi_syscalls_per_packet = 0

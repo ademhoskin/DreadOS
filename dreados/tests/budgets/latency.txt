@@ -1,0 +1,8 @@
+# Control-plane latency budgets, microseconds. 0 means "not recorded yet".
+# The first bare-metal measurement replaces them; the gate is set to 2x it.
+rt_wakeup_p999_us = 0
+rt_wakeup_max_us = 0
+threaded_irq_p999_us = 0
+irq_off_max_us = 0
+preempt_off_max_us = 0
+context_switch_max_us = 0
