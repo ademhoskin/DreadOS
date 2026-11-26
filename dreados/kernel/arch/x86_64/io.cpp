@@ -72,12 +72,12 @@ extern "C" void serial_init()
     outb(com1(REG_MCR), MCR_DTR_RTS_OUT2);
 }
 
-extern "C" void serial_putc(char byte)
+extern "C" void serial_putc(u8 byte)
 {
     while ((inb(com1(REG_LSR)) & LSR_THR_EMPTY) == 0)
     {
     }
-    outb(com1(REG_THR_DLL), static_cast<u8>(byte));
+    outb(com1(REG_THR_DLL), byte);
 }
 
 namespace dreadstd::platform
