@@ -1,0 +1,15 @@
+# Thresholds for `just bench-tsc`, compared by `bench/tsc_bench.cpp`.
+#
+# One row per measurement: `name kind limit unit`. `min` fails when the reading drops below the
+# limit, `max` when it rises above it, and a reading with no row (or a row with no reading) fails,
+# so neither side can go stale quietly.
+#
+# A threshold here is a regression bound on the machine it was recorded on, not a design claim.
+# Each limit is set at roughly twice the recorded number: the gate that matters is the one that
+# catches a change of shape -- a copy loop replacing a line write, an allocation on the path, an
+# ordering edge added to the ring -- and a bound tight enough to catch a 10% drift would fail on
+# scheduling noise and get ignored. Re-record, do not widen, when the reference machine changes.
+#
+# name                      kind  limit        unit
+line_rate_64b               min   400000000    lines_per_second
+p99_ring_roundtrip_64b      max   250          tsc_cycles
