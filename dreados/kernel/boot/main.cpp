@@ -62,9 +62,9 @@ struct SerialSink
 {
     static void write(StrView text) noexcept
     {
-        for (char const byte : text)
+        for (auto const byte : text)
         {
-            serial_putc(byte);
+            serial_putc(static_cast<char>(byte));
         }
     }
 };
@@ -85,8 +85,9 @@ auto as_view(const char* text) -> StrView
 /// unrecognised test= all return false; the caller exits 2 for every one.
 auto selects_smoke(StrView cmdline) -> bool
 {
-    char const* const last = cmdline.end();
-    for (char const* first = cmdline.begin(); first != last;)
+    char const* const start = cmdline.data();
+    char const* const last = start + cmdline.size();
+    for (char const* first = start; first != last;)
     {
         char const* token_last = first;
         while (token_last != last && *token_last != ' ')

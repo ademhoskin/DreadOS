@@ -22,6 +22,7 @@
 using dreadstd::is_default_constructible_v;
 using dreadstd::is_same_v;
 using dreadstd::is_trivially_copyable_v;
+using dreadstd::isize;
 using dreadstd::Result;
 using dreadstd::String;
 using dreadstd::StringError;
@@ -159,29 +160,30 @@ static_assert(StrView{TERMINATED}.size() == usize{3}, "a terminated array views 
 static_assert(StrView{TERMINATED} == VIEW_ABC, "and holds the same bytes as the literal");
 
 // ---------------------------------------------------------------------------
-// Iteration: begin and end are the view, without a subscript
+// Iteration: begin and end read each byte as u8, without a subscript
 // ---------------------------------------------------------------------------
 
-static_assert(VIEW_ABC.begin() == VIEW_ABC.data(), "begin is the first byte");
-static_assert(VIEW_ABC.end() == VIEW_ABC.data() + VIEW_ABC.size(), "end is one past the last");
+static_assert(*VIEW_ABC.begin() == u8{'a'}, "begin reads the first byte as u8");
+static_assert(is_same_v<decltype(*VIEW_ABC.begin()), u8>, "dereference is a u8 value");
+static_assert(VIEW_ABC.end() - VIEW_ABC.begin() == isize{3}, "end is three bytes past begin");
 static_assert(StrView{}.begin() == StrView{}.end(), "an empty view begins where it ends");
 
 constexpr auto range_for_works() -> bool
 {
     usize count = 0;
-    char last   = '\0';
-    for (char byte : VIEW_ABC)
+    u8 last     = 0;
+    for (u8 byte : VIEW_ABC)
     {
         last = byte;
         ++count;
     }
-    return count == usize{3} && last == 'c';
+    return count == usize{3} && last == u8{'c'};
 }
 static_assert(range_for_works(), "range-for visits every byte in order");
 
 constexpr auto empty_range_for_works() -> bool
 {
-    for (char byte : StrView{})
+    for (u8 byte : StrView{})
     {
         (void)byte;
         return false;
@@ -285,6 +287,23 @@ TEST_CASE("operator[] and bytes() read a high-bit byte as 0xFF")
     CHECK(view.operator[](usize{0}) == u8{0xFF});
     CHECK(view.bytes().size() == view.size());
     CHECK(view.bytes()[usize{0}] == u8{0xFF});
+}
+
+// The iterator is the constexpr one, and it zero-extends: a `char` of 0xFF is the value 0xFF,
+// never -1 widened into a comparison.
+TEST_CASE("range-for reads a high-bit byte as 0xFF, not a negative char")
+{
+    char raw[2] = {static_cast<char>(0xFF), '\0'};
+    StrView const view{raw};
+    u8 last     = 0;
+    usize count = 0;
+    for (u8 byte : view)
+    {
+        last = byte;
+        ++count;
+    }
+    CHECK(count == usize{1});
+    CHECK(last == u8{0xFF});
 }
 
 // ---------------------------------------------------------------------------

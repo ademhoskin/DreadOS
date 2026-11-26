@@ -19,12 +19,12 @@
 /// what a character is. `String::c_str` is the one place a NUL ends the value, and it says so.
 ///
 /// **Storage is `char`, the value API is `u8`.** A literal is a `char[]`, so the storage and the
-/// raw pointers (`data`, `begin`, `end`, `c_str`) stay `char const*` and stay `constexpr`; that is
-/// the literal and C-interop boundary. Everything that reads a byte as a value — `operator[]`,
-/// `find`, `bytes()` and the byte-taking `String::push_back` — speaks `u8`, so a `char` whose
-/// signedness the target chooses can never sign-extend into a comparison or an arithmetic result.
-/// Comparisons here already compared unsigned bytes; this makes that the type, not a cast at each
-/// call site.
+/// raw pointers (`data`, `c_str`) stay `char const*` and stay `constexpr`; that is the literal and
+/// C-interop boundary. Everything that reads a byte as a value — `operator[]`, `find`,
+/// `begin`/`end` through `StrViewIterator`, `bytes()` and the byte-taking `String::push_back` —
+/// speaks `u8`, so a `char` whose signedness the target chooses can never sign-extend into a
+/// comparison or an arithmetic result. Comparisons here already compared unsigned bytes; this
+/// makes that the type, not a cast at each call site.
 ///
 /// @unc Neither type requires a terminator, and
 /// nothing here knows whether `data()` points at a byte that is still alive: a view of a dead
@@ -56,6 +56,58 @@ namespace dreadstd
 enum class StrViewError : u8
 {
     NotFound  ///< `find` reached the end without matching
+};
+
+/// The iterator `StrView::begin` and `StrView::end` return: a `char const*` that reads as `u8`.
+///
+/// @note The cast is in `operator*`, one zero-extending load, so a loop over a view lowers to the
+/// same code as a walk over `u8 const*`. Unlike `bytes()`, this stays `constexpr`: the storage is
+/// still `char`, and reading it as an unsigned byte is a conversion, not a `reinterpret_cast`.
+class StrViewIterator
+{
+public:
+    /// @param byte the byte to point at
+    constexpr explicit StrViewIterator(char const* byte) noexcept : m_byte(byte)
+    {
+    }
+
+    /// @return the byte at this position, as an unsigned value
+    [[nodiscard]] constexpr auto operator*() const noexcept -> u8
+    {
+        return static_cast<u8>(*m_byte);
+    }
+
+    /// @return this iterator, advanced by one byte
+    constexpr auto operator++() noexcept -> StrViewIterator&
+    {
+        ++m_byte;
+        return *this;
+    }
+
+    /// @return a copy at the position before the increment
+    constexpr auto operator++(int) noexcept -> StrViewIterator
+    {
+        StrViewIterator const previous = *this;
+        ++m_byte;
+        return previous;
+    }
+
+    /// @param rhs the other iterator
+    /// @return whether both point at the same byte
+    [[nodiscard]] constexpr auto operator==(StrViewIterator const& rhs) const noexcept
+        -> bool = default;
+
+    /// @param lhs the position further along
+    /// @param rhs the position earlier along
+    /// @return the byte distance between the two
+    [[nodiscard]] friend constexpr auto operator-(StrViewIterator lhs, StrViewIterator rhs) noexcept
+        -> isize
+    {
+        return lhs.m_byte - rhs.m_byte;
+    }
+
+private:
+    char const* m_byte{};  ///< the byte this iterator reads
 };
 
 /// A non-owning view over `size()` bytes.
@@ -115,17 +167,18 @@ public:
         return m_data.empty();
     }
 
-    /// @return the first byte, or null for a default-constructed view
-    /// @note For range-for: `begin` and `end` are the view, and neither checks a bound.
-    [[nodiscard]] constexpr auto begin() const noexcept -> char const*
+    /// @return an iterator over the first byte, reading each as `u8`
+    /// @note For range-for. Neither `begin` nor `end` checks a bound: the iterator is the bound.
+    /// It stays `constexpr`, so `for (u8 byte : view)` works in a constant expression.
+    [[nodiscard]] constexpr auto begin() const noexcept -> StrViewIterator
     {
-        return m_data.data();
+        return StrViewIterator(m_data.data());
     }
 
-    /// @return one past the last byte
-    [[nodiscard]] constexpr auto end() const noexcept -> char const*
+    /// @return an iterator one past the last byte
+    [[nodiscard]] constexpr auto end() const noexcept -> StrViewIterator
     {
-        return m_data.data() + m_data.size();
+        return StrViewIterator(m_data.data() + m_data.size());
     }
 
     /// @return the same storage, read as unsigned bytes
