@@ -55,8 +55,3 @@ doxygen-warnings.txt
 
 # --- JetBrains / CLion ---------------------------------------------------
 /.idea/
-
-# --- lean -----------------------------------------------------------------
-# Compiler output from the proof modules, not sources.
-*.olean
-.lake/

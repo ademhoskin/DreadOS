@@ -57,11 +57,6 @@
           # bench/thresholds.txt at runtime, so a missing file is a build error
           # and never a silently skipped bound.
           xxd
-          # Lean 4, core only: the proofs in verification/ are bitvector and
-          # integer facts, which bv_decide and decide handle without Mathlib.
-          # No lake, no dependencies -- a proof is a .lean file compiled by
-          # `just check-proof`.
-          lean4
         ];
 
         shellHook = ''

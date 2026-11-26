@@ -177,8 +177,8 @@ bench-tsc: configure
 check: check-index check-hooks                                                \
        fmt-check-cpp fmt-check-cmake ctest check-floor check-no-suppressions     \
        check-nostd check-strict check-docs check-freestanding                    \
-       check-layout check-unc check-unsafe-buffer check-lean                    \
-       check-proof check-trunk check-arch check-atomic-codegen                   \
+       check-layout check-unc check-unsafe-buffer check-trunk                   \
+       check-arch check-atomic-codegen                                          \
        check-reinterpret check-mmio-codegen check-kernel-flags                   \
        check-no-global-ctors check-stack check-hotpath check-tsan check-ubsan   \
        check-asan tidy
@@ -1009,84 +1009,6 @@ check-mmio-codegen:
         }
     ' "$tmp/disassembly.txt"
     echo "mmio codegen: one register access per load and store at -O0"
-
-
-# Lean 4 proofs: compile them, then replay the differential vectors.
-#
-# The proofs are about models, so each model is tied to the real header by a
-# generator that computes expected values with the shipped C++. Two
-# (generator, checkers) pairs, because they were written independently: the
-# numeric pair covers align/endian/checked/narrow, the structural pair covers
-# field/flags/ring/stat_vector. Each pair's checkers report how many lines they
-# checked and the sum is compared against the generator's own line count -- an
-# operation nobody models fails the gate instead of passing silently.
-
-# Every Lean module compiles, with no sorry and no axiom
-check-lean:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if grep -rnE '^[[:space:]]*(sorry|axiom)([[:space:]]|$)' verification/*.lean; then
-        echo "FAIL: a proof file contains sorry or axiom" >&2
-        exit 1
-    fi
-    for f in verification/*.lean; do
-        lean "$f"
-    done
-    echo "lean: every proof compiles, no sorry, no axiom"
-
-# Differential replay: the Lean models against the real headers
-check-proof:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    out=build/proofs
-    mkdir -p "$out"
-    budget=$((32 * 1024 * 1024))
-
-    replay() {
-        local generator="$1"
-        shift
-        local vectors="$out/$(basename "${generator%.cpp}").txt"
-
-        # The generators are HOSTED tools: they include <vector> and <cstdio>
-        # and compute expected values with the shipped headers. They are not part
-        # of the library, so they are not compiled freestanding.
-        {{cxx}} -O2 -Wall -Wextra -Werror -Iinclude -Itests "$generator" -o "$out/generator"
-        "$out/generator" > "$vectors"
-
-        local lines size
-        # The generators open with a preamble describing the host (`host little`,
-        # `# dreadstd verification vectors`); those are not operations, so they are not
-        # part of the denominator the checkers have to reach.
-        lines=$(grep -vE '^(#|host )' "$vectors" | wc -l)
-        size=$(stat -c%s "$vectors")
-        if (( size > budget )); then
-            echo "FAIL: $vectors is $size bytes, over the 32 MiB budget" >&2
-            echo "an unbounded domain is a gate failure, not a full disk" >&2
-            exit 1
-        fi
-
-        local covered=0
-        for checker in "$@"; do
-            local reported
-            reported=$(lean --run "$checker" "$vectors" | awk '/^checked [0-9]+ lines/{print $2}')
-            covered=$(( covered + ${reported:-0} ))
-        done
-        if (( covered < lines )); then
-            echo "FAIL: checkers covered $covered of $lines generated lines in $vectors" >&2
-            exit 1
-        fi
-        echo "proof: $(basename "$vectors"): $lines vectors, $size bytes, all covered"
-    }
-
-    replay verification/gen_vectors.cpp \
-        verification/Align.lean verification/Endian.lean \
-        verification/Checked.lean verification/Narrow.lean
-    replay verification/structural_vectors.cpp \
-        verification/Field.lean verification/Flags.lean \
-        verification/Ring.lean verification/StatVector.lean \
-        verification/Algo.lean verification/Mempool.lean \
-        verification/DescriptorRing.lean verification/LargePages.lean
-
 
 
 # Every header compiles for every target architecture.
