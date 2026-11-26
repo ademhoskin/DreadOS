@@ -1,0 +1,9 @@
+; The modules are deliberately unwrapped: Error, Tree, Proc and Parsed are the
+; foundation, and each command module is a sibling that sits on it.
+
+(library
+ (name dread)
+ (wrapped false)
+ (libraries unix yaml yojson)
+ (flags
+  (:standard -w @a-4-40-42-44-45-70 -warn-error @a)))

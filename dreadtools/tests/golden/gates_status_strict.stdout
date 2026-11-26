@@ -1,0 +1,16 @@
+harness   PASS     the harness itself decodes exit codes, orders markers and parses budgets correctly
+budgets   PASS     every budget is a recorded number with a unit, not an adjective
+host      SKIP     arch-free logic under dreados/kernel/{mm,net,sched,sys,lib} passes native tests
+                   no host-testable kernel code or dreados/tests/host sources yet
+kernel    SKIP     every TU compiles with the kernel flag set; nm -u empty; no ctors
+                   dreados/kernel/linker.ld is not in the tree
+qemu      SKIP     boot matrix {debug,release} x {smoke,faults,sched,pci,net} passes
+                   dreados/kernel/linker.ld is not in the tree (kernel not started)
+shape     SKIP     forwarding shape under -icount: 0 allocs, 0 copies, bounded doorbells
+                   dreados/kernel/linker.ld is not in the tree (kernel not started)
+uapi      SKIP     userspace -> NIC: 0 syscalls/packet, 0 copies, 0 allocs, bounded doorbells
+                   blocked on M5 (datapath): dreados/kernel/linker.ld is not in the tree (kernel not started)
+kvm       SKIP     wall-clock throughput and wakeup latency on a pinned vCPU (advisory)
+                   dreados/kernel/linker.ld is not in the tree (kernel not started)
+dreadstd  PENDING  the vendored dreadstd library passes its own gate and still links
+                   not run in this checkout

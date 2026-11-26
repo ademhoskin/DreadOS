@@ -1,0 +1,22 @@
+; Parity harness. `dune test` is the gate: it compares the OCaml binary with the
+; frozen C++ captures and exercises the marker, exit-status, netsock and boot
+; paths from synthetic fixtures.
+
+(executable
+ (name parity)
+ (modules parity)
+ (libraries unix dread)
+ (flags
+  (:standard -w @a-4-40-42-44-45-70 -warn-error @a)))
+
+(rule
+ (alias runtest)
+ (deps
+  (glob_files *.stdout)
+  (glob_files *.stderr)
+  (glob_files *.exit)
+  (glob_files dynamic/*)
+  (glob_files synthetic/*)
+  %{exe:../../bin/dread.exe})
+ (action
+  (run %{exe:parity.exe} %{exe:../../bin/dread.exe})))

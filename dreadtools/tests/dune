@@ -1,0 +1,11 @@
+; The ported selftest suite. It is a library because `dread selftest` runs the
+; same checks in-process; `tests/golden/parity.ml` remains the separate
+; process-level fixture runner.
+
+(library
+ (name selftest_suite)
+ (wrapped false)
+ (modules selftest)
+ (libraries unix dread)
+ (flags
+  (:standard -w @a-4-40-42-44-45-70 -warn-error @a)))

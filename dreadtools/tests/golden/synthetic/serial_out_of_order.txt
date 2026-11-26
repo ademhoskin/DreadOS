@@ -1,0 +1,2 @@
+dread: test smoke ok
+dread: boot ok

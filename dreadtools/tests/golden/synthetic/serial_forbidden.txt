@@ -1,0 +1,3 @@
+dread: boot ok
+dread: test smoke ok
+panic: cannot continue

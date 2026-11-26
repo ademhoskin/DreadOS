@@ -1,0 +1,12 @@
+[
+  {
+    "directory": "@ROOT@/build/debug",
+    "command": "clang++ -c @ROOT@/src/entry.S -o entry.o",
+    "file": "@ROOT@/src/entry.S"
+  },
+  {
+    "directory": "@ROOT@/build/debug",
+    "command": "clang++ -c @ROOT@/src/good.cpp -o good.o",
+    "file": "@ROOT@/src/good.cpp"
+  }
+]

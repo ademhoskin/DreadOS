@@ -1,0 +1,4 @@
+dread: boot ok
+dread: shapely packets=1
+dread: shape packets=10000 allocs_per_packet=0 copies_per_packet=0 doorbells=10 cycles_per_packet=620
+dread: shape packets=9999 allocs_per_packet=0

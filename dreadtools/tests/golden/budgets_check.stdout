@@ -1,0 +1,14 @@
+datapath.txt     allocations_per_packet       0
+datapath.txt     copies_per_packet            0
+datapath.txt     cycles_per_packet_64b        201
+datapath.txt     doorbells_max_per_burst      32
+datapath.txt     shape_cycles_per_packet      0
+datapath.txt     shape_packets                10000
+datapath.txt     uapi_syscalls_per_packet     0
+latency.txt      context_switch_max_us        0
+latency.txt      irq_off_max_us               0
+latency.txt      preempt_off_max_us           0
+latency.txt      rt_wakeup_max_us             0
+latency.txt      rt_wakeup_p999_us            0
+latency.txt      threaded_irq_p999_us         0
+PASS  budgets: 2 file(s) complete
