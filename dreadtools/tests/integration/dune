@@ -1,0 +1,14 @@
+(executable
+ (name integration)
+ (libraries unix alcotest dread))
+
+; The suite runs the built binary as a child process, so it needs no link to
+; the library internals; `dread` is only here for the shared error contract.
+
+(rule
+ (alias runtest)
+ (deps
+  (glob_files *.ml)
+  %{exe:../../bin/dread.exe})
+ (action
+  (run %{exe:integration.exe} %{exe:../../bin/dread.exe})))
