@@ -4,6 +4,4 @@
 (library
  (name dread)
  (wrapped false)
- (libraries unix yaml yojson)
- (flags
-  (:standard -w @a-4-40-42-44-45-70 -warn-error @a)))
+ (libraries unix yaml yojson))

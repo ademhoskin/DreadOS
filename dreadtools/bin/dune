@@ -1,6 +1,4 @@
 (executable
  (name dread)
  (modules main dread)
- (libraries unix dread selftest_suite)
- (flags
-  (:standard -w @a-4-40-42-44-45-70 -warn-error @a)))
+ (libraries unix dread selftest_suite))

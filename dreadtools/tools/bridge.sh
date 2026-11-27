@@ -11,8 +11,8 @@ source="$root/dreadtools/_build/default/bin/dread.exe"
 target="$root/build/$preset/dread"
 
 if [[ ! -x "$source" ]]; then
-  printf 'bridge: %s is missing; run "dune build @all" in dreadtools/\n' "$source" >&2
-  exit 1
+    printf 'bridge: %s is missing; run "dune build @all" in dreadtools/\n' "$source" >&2
+    exit 1
 fi
 
 mkdir -p -- "$root/build/$preset"

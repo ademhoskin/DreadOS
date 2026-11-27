@@ -5,13 +5,15 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   };
 
-  outputs = { self, nixpkgs }:
+  outputs =
+    { self, nixpkgs }:
     let
       systems = [ "x86_64-linux" ];
       eachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      devShells = eachSystem (pkgs:
+      devShells = eachSystem (
+        pkgs:
         let
           # No opam: the libraries come from nixpkgs. The default
           # `ocamlPackages` set tracks 5.5.x, so pin 5.4.1 explicitly.
@@ -36,6 +38,9 @@
               qemu
               xorriso
               git
+              shellcheck
+              shfmt
+              nixfmt
               # `dreadstd` embeds its bench threshold table with `xxd -i` at build time.
               xxd
               # The `dread` CI harness is OCaml 5.4.1, built with dune. No opam:
@@ -54,11 +59,13 @@
               # package's `dev` output, which a plain package list does not put
               # on OCAMLPATH. Point findlib/dune at them so the shell sees the
               # same libraries without opam.
-              export OCAMLPATH="${pkgs.lib.makeSearchPath ocaml-site-lib [
-                ocaml.yaml.dev
-                ocaml.yojson.dev
-                ocaml.alcotest.dev
-              ]}''${OCAMLPATH:+:$OCAMLPATH}"
+              export OCAMLPATH="${
+                pkgs.lib.makeSearchPath ocaml-site-lib [
+                  ocaml.yaml.dev
+                  ocaml.yojson.dev
+                  ocaml.alcotest.dev
+                ]
+              }''${OCAMLPATH:+:$OCAMLPATH}"
               # The Nix compiler wrapper injects the standard library into
               # clang++ at invocation time, so the paths are absent from the
               # compile database and clangd started here cannot find <span>.
@@ -71,6 +78,7 @@
               echo "dread: $(clang --version | head -n1)"
             '';
           };
-        });
+        }
+      );
     };
 }

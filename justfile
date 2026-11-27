@@ -12,14 +12,14 @@ default: check
 
 # Print what each tier claims and whether it can prove it yet.
 status *args: build-debug
-    build/debug/dread gates status {{args}}
+    build/debug/dread gates status {{ args }}
 
 # The gate table as Markdown, for a CI job summary.
 status-md: build-debug
     build/debug/dread gates status --markdown
 
 # Everything a commit must pass. SKIP is allowed while the tree is pre-alpha.
-check: fmt-check style tidy budgets test-harness test-host test-kernel
+check: fmt-check style tidy budgets test-harness test-host test-kernel lint-dreadtools lint-workflows
 
 # The gate for tiers whose kernel variants exist; each milestone moves its gate here as it lands.
 check-full: check test-qemu test-shape test-uapi
@@ -38,6 +38,14 @@ fmt-check:
     bash dreadtools/tools/fmt.sh --check
     cd dreadtools && dune build @fmt
 
+lint-dreadtools:
+    cd dreadtools && dune build @all @fmt
+    bash dreadtools/tools/lint.sh
+
+# This checkout has no .forgejo/workflows, so 78 (missing prerequisite) is a pass.
+lint-workflows: build-debug
+    build/debug/dread workflows || [ $? -eq 78 ]
+
 tidy: build-debug
     build/debug/dread tidy
 
@@ -48,7 +56,7 @@ budgets: build-debug
     build/debug/dread gates run budgets -- build/debug/dread budgets --check
 
 test-harness: build-debug
-    build/debug/dread gates run harness -- build/debug/dread selftest
+    build/debug/dread gates run harness -- bash -c 'cd dreadtools && dune build --no-buffer --force @runtest && ../build/debug/dread selftest'
 
 test-host: build-debug configure-host
     build/debug/dread gates run host -- bash -c 'cmake --build --preset host && ctest --preset host --output-on-failure'

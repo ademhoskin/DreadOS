@@ -4,17 +4,17 @@
 # without a kernel.
 serial=""
 while [ "$#" -gt 0 ]; do
-  case "$1" in
-    -serial)
-      shift
-      case "$1" in
-        file:*) serial=${1#file:} ;;
-      esac
-      ;;
-  esac
-  shift
+    case "$1" in
+        -serial)
+            shift
+            case "$1" in
+                file:*) serial=${1#file:} ;;
+            esac
+            ;;
+    esac
+    shift
 done
 if [ -n "$serial" ]; then
-  printf '%s' "${SYNTH_SERIAL:-}" >"$serial"
+    printf '%s' "${SYNTH_SERIAL:-}" >"$serial"
 fi
 exit "${SYNTH_STATUS:-1}"

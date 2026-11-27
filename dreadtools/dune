@@ -1,0 +1,14 @@
+(env
+ (_
+  (flags
+   (:standard
+    -w
+    @a
+    -warn-error
+    @a
+    -strict-sequence
+    -strict-formats
+    -principal
+    -short-paths
+    -alert
+    @all))))

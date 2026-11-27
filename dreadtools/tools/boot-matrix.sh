@@ -36,14 +36,23 @@ plan=0
 case "${1-}" in
     "") ;;
     --plan) plan=1 ;;
-    -h|--help) usage; exit 0 ;;
-    *) usage; exit 2 ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    *)
+        usage
+        exit 2
+        ;;
 esac
-[[ $# -le 1 ]] || { usage; exit 2; }
+[[ $# -le 1 ]] || {
+    usage
+    exit 2
+}
 
 read -r -a presets <<<"${DREAD_MATRIX_PRESETS:-debug release}"
-# A milestone adds its variant here and to the docs/ci.md marker table in the same
-# change. The full target set is spelled out explicitly:
+# A milestone adds its variant here and to its gate in the same change. The full
+# target set is spelled out explicitly:
 # DREAD_MATRIX_VARIANTS="smoke faults sched pci net"
 read -r -a variants <<<"${DREAD_MATRIX_VARIANTS:-smoke}"
 timeout=${DREAD_MATRIX_TIMEOUT:-180}
