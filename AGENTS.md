@@ -1,7 +1,7 @@
 # DreadheadOS — working agreement
 
 The global two-lane agreement applies here. This file adds what is specific to this
-repository. Read [`docs/design.md`](docs/design.md) before arguing about the what.
+repository. Read [`README.md`](README.md) before arguing about the what.
 
 ## Priorities
 
@@ -65,8 +65,8 @@ just iso            # Limine hybrid ISO
 just run            # QEMU with the ISO, local loop
 ```
 
-A claim without a gate is a comment. Budgets are numbers in `docs/benchmarks.md` or a
-`tests/budgets/*.txt`, never adjectives.
+A claim without a gate is a comment. Budgets are numbers in
+`dreados/tests/budgets/*.txt`, never adjectives.
 
 ## Kernel code rules
 
@@ -119,13 +119,14 @@ apply to it.
 
 ## Where things live
 
-- `docs/design.md` — the why, the decisions, the milestones, the open questions.
-- `docs/tasks.md` — the only status source. Do not mirror status elsewhere.
-- `docs/benchmarks.md` — recorded numbers, the machine they were recorded on, and what
-  each gate's threshold is. Re-record, do not widen.
+- `README.md` — the current overview, layout and status entry point.
+- `dread gates status` — the only status source. Do not mirror status elsewhere.
+- `dreados/kernel/` — boot, arch and memory management; drivers and the network stack as they land.
+- `dreados/tests/budgets/` — the recorded budget numbers and each gate's threshold.
+- `dreados/tests/host/` — native tests, run on every commit (when present).
 - `dreadtools/` — the OCaml CI harness: gate table, QEMU, benchmark parsing.
-- `kernel/tests/` — in-kernel self-tests, run in the QEMU tier only.
-- `tests/host/` — native tests, run on every commit.
+- `dreadstd/` — the vendored toolkit, which carries its own gate.
+- `external/limine/` — the pinned Limine bootloader.
 
 ## Never
 
