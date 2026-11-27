@@ -10,35 +10,9 @@ let lint_suffixes =
 let is_lintable file =
   List.exists (fun suffix -> Filename.check_suffix file suffix) lint_suffixes
 
-let find_sub text needle from =
-  let length = String.length text in
-  let width = String.length needle in
-  let rec walk index =
-    if index + width > length then None
-    else if String.sub text index width = needle then Some index
-    else walk (index + 1)
-  in
-  walk from
-
 let read_text path =
-  let channel =
-    try open_in_bin path
-    with Sys_error _ -> raise (Error.usage ("cannot read " ^ path))
-  in
-  let buffer = Buffer.create 4096 in
-  let chunk = Bytes.create 4096 in
-  let rec loop () =
-    match input channel chunk 0 (Bytes.length chunk) with
-    | 0 -> ()
-    | count ->
-        Buffer.add_subbytes buffer chunk 0 count;
-        loop ()
-  in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr channel)
-    (fun () ->
-      loop ();
-      Buffer.contents buffer)
+  try Text.read_file path
+  with Sys_error _ -> raise (Error.usage ("cannot read " ^ path))
 
 let parse_json text =
   try Yojson.Safe.from_string text
@@ -88,37 +62,15 @@ let compiler text =
       if word = "" then "clang++" else word
   | _ -> "clang++"
 
-let is_trimmed character =
-  character = ' ' || character = '\t' || character = '\r'
-
-let trim text =
-  let length = String.length text in
-  let first = ref 0 in
-  while !first < length && is_trimmed text.[!first] do
-    incr first
-  done;
-  let last = ref (length - 1) in
-  while !last >= !first && is_trimmed text.[!last] do
-    decr last
-  done;
-  String.sub text !first (!last - !first + 1)
-
-let split_lines text =
-  if text = "" then []
-  else
-    match List.rev (String.split_on_char '\n' text) with
-    | "" :: rest -> List.rev rest
-    | parts -> List.rev parts
-
 let system_includes verbose_output =
   let block_begin = "#include <...> search starts here:" in
   let block_end = "End of search list." in
-  match find_sub verbose_output block_begin 0 with
+  match Text.find_sub verbose_output block_begin 0 with
   | None -> []
   | Some start ->
       let from = start + String.length block_begin in
       let stop =
-        match find_sub verbose_output block_end from with
+        match Text.find_sub verbose_output block_end from with
         | Some stop -> stop
         | None -> String.length verbose_output
       in
@@ -126,7 +78,7 @@ let system_includes verbose_output =
       let seen = Hashtbl.create 16 in
       List.filter_map
         (fun line ->
-          let line = trim line in
+          let line = Text.trim line in
           if line = "" || String.contains line '(' || Filename.is_relative line
           then None
           else if Hashtbl.mem seen line then None
@@ -134,7 +86,7 @@ let system_includes verbose_output =
             Hashtbl.add seen line ();
             Some line
           end)
-        (split_lines block)
+        (Text.lines block)
 
 let hardware_jobs () =
   let from_cpuinfo () =

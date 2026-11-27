@@ -190,23 +190,6 @@ let status_failed entries strict =
     (fun entry -> entry.state = Fail || (strict && entry.state <> Pass))
     entries
 
-let read_text path =
-  let channel = open_in_bin path in
-  let buffer = Buffer.create 4096 in
-  let chunk = Bytes.create 4096 in
-  let rec loop () =
-    match input channel chunk 0 (Bytes.length chunk) with
-    | 0 -> ()
-    | count ->
-        Buffer.add_subbytes buffer chunk 0 count;
-        loop ()
-  in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr channel)
-    (fun () ->
-      loop ();
-      Buffer.contents buffer)
-
 let parse_state_text text =
   let length = String.length text in
   let rec walk start values =
@@ -255,7 +238,7 @@ let effective tier =
       }
     else
       let values =
-        match read_text file with
+        match Text.read_file file with
         | text -> parse_state_text text
         | exception Sys_error _ -> []
       in

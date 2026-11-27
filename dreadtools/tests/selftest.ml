@@ -77,62 +77,11 @@ let expect_error name thunk =
   | exception exn -> fail name ("unexpected " ^ Printexc.to_string exn)
   | _ -> fail name "expected a Tool_error"
 
-let contains text needle =
-  let length = String.length text and width = String.length needle in
-  let rec walk index =
-    index + width <= length
-    && (String.sub text index width = needle || walk (index + 1))
-  in
-  walk 0
-
-let read_file path =
-  let channel = open_in_bin path in
-  let buffer = Buffer.create 4096 in
-  let chunk = Bytes.create 4096 in
-  let rec loop () =
-    match input channel chunk 0 (Bytes.length chunk) with
-    | 0 -> ()
-    | count ->
-        Buffer.add_subbytes buffer chunk 0 count;
-        loop ()
-  in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr channel)
-    (fun () ->
-      loop ();
-      Buffer.contents buffer)
-
 let write_file path text =
   let channel = open_out_bin path in
   Fun.protect
     ~finally:(fun () -> close_out_noerr channel)
     (fun () -> output_string channel text)
-
-let find_sub text needle from =
-  let length = String.length text and width = String.length needle in
-  let rec walk index =
-    if index + width > length then None
-    else if String.sub text index width = needle then Some index
-    else walk (index + 1)
-  in
-  walk from
-
-let replace_all text needle replacement =
-  if needle = "" then text
-  else begin
-    let buffer = Buffer.create (String.length text) in
-    let rec walk index =
-      match find_sub text needle index with
-      | None ->
-          Buffer.add_substring buffer text index (String.length text - index)
-      | Some position ->
-          Buffer.add_substring buffer text index (position - index);
-          Buffer.add_string buffer replacement;
-          walk (position + String.length needle)
-    in
-    walk 0;
-    Buffer.contents buffer
-  end
 
 let rec mkdir_p path =
   if path = "" || path = "/" || Sys.file_exists path then ()
@@ -196,12 +145,14 @@ let markers () =
   equal_int "out-of-order markers fail once" 1 (List.length out_of_order);
   check "out-of-order markers are named"
     (match out_of_order with
-    | first :: _ -> contains first "out of order"
+    | first :: _ -> Text.contains first "out of order"
     | [] -> false);
   let missing = Qemu.check_markers "dread: boot ok" ordered in
   equal_int "a missing marker fails once" 1 (List.length missing);
   check "a missing marker is named"
-    (match missing with first :: _ -> contains first "missing" | [] -> false);
+    (match missing with
+    | first :: _ -> Text.contains first "missing"
+    | [] -> false);
   let forbidden = { Qemu.m_expects = []; m_forbids = [ "dread: panic" ] } in
   equal_int "a forbidden marker fails" 1
     (List.length (Qemu.check_markers "dread: panic" forbidden))
@@ -582,7 +533,9 @@ let workflow_lint () =
   in
   equal_int "a recipe the justfile dropped fails" 1 (List.length unknown);
   check "the dropped recipe is named"
-    (match unknown with first :: _ -> contains first "dropped" | [] -> false);
+    (match unknown with
+    | first :: _ -> Text.contains first "dropped"
+    | [] -> false);
   check "a mention of the justfile is not a recipe call"
     (Workflows.problems "ci.yml"
        (job ^ "# see the justfile for the recipes\n")
@@ -669,7 +622,8 @@ let style_checks () =
   let reported text needle =
     List.exists
       (fun (violation : Style.violation) ->
-        match violation with { Style.reason; _ } -> contains reason needle)
+        match violation with
+        | { Style.reason; _ } -> Text.contains reason needle)
       (analyse text)
   in
   check "a namespace-scope block at the narrowest scope passes"
@@ -1011,14 +965,15 @@ let yaml_config () =
         defaults_text (fun () -> Qemu.defaults ()))
   in
   check "an absent key is absent"
-    (String.starts_with ~prefix:"error:" absent && contains absent "qemu.smp");
+    (String.starts_with ~prefix:"error:" absent
+    && Text.contains absent "qemu.smp");
   let scalar_section =
     in_temp_root "qemu: 4\n" (fun () ->
         defaults_text (fun () -> Qemu.defaults ()))
   in
   check "a section is not a scalar"
     (String.starts_with ~prefix:"error:" scalar_section
-    && contains scalar_section "scalar");
+    && Text.contains scalar_section "scalar");
   let non_integer =
     in_temp_root (config_with "2G" "fast") (fun () ->
         defaults_text (fun () -> Qemu.defaults ()))
@@ -1077,13 +1032,11 @@ let capture_dispatch dispatch argv =
   Unix.dup2 saved_err Unix.stderr;
   Unix.close saved_out;
   Unix.close saved_err;
-  let out = read_file out_path in
-  let err = read_file err_path in
+  let out = Text.read_file out_path in
+  let err = Text.read_file err_path in
   (try Sys.remove out_path with Sys_error _ -> ());
   (try Sys.remove err_path with Sys_error _ -> ());
   (code, out, err)
-
-let split_lines text = String.split_on_char '\n' text
 
 let first_line_difference expected actual =
   let rec walk number left right =
@@ -1094,7 +1047,7 @@ let first_line_difference expected actual =
     | [], y :: _ -> Some (number, "<missing line>", y)
     | [], [] -> None
   in
-  walk 1 (split_lines expected) (split_lines actual)
+  walk 1 (Text.split_lines expected) (Text.split_lines actual)
 
 let equal_text name expected actual =
   incr checks;
@@ -1110,11 +1063,11 @@ let normalise_toolchain text =
   (* Approved port difference: the frozen `version` capture names the clang
      that built the C++ binary; the OCaml port names its own compiler. Only the
      second line is normalised. *)
-  match find_sub text "\n" 0 with
+  match Text.find_sub text "\n" 0 with
   | None -> text
   | Some first -> (
       let from = first + 1 in
-      match find_sub text "\n" from with
+      match Text.find_sub text "\n" from with
       | None -> String.sub text 0 from ^ "<toolchain>"
       | Some second ->
           String.sub text 0 from ^ "<toolchain>"
@@ -1125,7 +1078,7 @@ let normalise_gates_table text =
      on disk and from build/gates/*.status, so a different checkout changes
      them. Keep the tier names, their order and the static claim text; collapse
      the state field (and its padding) and drop the detail lines. *)
-  split_lines text
+  Text.split_lines text
   |> List.filter (fun line -> line = "" || line.[0] <> ' ')
   |> List.map (fun line ->
       let length = String.length line in
@@ -1164,12 +1117,12 @@ let normalise_gates_markdown text =
       | _ -> line
     else line
   in
-  String.concat "\n" (List.map normalise_line (split_lines text))
+  String.concat "\n" (List.map normalise_line (Text.split_lines text))
 
 let normalise_strict text =
   (* The strict warning is present exactly when some tier is not PASS, which is
      tree state, not harness behaviour. *)
-  replace_all text
+  Text.replace_all text
     "strict: at least one tier proved nothing (SKIP/PENDING/FAIL)" "<strict>"
 
 (* The gates table's exit code is a function of what is recorded under
@@ -1449,13 +1402,13 @@ let golden dispatch run_self () =
                 | None -> capture_dispatch dispatch case.argv
               in
               let expected_out =
-                case.norm_out (read_file (prefix ^ ".stdout"))
+                case.norm_out (Text.read_file (prefix ^ ".stdout"))
               in
               let expected_err =
-                case.norm_err (read_file (prefix ^ ".stderr"))
+                case.norm_err (Text.read_file (prefix ^ ".stderr"))
               in
               let expected_exit =
-                int_of_string (String.trim (read_file (prefix ^ ".exit")))
+                int_of_string (String.trim (Text.read_file (prefix ^ ".exit")))
               in
               equal_text (case.name ^ " stdout") expected_out
                 (case.norm_out out);
@@ -1506,7 +1459,7 @@ let golden dispatch run_self () =
             in
             try
               if Sys.is_directory path then scan_root path name
-              else if contains (read_file path) root then
+              else if Text.contains (Text.read_file path) root then
                 embedded := name :: !embedded
             with Sys_error _ -> ())
           entries
@@ -1577,13 +1530,13 @@ let repro_root name =
   root
 
 let state_detail path =
-  read_file path |> split_lines
+  Text.read_file path |> Text.split_lines
   |> List.find_opt (fun line -> String.starts_with ~prefix:"detail=" line)
   |> Option.map (fun line -> String.sub line 7 (String.length line - 7))
   |> Option.value ~default:""
 
 let first_line text =
-  match split_lines text with first :: _ -> first | [] -> ""
+  match Text.split_lines text with first :: _ -> first | [] -> ""
 
 let repro () =
   let signals = [ ("TERM", 143); ("KILL", 137); ("INT", 130); ("HUP", 129) ] in
@@ -1609,7 +1562,8 @@ let repro () =
         (state_detail (Filename.concat root "build/gates/budgets.status"));
       if signal = "TERM" then begin
         let status, out, _ = run_self root [ "gates"; "status" ] in
-        check "A recorded failure speaks" (status = 1 && contains out "FAIL")
+        check "A recorded failure speaks"
+          (status = 1 && Text.contains out "FAIL")
       end;
       remove_tree root)
     signals;
@@ -1624,8 +1578,8 @@ let repro () =
   let status_status, _, _ = run_self root [ "gates"; "status" ] in
   equal_int "B/budgets exit" 0 budgets_status;
   equal_int "B/status exit" 0 status_status;
-  check "B/file symlink indexed" (contains budgets_out "alias.txt");
-  check "B/directory symlink ignored" (not (contains budgets_out "self/"));
+  check "B/file symlink indexed" (Text.contains budgets_out "alias.txt");
+  check "B/directory symlink ignored" (not (Text.contains budgets_out "self/"));
   remove_tree root;
   let root = repro_root "c" in
   let unreadable =
@@ -1648,10 +1602,8 @@ let repro () =
   equal_int "D/exit" 0 status;
   equal_string "D/child output first" "CHILD-OUT" (first_line out);
   remove_tree root;
-  (* E, added by the remediation lane after this brief: a compile database
-     that names assembly is not a clang-tidy unit. The C++ suite predates
-     this case; keeping it here means `dread selftest` still guards it after
-     the C++ tree and run.sh's reference binary are gone. *)
+  (* E: a compile database that names assembly is not a clang-tidy unit, so
+     `dread selftest` guards the regression on its own. *)
   equal_string "E/assembly ignored" "/a/b.cpp"
     (match
        Tidy.units "[{\"file\": \"/a/entry.S\"}, {\"file\": \"/a/b.cpp\"}]"
@@ -1671,12 +1623,12 @@ let shell_helpers () =
   in
   equal_int "boot-matrix --plan exits 0" 0 plan.Proc.status;
   let lines =
-    split_lines plan.Proc.output |> List.filter (fun line -> line <> "")
+    Text.split_lines plan.Proc.output |> List.filter (fun line -> line <> "")
   in
   equal_int "boot-matrix --plan prints 2 lines" 2 (List.length lines);
   let first = match lines with line :: _ -> line | [] -> "" in
   check "boot-matrix plan names debug and smoke"
-    (contains first "debug" && contains first "smoke");
+    (Text.contains first "debug" && Text.contains first "smoke");
   check "boot-matrix plan ends with the debug-smoke ISO"
     (String.ends_with ~suffix:"build/iso/debug-smoke.iso" first);
   equal_int "boot-matrix rejects a bad preset" 2
@@ -1694,6 +1646,62 @@ let shell_helpers () =
     (capture [ "bash"; "dreados/tools/artifacts.sh"; "/nonexistent" ]);
   equal_int "fmt.sh rejects an unknown flag" 2
     (capture [ "bash"; "dreadtools/tools/fmt.sh"; "--bogus" ])
+
+let text_checks () =
+  let find = Text.find_sub in
+  check "find_sub finds at the start" (find "abcabc" "abc" 0 = Some 0);
+  check "find_sub finds after an offset" (find "abcabc" "abc" 1 = Some 3);
+  check "find_sub skips a partial match" (find "aab" "ab" 0 = Some 1);
+  check "find_sub misses" (find "abc" "cab" 0 = None);
+  check "find_sub from past the last match" (find "abcabc" "abc" 4 = None);
+  check "find_sub empty needle at an offset" (find "abc" "" 2 = Some 2);
+  check "find_sub empty needle at the end" (find "abc" "" 3 = Some 3);
+  check "find_sub empty needle past the end" (find "abc" "" 4 = None);
+  check "find_sub needle longer than the text" (find "ab" "abc" 0 = None);
+  check "find_sub from the end with a needle" (find "abc" "a" 3 = None);
+  check "contains finds a needle" (Text.contains "a::b" "::");
+  check "contains misses a needle" (not (Text.contains "a::b" ";;"));
+  check "contains an empty needle" (Text.contains "abc" "");
+  equal_int "count_sub counts non-overlapping matches" 2
+    (Text.count_sub "a::b::c" "::");
+  equal_int "count_sub with no match" 0 (Text.count_sub "abc" "::");
+  equal_int "count_sub with an empty needle" 0 (Text.count_sub "abc" "");
+  equal_string "replace_all replaces every match" "a-b-c"
+    (Text.replace_all "a::b::c" "::" "-");
+  equal_string "replace_all with no match" "abc"
+    (Text.replace_all "abc" "::" "-");
+  equal_string "replace_all with an empty needle" "abc"
+    (Text.replace_all "abc" "" "-");
+  equal_string "trim removes padding" "a b" (Text.trim " \t\ra b\r\t ");
+  equal_string "trim all whitespace" "" (Text.trim " \t\r ");
+  equal_string "trim empty" "" (Text.trim "");
+  equal_string "trim keeps newlines" "\na\n" (Text.trim "\na\n");
+  check "split_lines is an exact split"
+    (Text.split_lines "a\nb\n" = [ "a"; "b"; "" ]);
+  check "split_lines of the empty string" (Text.split_lines "" = [ "" ]);
+  check "split_lines without a trailing newline"
+    (Text.split_lines "a\nb" = [ "a"; "b" ]);
+  check "lines drops one trailing empty" (Text.lines "a\nb\n" = [ "a"; "b" ]);
+  check "lines of the empty string" (Text.lines "" = []);
+  check "lines keeps an interior empty" (Text.lines "a\n\n" = [ "a"; "" ]);
+  check "lines without a trailing newline" (Text.lines "a\nb" = [ "a"; "b" ]);
+  check "find_sub empty text and needle" (find "" "" 0 = Some 0);
+  check "find_sub rejects a negative offset"
+    (match find "abc" "a" (-1) with
+    | exception Invalid_argument _ -> true
+    | _ -> false);
+  equal_int "count_sub does not overlap" 1 (Text.count_sub "aaa" "aa");
+  equal_string "replace_all does not rescan the replacement" "aa"
+    (Text.replace_all "a" "a" "aa");
+  check "lines of a lone newline" (Text.lines "\n" = [ "" ]);
+  check "split_lines of a lone newline" (Text.split_lines "\n" = [ ""; "" ]);
+  let root = temp_dir "text-read" in
+  let missing = Filename.concat root "missing.txt" in
+  check "read_file raises Sys_error on a missing path"
+    (match Text.read_file missing with
+    | exception Sys_error _ -> true
+    | _ -> false);
+  remove_tree root
 
 let unit_suites =
   [
@@ -1715,6 +1723,7 @@ let unit_suites =
     ("yaml_config", yaml_config);
     ("process_helpers", process_helpers);
     ("shell_helpers", shell_helpers);
+    ("text", text_checks);
   ]
 
 let run dispatch _arguments =
@@ -1734,11 +1743,11 @@ let run dispatch _arguments =
         with exn -> fail name ("crashed: " ^ Printexc.to_string exn))
     unit_suites;
   let unit_total = !checks in
-  (* 164 unit checks live in the suites above. The parity fixtures and the
+  (* 201 unit checks live in the suites above. The parity fixtures and the
      repro regressions are counted separately below. *)
-  if unit_total <> 164 then
+  if unit_total <> 201 then
     fail "unit check count"
-      (Printf.sprintf "expected 164, got %d (yaml_config %d)" unit_total
+      (Printf.sprintf "expected 201, got %d (yaml_config %d)" unit_total
          yaml_checks);
   (try golden dispatch run_self ()
    with exn -> fail "golden" ("crashed: " ^ Printexc.to_string exn));

@@ -30,23 +30,6 @@ let key_character character =
 let key_shaped key =
   String.length key > 0 && is_lower key.[0] && String.for_all key_character key
 
-let is_blank character = character = ' ' || character = '\t' || character = '\r'
-
-let strip text =
-  let length = String.length text in
-  let first = ref 0 in
-  while !first < length && is_blank text.[!first] do
-    incr first
-  done;
-  if !first = length then ""
-  else begin
-    let last = ref (length - 1) in
-    while !last > !first && is_blank text.[!last] do
-      decr last
-    done;
-    String.sub text !first (!last - !first + 1)
-  end
-
 (* The C++ error text reaches the terminal through [std::exception::what()] and
    a [std::string_view] built from its [const char*], so it stops at the first
    NUL. Hostile input must report the same bytes rather than a longer line. *)
@@ -84,13 +67,13 @@ let parse lines origin =
         | Some comment -> String.sub line 0 comment
         | None -> line
       in
-      let line = strip line in
+      let line = Text.trim line in
       if line <> "" then begin
         let key, raw =
           match String.index_opt line '=' with
           | Some equals ->
-              ( strip (String.sub line 0 equals),
-                strip
+              ( Text.trim (String.sub line 0 equals),
+                Text.trim
                   (String.sub line (equals + 1)
                      (String.length line - equals - 1)) )
           | None -> reject origin number ("expected 'key = value', got: " ^ line)
@@ -112,34 +95,10 @@ let parse lines origin =
     lines;
   List.sort (fun (left, _) (right, _) -> String.compare left right) !values
 
-let read_text path =
-  let channel =
-    try open_in_bin path
-    with Sys_error _ -> raise (Error.missing ("cannot read " ^ path))
-  in
-  let buffer = Buffer.create 4096 in
-  let chunk = Bytes.create 4096 in
-  let rec loop () =
-    match input channel chunk 0 (Bytes.length chunk) with
-    | 0 -> ()
-    | count ->
-        Buffer.add_subbytes buffer chunk 0 count;
-        loop ()
-  in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr channel)
-    (fun () ->
-      loop ();
-      Buffer.contents buffer)
-
-let split_lines text =
-  if text = "" then []
-  else
-    match List.rev (String.split_on_char '\n' text) with
-    | "" :: rest -> List.rev rest
-    | parts -> List.rev parts
-
-let read_file path = parse (split_lines (read_text path)) path
+let read_file path =
+  match Text.read_file path with
+  | text -> parse (Text.lines text) path
+  | exception Sys_error _ -> raise (Error.missing ("cannot read " ^ path))
 
 let require_value values origin key =
   match List.assoc_opt key values with

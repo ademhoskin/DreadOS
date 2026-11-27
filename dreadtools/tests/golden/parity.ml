@@ -22,65 +22,13 @@ let check_text name expected actual =
   if expected <> actual then
     fail name (Printf.sprintf "expected %S, got %S" expected actual)
 
-let contains text needle =
-  let length = String.length text and width = String.length needle in
-  let rec walk index =
-    index + width <= length
-    && (String.sub text index width = needle || walk (index + 1))
-  in
-  walk 0
-
 let check_contains name text needle =
-  if not (contains text needle) then
+  if not (Text.contains text needle) then
     fail name (Printf.sprintf "missing %S in %S" needle text)
 
-let read_file path =
-  let channel = open_in_bin path in
-  let buffer = Buffer.create 4096 in
-  let chunk = Bytes.create 4096 in
-  let rec loop () =
-    match input channel chunk 0 (Bytes.length chunk) with
-    | 0 -> ()
-    | count ->
-        Buffer.add_subbytes buffer chunk 0 count;
-        loop ()
-  in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr channel)
-    (fun () ->
-      loop ();
-      Buffer.contents buffer)
-
 let current_dir = Sys.getcwd ()
-let fixture relative = read_file (Filename.concat current_dir relative)
-
-let find_sub text needle from =
-  let length = String.length text and width = String.length needle in
-  let rec walk index =
-    if index + width > length then None
-    else if String.sub text index width = needle then Some index
-    else walk (index + 1)
-  in
-  walk from
-
-let replace_all text needle replacement =
-  if needle = "" then text
-  else begin
-    let buffer = Buffer.create (String.length text) in
-    let rec walk index =
-      match find_sub text needle index with
-      | None ->
-          Buffer.add_substring buffer text index (String.length text - index)
-      | Some position ->
-          Buffer.add_substring buffer text index (position - index);
-          Buffer.add_string buffer replacement;
-          walk (position + String.length needle)
-    in
-    walk 0;
-    Buffer.contents buffer
-  end
-
-let normalise_roots text = replace_all text (Tree.root ()) "<root>"
+let fixture relative = Text.read_file (Filename.concat current_dir relative)
+let normalise_roots text = Text.replace_all text (Tree.root ()) "<root>"
 
 let read_all descriptor =
   let buffer = Buffer.create 4096 in
@@ -544,7 +492,7 @@ let check_netsock_collect () =
   let status = status_code (waitpid pid) in
   if status <> 0 then
     fail "collect exit" (Printf.sprintf "expected 0, got %d" status);
-  check_text "collect file" (Buffer.contents expected) (read_file out)
+  check_text "collect file" (Buffer.contents expected) (Text.read_file out)
 
 let check_netsock_collect_partial () =
   let port = ephemeral_port () in
@@ -575,7 +523,8 @@ let check_netsock_collect_partial () =
   let status = status_code (waitpid pid) in
   if status <> 1 then
     fail "collect partial exit" (Printf.sprintf "expected 1, got %d" status);
-  check_text "collect partial file" (Bytes.to_string packed) (read_file out)
+  check_text "collect partial file" (Bytes.to_string packed)
+    (Text.read_file out)
 
 let check_netsock_inject () =
   let listener = Unix.socket Unix.PF_INET Unix.SOCK_STREAM 0 in

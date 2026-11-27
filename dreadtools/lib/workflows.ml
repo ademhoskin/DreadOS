@@ -16,24 +16,8 @@ let recipe_shaped token =
   && String.for_all recipe_character token
 
 let read_all path =
-  let channel =
-    try open_in_bin path
-    with Sys_error _ -> raise (Error.usage ("cannot read " ^ path))
-  in
-  let buffer = Buffer.create 4096 in
-  let chunk = Bytes.create 4096 in
-  let rec loop () =
-    match input channel chunk 0 (Bytes.length chunk) with
-    | 0 -> ()
-    | count ->
-        Buffer.add_subbytes buffer chunk 0 count;
-        loop ()
-  in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr channel)
-    (fun () ->
-      loop ();
-      Buffer.contents buffer)
+  try Text.read_file path
+  with Sys_error _ -> raise (Error.usage ("cannot read " ^ path))
 
 let recipes_from_just () =
   if not (Proc.on_path "just") then
@@ -58,23 +42,13 @@ let recipes_from_just () =
   done;
   !names
 
-let find_sub text needle from =
-  let length = String.length text in
-  let width = String.length needle in
-  let rec walk index =
-    if index + width > length then None
-    else if String.sub text index width = needle then Some index
-    else walk (index + 1)
-  in
-  walk from
-
 (** Records every [just <recipe>] call in one [run:] string. The parser already
     removed comments and resolved the document structure, so a mention of the
     justfile elsewhere is not a call. *)
 let recipe_calls text recipes found name =
   let length = String.length text in
   let rec walk position =
-    match find_sub text "just" position with
+    match Text.find_sub text "just" position with
     | None -> ()
     | Some start ->
         let boundary_before =

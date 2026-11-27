@@ -163,18 +163,6 @@ let run_inherited command =
 let decode_exit_status status =
   if status <= 0 || status mod 2 = 0 then None else Some ((status - 1) / 2)
 
-let find_sub text needle from =
-  let length = String.length text in
-  let width = String.length needle in
-  let rec walk index =
-    if index + width > length then None
-    else if String.sub text index width = needle then Some index
-    else walk (index + 1)
-  in
-  walk from
-
-let contains text needle = Option.is_some (find_sub text needle 0)
-
 let check_markers text (markers : marker_check) =
   let problems = ref [] in
   let cursor = ref 0 in
@@ -182,11 +170,11 @@ let check_markers text (markers : marker_check) =
   List.iter
     (fun marker ->
       if !continue then
-        match find_sub text marker !cursor with
+        match Text.find_sub text marker !cursor with
         | Some position -> cursor := position + String.length marker
         | None ->
             problems :=
-              (if contains text marker then
+              (if Text.contains text marker then
                  "marker '" ^ marker ^ "' present but out of order"
                else "missing marker '" ^ marker ^ "'")
               :: !problems;
@@ -194,28 +182,13 @@ let check_markers text (markers : marker_check) =
     markers.m_expects;
   List.iter
     (fun marker ->
-      if contains text marker then
+      if Text.contains text marker then
         problems := ("forbidden marker '" ^ marker ^ "' present") :: !problems)
     markers.m_forbids;
   List.rev !problems
 
-let split_lines text =
-  let length = String.length text in
-  let lines = ref [] in
-  let start = ref 0 in
-  while !start <= length do
-    match String.index_from_opt text !start '\n' with
-    | Some newline ->
-        lines := String.sub text !start (newline - !start) :: !lines;
-        start := newline + 1
-    | None ->
-        lines := String.sub text !start (length - !start) :: !lines;
-        start := length + 1
-  done;
-  List.rev !lines
-
 let tail text lines =
-  let collected = split_lines text in
+  let collected = Text.split_lines text in
   let total = List.length collected in
   let drop = if total > lines then total - lines else 0 in
   let rec skip remaining values =
@@ -233,35 +206,13 @@ let is_regular path =
   | stat -> stat.Unix.st_kind = Unix.S_REG
   | exception Unix.Unix_error _ -> false
 
-let read_whole channel =
-  let buffer = Buffer.create 4096 in
-  let chunk = Bytes.create 4096 in
-  let rec loop () =
-    match input channel chunk 0 (Bytes.length chunk) with
-    | 0 -> ()
-    | count ->
-        Buffer.add_subbytes buffer chunk 0 count;
-        loop ()
-  in
-  loop ();
-  Buffer.contents buffer
-
 (* The C++ [read_text] returns [""] for an unreadable file: the serial log is
    evidence, and a missing one is reported by the marker check instead. *)
-let read_text path =
-  match open_in_bin path with
-  | channel ->
-      Fun.protect
-        ~finally:(fun () -> close_in_noerr channel)
-        (fun () -> read_whole channel)
-  | exception Sys_error _ -> ""
+let read_text path = try Text.read_file path with Sys_error _ -> ""
 
 let read_config path =
-  match open_in_bin path with
-  | channel ->
-      Fun.protect
-        ~finally:(fun () -> close_in_noerr channel)
-        (fun () -> read_whole channel)
+  match Text.read_file path with
+  | text -> text
   | exception Sys_error message ->
       raise
         (Error.Tool_error

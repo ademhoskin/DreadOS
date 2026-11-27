@@ -68,23 +68,8 @@ let gate_for name =
           ^ "'; known: shape, uapi, latency, uapi-bench"))
 
 let read_text path =
-  match open_in_bin path with
-  | channel ->
-      let buffer = Buffer.create 4096 in
-      let chunk = Bytes.create 4096 in
-      let rec loop () =
-        match input channel chunk 0 (Bytes.length chunk) with
-        | 0 -> ()
-        | count ->
-            Buffer.add_subbytes buffer chunk 0 count;
-            loop ()
-      in
-      Fun.protect
-        ~finally:(fun () -> close_in_noerr channel)
-        (fun () ->
-          loop ();
-          Buffer.contents buffer)
-      |> Result.ok
+  match Text.read_file path with
+  | text -> Ok text
   | exception Sys_error _ -> Error ("cannot read serial log " ^ path)
 
 let is_digit character = character >= '0' && character <= '9'
@@ -142,7 +127,7 @@ let parse_summary text kind =
                (String.length line - String.length prefix));
         seen := true
       end)
-    (String.split_on_char '\n' text);
+    (Text.split_lines text);
   if not !seen then
     Error
       ("no summary line 'dread: " ^ to_string kind ^ " ...' in the serial log")

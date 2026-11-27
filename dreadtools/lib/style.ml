@@ -27,44 +27,14 @@ let is_ident_char character =
 
 let is_space character = character = ' ' || character = '\t' || character = '\r'
 
-let trim text =
-  let length = String.length text in
-  let first = ref 0 in
-  while !first < length && is_space text.[!first] do
-    incr first
-  done;
-  let last = ref (length - 1) in
-  while !last >= !first && is_space text.[!last] do
-    decr last
-  done;
-  String.sub text !first (!last - !first + 1)
-
-let find_sub text needle from =
-  let length = String.length text in
-  let width = String.length needle in
-  let rec walk index =
-    if index + width > length then None
-    else if String.sub text index width = needle then Some index
-    else walk (index + 1)
-  in
-  walk from
-
 let starts_with_word text word =
   let width = String.length word in
   String.length text >= width
   && String.sub text 0 width = word
   && (String.length text = width || not (is_ident_char text.[width]))
 
-let count_sub text needle =
-  let rec walk index count =
-    match find_sub text needle index with
-    | None -> count
-    | Some position -> walk (position + String.length needle) (count + 1)
-  in
-  walk 0 0
-
 let last_component text =
-  match find_sub text "::" 0 with
+  match Text.find_sub text "::" 0 with
   | None -> text
   | Some _ ->
       let width = String.length text in
@@ -143,7 +113,7 @@ let sanitize text =
         ^ "\""
       in
       match
-        find_sub text closing
+        Text.find_sub text closing
           (if !delimiter_end < length then !delimiter_end + 1 else length)
       with
       | Some stop ->
@@ -215,7 +185,7 @@ let preprocessor_lines lines =
   let marked = Array.make count false in
   let index = ref 0 in
   while !index < count do
-    let statement = trim lines.(!index) in
+    let statement = Text.trim lines.(!index) in
     if String.length statement > 0 && statement.[0] = '#' then begin
       let continuing = ref true in
       while !continuing && !index < count do
@@ -463,18 +433,18 @@ let classify_line line =
       let after =
         String.sub line (start + 5) (String.length line - start - 5)
       in
-      let after = trim after in
+      let after = Text.trim after in
       if starts_with_word after "namespace" then Some `UsingNamespace
       else
         let body =
-          match find_sub after ";" 0 with
-          | Some stop -> trim (String.sub after 0 stop)
+          match Text.find_sub after ";" 0 with
+          | Some stop -> Text.trim (String.sub after 0 stop)
           | None -> after
         in
         match using_prefix body with
         | None -> None
         | Some (prefix, qualified) ->
-            let qualified = trim qualified in
+            let qualified = Text.trim qualified in
             if valid_qualified qualified then
               Some (`Using (prefix, qualified, last_component qualified))
             else None)
@@ -502,9 +472,9 @@ let qualification line =
 
 let strip_attributes text =
   let rec strip text =
-    let text = trim text in
+    let text = Text.trim text in
     if String.length text >= 2 && text.[0] = '[' && text.[1] = '[' then
-      match find_sub text "]]" 2 with
+      match Text.find_sub text "]]" 2 with
       | Some stop ->
           strip (String.sub text (stop + 2) (String.length text - stop - 2))
       | None -> text
@@ -513,29 +483,33 @@ let strip_attributes text =
   strip text
 
 let is_namespace_opener line =
-  let statement = trim line in
+  let statement = Text.trim line in
   starts_with_word statement "namespace"
   || starts_with_word statement "inline"
      &&
-     let rest = trim (String.sub statement 6 (String.length statement - 6)) in
+     let rest =
+       Text.trim (String.sub statement 6 (String.length statement - 6))
+     in
      starts_with_word rest "namespace"
 
 let is_out_of_line line =
   let statement = strip_attributes line in
   if not (String.starts_with ~prefix:"auto " statement) then false
   else
-    let rest = trim (String.sub statement 5 (String.length statement - 5)) in
+    let rest =
+      Text.trim (String.sub statement 5 (String.length statement - 5))
+    in
     if
       not
         (String.starts_with ~prefix:"dreadstd::" rest
         || String.starts_with ~prefix:"dread::" rest)
     then false
     else
-      match find_sub rest "(" 0 with
+      match Text.find_sub rest "(" 0 with
       | None -> false
       | Some paren ->
           let name = String.sub rest 0 paren in
-          count_sub name "::" >= 2
+          Text.count_sub name "::" >= 2
           && (not (String.contains name '='))
           && not (String.contains name ' ')
 
@@ -587,7 +561,7 @@ let rec declaration_scope table id =
 
 let analyse ~path ~text =
   let sanitized = sanitize text in
-  let lines = Array.of_list (String.split_on_char '\n' sanitized) in
+  let lines = Array.of_list (Text.split_lines sanitized) in
   let preprocessor = preprocessor_lines lines in
   let tokens = tokens_of lines preprocessor in
   let using_lines = Hashtbl.create 16 in
@@ -657,7 +631,7 @@ let analyse ~path ~text =
     (fun index line ->
       match Hashtbl.find_opt using_lines (index + 1) with
       | Some (_, _, name) -> current := (index + 1, name) :: !current
-      | None -> if trim line <> "" then flush ())
+      | None -> if Text.trim line <> "" then flush ())
     lines;
   flush ();
   List.iter
@@ -791,24 +765,8 @@ let analyse ~path ~text =
   List.rev !violations
 
 let read_file path =
-  let channel =
-    try open_in_bin path
-    with Sys_error _ -> raise (Error.usage ("cannot read " ^ path))
-  in
-  let buffer = Buffer.create 4096 in
-  let chunk = Bytes.create 4096 in
-  let rec loop () =
-    match input channel chunk 0 (Bytes.length chunk) with
-    | 0 -> ()
-    | count ->
-        Buffer.add_subbytes buffer chunk 0 count;
-        loop ()
-  in
-  Fun.protect
-    ~finally:(fun () -> close_in_noerr channel)
-    (fun () ->
-      loop ();
-      Buffer.contents buffer)
+  try Text.read_file path
+  with Sys_error _ -> raise (Error.usage ("cannot read " ^ path))
 
 let skipped_directory name =
   name = "external" || name = ".git" || name = "node_modules"
