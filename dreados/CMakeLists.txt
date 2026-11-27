@@ -16,7 +16,7 @@ set(DREAD_WARNINGS
     -Wformat=2
     -Werror)
 
-# docs/design.md S4.3. Changing this list is a design change.
+# The kernel link contract (README.md). Changing this list is a design change.
 set(DREAD_KERNEL_FLAGS_CXX
     -ffreestanding
     -fno-exceptions

@@ -1,7 +1,7 @@
 .intel_syntax noprefix
 
 /* Must match BOOT_STACK_SIZE in boot/main.cpp and EXIT_BOOT_FAILED in the
- * isa-debug-exit contract (docs/ci.md S5). */
+ * isa-debug-exit contract (README.md). */
 .equ BOOT_STACK_SIZE, 65536
 .equ EXIT_BOOT_FAILED, 2
 

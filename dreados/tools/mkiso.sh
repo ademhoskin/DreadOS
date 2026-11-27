@@ -11,7 +11,7 @@ usage() {
 usage: mkiso.sh --kernel <vmlinux> --out <image.iso> [--cmdline "test=smoke quiet=0"]
 
 Requires external/limine/{limine,limine-bios.sys,limine-bios-cd.bin,limine-uefi-cd.bin}
-and xorriso. See docs/ci.md for the pinned vendor step.
+and xorriso. See README.md for the pinned vendor step.
 EOF
 }
 
@@ -45,7 +45,7 @@ while [[ $# -gt 0 ]]; do
             cmdline=$2
             shift 2
             ;;
-        -h|--help)
+        -h | --help)
             usage
             exit 0
             ;;
@@ -61,7 +61,7 @@ done
 [[ -n "$out" ]] || die "--out is required"
 
 for asset in limine limine-bios.sys limine-bios-cd.bin limine-uefi-cd.bin; do
-    [[ -f "$limine/$asset" ]] || die "missing external/limine/$asset; vendor the pinned limine release (see docs/ci.md)"
+    [[ -f "$limine/$asset" ]] || die "missing external/limine/$asset; vendor the pinned limine release (see README.md)"
 done
 [[ -x "$limine/limine" ]] || die "external/limine/limine is not executable"
 command -v xorriso >/dev/null 2>&1 || die "xorriso is not in PATH (run inside the devshell)"
@@ -77,7 +77,7 @@ cp -- "$limine/limine-bios.sys" "$limine/limine-bios-cd.bin" "$limine/limine-uef
 # Limine v12 config syntax: options are `key: value`, menu entries begin with
 # `/`. The older `KEY=value` / `: Name` form is not parsed by v12 and yields
 # "config file contains no valid entries", which hangs the boot at the menu.
-cat > "$iso_root/limine.conf" <<EOF
+cat >"$iso_root/limine.conf" <<EOF
 timeout: 0
 /DreadheadOS
     protocol: limine

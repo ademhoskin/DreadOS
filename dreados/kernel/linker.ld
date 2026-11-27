@@ -1,5 +1,5 @@
 /*
- * DreadheadOS kernel image layout (docs/design.md S4.3).
+ * DreadheadOS kernel image layout (README.md).
  *
  * The image is linked at the bottom of the top 2 GiB so that -mcmodel=kernel
  * can reach every symbol with a 32-bit signed displacement. The kernel must

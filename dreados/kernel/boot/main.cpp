@@ -10,13 +10,13 @@ using dreadstd::u64;
 
 namespace
 {
-/// docs/design.md S4.1: request base revision 6.
+/// Request Limine base revision 6 (README.md).
 constexpr u64 REQUESTED_BASE_REVISION = 6;
 /// Revision 4 has different HHDM and RSDP semantics, so below 5 is unknown.
 constexpr u64 MIN_BASE_REVISION = 5;
 /// 64 KiB, matching the stack arch/x86_64/entry.S switches to.
 constexpr u64 BOOT_STACK_SIZE = 64UL * 1024UL;
-/// isa-debug-exit codes, docs/ci.md S6.
+/// isa-debug-exit codes (README.md).
 constexpr u32 EXIT_OK = 0;
 constexpr u32 EXIT_BOOT_FAILED = 2;
 /// The only test M0 implements.

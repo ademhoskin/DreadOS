@@ -1,6 +1,6 @@
 # Vendored Limine
 
-Limine is the bootloader for the M0 boot path (docs/design.md S4.1). Everything
+Limine is the bootloader for the M0 boot path (README.md). Everything
 here is committed as files. Nothing is downloaded at build time.
 
 | | |
@@ -18,7 +18,7 @@ comment; that notice is retained verbatim in this copy.
 
 ## Base revision
 
-docs/design.md S4.1 requires base revision 6 and D5 pins it. `limine.h` does not
+The kernel boot contract requires base revision 6 and D5 pins it. `limine.h` does not
 encode a supported revision: it defines `LIMINE_BASE_REVISION(N)` as a
 parameterised tag (`(N)` is the requested revision) and provides the message
 surface for that revision. Support is a bootloader property, verified here from
@@ -93,6 +93,6 @@ sha256sum external/limine/*
 ```
 
 `dreados/tools/mkiso.sh` requires `limine`, `limine-bios.sys`,
-`limine-bios-cd.bin` and `limine-uefi-cd.bin` in this directory (docs/ci.md S9).
+`limine-bios-cd.bin` and `limine-uefi-cd.bin` in this directory (README.md).
 `dreados/CMakeLists.txt` puts this directory on the kernel include path so the
 kernel can `#include <limine.h>`.

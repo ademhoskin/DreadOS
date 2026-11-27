@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Link a throwaway object with the kernel linker script and assert the image
-# shape docs/design.md S4.3 requires. No kernel source is compiled here.
+# shape the kernel link contract requires. No kernel source is compiled here.
 #
 # The throwaway object defines _start in .text.start and the Limine request
 # marker pair, so the link exercises every placement rule the script has.
@@ -43,7 +43,7 @@ fi
 [[ -n "$readelf" ]] || die "llvm-readelf not found; run inside nix develop or set LLVM_READELF"
 [[ -x "$readelf" ]] || die "llvm-readelf is not executable: $readelf"
 
-# docs/design.md S4.3, kept in step with DREAD_KERNEL_FLAGS in
+# The kernel link contract, kept in step with DREAD_KERNEL_FLAGS in
 # dreados/CMakeLists.txt.
 kernel_flags=(
     -ffreestanding
@@ -88,7 +88,7 @@ src="$outdir/smoke.cpp"
 obj="$outdir/smoke.o"
 img="$outdir/smoke.elf"
 
-cat > "$src" <<'EOF'
+cat >"$src" <<'EOF'
 #include <limine.h>
 
 #include <stdint.h>
@@ -204,9 +204,9 @@ mapfile -t loads < <("$readelf" --program-headers --wide "$img" |
 [[ ${#loads[@]} -eq 3 ]] ||
     fail "expected 3 PT_LOAD segments, found ${#loads[@]}"
 
-IFS='|' read -r _ text_flags <<< "${loads[0]}"
-IFS='|' read -r _ rodata_flags <<< "${loads[1]}"
-IFS='|' read -r _ data_flags <<< "${loads[2]}"
+IFS='|' read -r _ text_flags <<<"${loads[0]}"
+IFS='|' read -r _ rodata_flags <<<"${loads[1]}"
+IFS='|' read -r _ data_flags <<<"${loads[2]}"
 
 [[ "$text_flags" == *R* && "$text_flags" == *E* && "$text_flags" != *W* ]] ||
     fail "first PT_LOAD is not R+X ($text_flags)"
