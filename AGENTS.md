@@ -94,7 +94,9 @@ A claim without a gate is a comment. Budgets are numbers in
 - A `using` declaration goes at the narrowest scope that covers all of that name's uses
   in the file: inside the single function body that needs it, in the enclosing namespace
   block when several functions there need it, and at file scope only when the name is
-  used across more than one namespace block. Headers spell names fully qualified and
+  used across more than one namespace block. This applies to `.cpp` files only —
+  **headers never write `using`, not even scoped ones**; they spell names fully
+  qualified so every includer sees the same file. Headers also
   never write `using namespace`.
 - Naming: `snake_case` functions and variables, `PascalCase` types/concepts/enumerators,
   `m_` members, `k_` member constants, `SCREAMING_SNAKE_CASE` namespace-scope
