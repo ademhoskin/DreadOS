@@ -217,6 +217,15 @@ let database root file command =
      \"%s\"}]\n"
     root root file command
 
+let database_of root directory files =
+  let entry file =
+    Printf.sprintf
+      "{\"directory\": \"%s/%s\", \"file\": \"%s/%s\", \"command\": \"clang++ \
+       -std=c++23 -c %s/%s -o /dev/null\"}"
+      root directory root file root file
+  in
+  "[" ^ String.concat ", " (List.map entry files) ^ "]\n"
+
 let check_tidy () =
   with_root (fun root ->
       write_file root "src/good.cpp" "int main() { return 0; }\n";
@@ -230,7 +239,56 @@ let check_tidy () =
       if result.status <> 0 then
         Alcotest.failf "tidy failed (is clang-tidy in the devshell?)\n%s"
           (describe result);
-      check_contains "tidy pass" result.stdout "1 translation unit(s)");
+      check_contains "tidy pass" result.stdout "1 database, 1 unit");
+  (* Two databases: a repeated --compile-commands lints their union, and the
+     file both databases name is linted once. *)
+  with_root (fun root ->
+      write_file root "src/shared.cpp" "int main() { return 0; }\n";
+      write_file root "src/host_only.cpp" "int host_only() { return 0; }\n";
+      write_file root ".clang-tidy" "Checks: \"-*,bugprone-*\"\n";
+      let debug = Filename.concat root "build/debug/compile_commands.json" in
+      write_file root "build/debug/compile_commands.json"
+        (database_of root "build/debug" [ "src/shared.cpp" ]);
+      let host = Filename.concat root "build/host/compile_commands.json" in
+      write_file root "build/host/compile_commands.json"
+        (database_of root "build/host"
+           [ "src/shared.cpp"; "src/host_only.cpp" ]);
+      let result =
+        invoke root
+          [ "tidy"; "--compile-commands"; debug; "--compile-commands"; host ]
+      in
+      if result.status <> 0 then
+        Alcotest.failf "tidy failed (is clang-tidy in the devshell?)\n%s"
+          (describe result);
+      check_contains "the union is deduplicated" result.stdout
+        "2 databases, 2 units");
+  (* One database absent: the present one is still linted. *)
+  with_root (fun root ->
+      write_file root "src/good.cpp" "int main() { return 0; }\n";
+      write_file root ".clang-tidy" "Checks: \"-*,bugprone-*\"\n";
+      let debug = Filename.concat root "build/debug/compile_commands.json" in
+      write_file root "build/debug/compile_commands.json"
+        (database_of root "build/debug" [ "src/good.cpp" ]);
+      let host = Filename.concat root "build/host/compile_commands.json" in
+      let result =
+        invoke root
+          [ "tidy"; "--compile-commands"; debug; "--compile-commands"; host ]
+      in
+      if result.status <> 0 then
+        Alcotest.failf "tidy failed (is clang-tidy in the devshell?)\n%s"
+          (describe result);
+      check_contains "the present database is linted" result.stdout
+        "1 database, 1 unit");
+  (* Every database absent: SKIP, exit 0. *)
+  with_root (fun root ->
+      let debug = Filename.concat root "build/debug/compile_commands.json" in
+      let host = Filename.concat root "build/host/compile_commands.json" in
+      let result =
+        invoke root
+          [ "tidy"; "--compile-commands"; debug; "--compile-commands"; host ]
+      in
+      check_exit 0 result;
+      check_contains "all absent skips" result.stdout "no compile database");
   with_root (fun root ->
       write_file root "src/entry.S" "nop\n";
       let path = Filename.concat root "build/debug/compile_commands.json" in
@@ -241,7 +299,32 @@ let check_tidy () =
       if result.status <> 0 then
         Alcotest.failf "tidy failed (is clang-tidy in the devshell?)\n%s"
           (describe result);
-      check_contains "no translation units" result.stdout "no translation units")
+      check_contains "no translation units" result.stdout "no translation units");
+  (* A diagnostic inside a directory the unit marks -isystem is third-party
+     code: it must not fail the gate. The same header found through -I is user
+     code and must fail. *)
+  with_root (fun root ->
+      write_file root "third_party/bad.hpp" "#error third party defect\n";
+      write_file root "src/main.cpp"
+        "#include <bad.hpp>\nint main() { return 0; }\n";
+      write_file root ".clang-tidy" "Checks: \"-*,bugprone-*\"\n";
+      let path = Filename.concat root "build/debug/compile_commands.json" in
+      let command include_flag =
+        Printf.sprintf "clang++ %s %s/third_party -std=c++23 -c %s/src/main.cpp"
+          include_flag root root
+      in
+      write_file root "build/debug/compile_commands.json"
+        (database root "src/main.cpp" (command "-isystem"));
+      let suppressed = invoke root [ "tidy"; "--compile-commands"; path ] in
+      if suppressed.status <> 0 then
+        Alcotest.failf "a system-header diagnostic failed the gate\n%s"
+          (describe suppressed);
+      check_contains "system header passes" suppressed.stdout
+        "1 database, 1 unit";
+      write_file root "build/debug/compile_commands.json"
+        (database root "src/main.cpp" (command "-I"));
+      let enforced = invoke root [ "tidy"; "--compile-commands"; path ] in
+      check_exit 1 enforced)
 
 let () =
   let open Alcotest in

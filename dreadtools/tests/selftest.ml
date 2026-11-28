@@ -556,7 +556,19 @@ let compile_database () =
   check "a malformed compile database is rejected"
     (match Tidy.units "{not json" with
     | exception Error.Tool_error _ -> true
-    | _ -> false)
+    | _ -> false);
+  let merged =
+    Tidy.merge
+      [
+        ("/db/debug", [ "/a/b.cpp"; "/a/c.cpp" ]);
+        ("/db/host", [ "/a/b.cpp"; "/a/d.cpp" ]);
+      ]
+  in
+  equal_int "a file in two databases is linted once" 3 (List.length merged);
+  check "the first database wins a duplicate"
+    (List.mem ("/db/debug", "/a/b.cpp") merged);
+  check "a unique unit keeps its own database"
+    (List.mem ("/db/host", "/a/d.cpp") merged)
 
 let tidy_probe () =
   let database =
@@ -1743,11 +1755,11 @@ let run dispatch _arguments =
         with exn -> fail name ("crashed: " ^ Printexc.to_string exn))
     unit_suites;
   let unit_total = !checks in
-  (* 201 unit checks live in the suites above. The parity fixtures and the
+  (* 204 unit checks live in the suites above. The parity fixtures and the
      repro regressions are counted separately below. *)
-  if unit_total <> 201 then
+  if unit_total <> 204 then
     fail "unit check count"
-      (Printf.sprintf "expected 201, got %d (yaml_config %d)" unit_total
+      (Printf.sprintf "expected 204, got %d (yaml_config %d)" unit_total
          yaml_checks);
   (try golden dispatch run_self ()
    with exn -> fail "golden" ("crashed: " ^ Printexc.to_string exn));

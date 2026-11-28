@@ -9,7 +9,9 @@
 #include "death.hpp"
 #include "kernel/boot/mm/bump_alloc.hpp"
 
+#include <algorithm>
 #include <doctest/doctest.h>
+#include <dreadstd/core/span.hpp>
 #include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/mm/addr.hpp>
@@ -20,6 +22,7 @@
 using dreadstd::mm::PAGE_SIZE;
 using dreadstd::mm::PageError;
 using dreadstd::mm::PhysAddr;
+using dreadstd::core::Span;
 using dreadstd::core::u8;
 using dreadstd::core::usize;
 using dreados::boot::memory::BumpAllocator;
@@ -32,41 +35,34 @@ using dreadstd::core::u64;
 using dreadstd::core::Unit;
 
 /// How many frames each fixture region carries.
-constexpr usize kFrames = 8;
+constexpr usize K_FRAMES = 8;
 
 /// The region's first byte. Page-aligned but nonzero, so a returned address
 /// that equals it proves the allocator kept the base it was given.
-constexpr u64 kStartPhys = 0x2000;
+constexpr u64 K_START_PHYS = 0x2000;
 
 /// The byte the backing store starts as. Every frame handed out must overwrite
 /// it with zero, and every byte the allocator does not hand out must keep it.
-constexpr u8 kPoison = 0xAA;
+constexpr u8 K_POISON = 0xAA;
 
-/// @return whether every one of `count` bytes from `data` equals `value`
-[[nodiscard]] auto all_bytes_are(u8 const* data, usize count, u8 value) -> bool
+/// @return whether every byte in `bytes` equals `value`
+[[nodiscard]] auto all_bytes_are(Span<u8 const> bytes, u8 value) -> bool
 {
-    for (usize index = 0; index < count; ++index)
-    {
-        if (data[index] != value)
-        {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::all_of(bytes, [value](u8 byte) { return byte == value; });
 }
 
 /// One region and the heap block that stands in for its HHDM mapping.
 ///
 /// `m_bytes` is the virtual address of physical 0, so the byte at physical `p`
-/// is `m_bytes[p]`; sizing the block at `kStartPhys + kFrames * PAGE_SIZE` makes
+/// is `m_bytes[p]`; sizing the block at `K_START_PHYS + K_FRAMES * PAGE_SIZE` makes
 /// the whole region addressable that way. Poisoned before `over` runs, so a
 /// handed-out frame that is not zeroed fails the assertion.
 class Region
 {
 public:
     Region()
-        : m_bytes(static_cast<usize>(kStartPhys) + kFrames * PAGE_SIZE, kPoison)
-        , m_alloc(BumpAllocator::over(PhysAddr::from_u64(kStartPhys), kFrames, m_bytes.data()))
+        : m_bytes(static_cast<usize>(K_START_PHYS) + (K_FRAMES * PAGE_SIZE), K_POISON)
+        , m_alloc(BumpAllocator::over(PhysAddr::from_u64(K_START_PHYS), K_FRAMES, m_bytes.data()))
     {
     }
 
@@ -101,7 +97,7 @@ TEST_CASE("over() accepts an aligned, non-empty region")
 {
     Region region;
 
-    CHECK(region.alloc().free_frames() == kFrames);
+    CHECK(region.alloc().free_frames() == K_FRAMES);
     CHECK(region.alloc().allocated_frames() == usize{0});
 }
 
@@ -133,7 +129,7 @@ TEST_CASE("alloc_pages(0) is InvalidCount and leaves the cursor alone")
 
     REQUIRE_FALSE(result.has_value());
     CHECK(result.error() == PageError::InvalidCount);
-    CHECK(region.alloc().free_frames() == kFrames);
+    CHECK(region.alloc().free_frames() == K_FRAMES);
     CHECK(region.alloc().allocated_frames() == usize{0});
 }
 
@@ -141,11 +137,11 @@ TEST_CASE("alloc_pages past the remaining frames is OutOfMemory and leaves the c
 {
     Region region;
 
-    auto const result = region.alloc().alloc_pages(kFrames + 1);
+    auto const result = region.alloc().alloc_pages(K_FRAMES + 1);
 
     REQUIRE_FALSE(result.has_value());
     CHECK(result.error() == PageError::OutOfMemory);
-    CHECK(region.alloc().free_frames() == kFrames);
+    CHECK(region.alloc().free_frames() == K_FRAMES);
     CHECK(region.alloc().allocated_frames() == usize{0});
 }
 
@@ -155,16 +151,16 @@ TEST_CASE("alloc_pages returns contiguous, page-aligned frames and only moves fo
 
     auto const first = region.alloc().alloc_pages(2);
     REQUIRE(first.has_value());
-    CHECK(first.value().to_u64() == kStartPhys);
+    CHECK(first.value().to_u64() == K_START_PHYS);
     CHECK(first.value().to_u64() % PAGE_SIZE == 0);
-    CHECK(region.alloc().free_frames() == kFrames - 2);
+    CHECK(region.alloc().free_frames() == K_FRAMES - 2);
     CHECK(region.alloc().allocated_frames() == usize{2});
 
     auto const second = region.alloc().alloc_pages(3);
     REQUIRE(second.has_value());
-    CHECK(second.value().to_u64() == first.value().to_u64() + 2 * PAGE_SIZE);
+    CHECK(second.value().to_u64() == first.value().to_u64() + (2 * PAGE_SIZE));
     CHECK(second.value().to_u64() % PAGE_SIZE == 0);
-    CHECK(region.alloc().free_frames() == kFrames - 5);
+    CHECK(region.alloc().free_frames() == K_FRAMES - 5);
     CHECK(region.alloc().allocated_frames() == usize{5});
 }
 
@@ -174,24 +170,24 @@ TEST_CASE("every handed-out frame is zeroed and nothing past the run is touched"
 
     auto const first = region.alloc().alloc_pages(3);
     REQUIRE(first.has_value());
-    CHECK(all_bytes_are(region.at(first.value()), 3 * PAGE_SIZE, u8{0}));
-    CHECK(region.at(first.value())[3 * PAGE_SIZE] == kPoison);
+    CHECK(all_bytes_are(Span<u8 const>(region.at(first.value()), 3 * PAGE_SIZE), u8{0}));
+    CHECK(region.at(first.value())[3 * PAGE_SIZE] == K_POISON);
 
     auto const second = region.alloc().alloc_pages(2);
     REQUIRE(second.has_value());
-    CHECK(all_bytes_are(region.at(second.value()), 2 * PAGE_SIZE, u8{0}));
-    CHECK(region.at(second.value())[2 * PAGE_SIZE] == kPoison);
+    CHECK(all_bytes_are(Span<u8 const>(region.at(second.value()), 2 * PAGE_SIZE), u8{0}));
+    CHECK(region.at(second.value())[2 * PAGE_SIZE] == K_POISON);
 }
 
 TEST_CASE("alloc_pages can consume the whole region exactly")
 {
     Region region;
 
-    auto const all = region.alloc().alloc_pages(kFrames);
+    auto const all = region.alloc().alloc_pages(K_FRAMES);
     REQUIRE(all.has_value());
-    CHECK(all.value().to_u64() == kStartPhys);
+    CHECK(all.value().to_u64() == K_START_PHYS);
     CHECK(region.alloc().free_frames() == usize{0});
-    CHECK(region.alloc().allocated_frames() == kFrames);
+    CHECK(region.alloc().allocated_frames() == K_FRAMES);
 
     auto const overrun = region.alloc().alloc_pages(1);
     REQUIRE_FALSE(overrun.has_value());
@@ -206,7 +202,7 @@ TEST_CASE("take_carve_out(0) is InvalidCount and leaves the account alone")
 
     REQUIRE_FALSE(result.has_value());
     CHECK(result.error() == PageError::InvalidCount);
-    CHECK(region.alloc().free_frames() == kFrames);
+    CHECK(region.alloc().free_frames() == K_FRAMES);
     CHECK(region.alloc().allocated_frames() == usize{0});
 }
 
@@ -216,15 +212,15 @@ TEST_CASE("take_carve_out rounds its advance up to a whole frame")
 
     auto const one_byte = region.alloc().take_carve_out(1);
     REQUIRE(one_byte.has_value());
-    CHECK(one_byte.value().to_u64() == kStartPhys);
+    CHECK(one_byte.value().to_u64() == K_START_PHYS);
     CHECK(region.alloc().allocated_frames() == usize{1});
-    CHECK(region.alloc().free_frames() == kFrames - 1);
+    CHECK(region.alloc().free_frames() == K_FRAMES - 1);
 
     auto const over_frame = region.alloc().take_carve_out(PAGE_SIZE + 1);
     REQUIRE(over_frame.has_value());
-    CHECK(over_frame.value().to_u64() == kStartPhys + PAGE_SIZE);
+    CHECK(over_frame.value().to_u64() == K_START_PHYS + PAGE_SIZE);
     CHECK(region.alloc().allocated_frames() == usize{3});
-    CHECK(region.alloc().free_frames() == kFrames - 3);
+    CHECK(region.alloc().free_frames() == K_FRAMES - 3);
 }
 
 TEST_CASE("the next allocation starts past the carve")
@@ -237,22 +233,22 @@ TEST_CASE("the next allocation starts past the carve")
 
     auto const next = region.alloc().alloc_pages(1);
     REQUIRE(next.has_value());
-    CHECK(next.value().to_u64() == carve.value().to_u64() + 2 * PAGE_SIZE);
+    CHECK(next.value().to_u64() == carve.value().to_u64() + (2 * PAGE_SIZE));
     CHECK(next.value().to_u64() % PAGE_SIZE == 0);
-    CHECK(all_bytes_are(region.at(next.value()), PAGE_SIZE, u8{0}));
-    CHECK(region.at(next.value())[PAGE_SIZE] == kPoison);
-    CHECK(all_bytes_are(region.at(carve.value()) + PAGE_SIZE, PAGE_SIZE, kPoison));
+    CHECK(all_bytes_are(Span<u8 const>(region.at(next.value()), PAGE_SIZE), u8{0}));
+    CHECK(region.at(next.value())[PAGE_SIZE] == K_POISON);
+    CHECK(all_bytes_are(Span<u8 const>(region.at(carve.value()) + PAGE_SIZE, PAGE_SIZE), K_POISON));
 }
 
 TEST_CASE("take_carve_out past the remaining bytes is OutOfMemory and leaves the account alone")
 {
     Region region;
 
-    auto const result = region.alloc().take_carve_out(kFrames * PAGE_SIZE + 1);
+    auto const result = region.alloc().take_carve_out((K_FRAMES * PAGE_SIZE) + 1);
 
     REQUIRE_FALSE(result.has_value());
     CHECK(result.error() == PageError::OutOfMemory);
-    CHECK(region.alloc().free_frames() == kFrames);
+    CHECK(region.alloc().free_frames() == K_FRAMES);
     CHECK(region.alloc().allocated_frames() == usize{0});
 }
 
@@ -260,11 +256,11 @@ TEST_CASE("take_carve_out of exactly the remaining bytes succeeds and exhausts t
 {
     Region region;
 
-    auto const carve = region.alloc().take_carve_out(kFrames * PAGE_SIZE);
+    auto const carve = region.alloc().take_carve_out(K_FRAMES * PAGE_SIZE);
     REQUIRE(carve.has_value());
-    CHECK(carve.value().to_u64() == kStartPhys);
+    CHECK(carve.value().to_u64() == K_START_PHYS);
     CHECK(region.alloc().free_frames() == usize{0});
-    CHECK(region.alloc().allocated_frames() == kFrames);
+    CHECK(region.alloc().allocated_frames() == K_FRAMES);
 
     auto const overrun = region.alloc().alloc_pages(1);
     REQUIRE_FALSE(overrun.has_value());
@@ -273,6 +269,6 @@ TEST_CASE("take_carve_out of exactly the remaining bytes succeeds and exhausts t
 
 TEST_CASE("free_pages traps")
 {
-    CHECK(dies_by_signal([] -> void
-                         { (void)BumpAllocator::free_pages(PhysAddr::from_u64(kStartPhys), 1); }));
+    CHECK(dies_by_signal(
+        [] -> void { (void)BumpAllocator::free_pages(PhysAddr::from_u64(K_START_PHYS), 1); }));
 }

@@ -111,48 +111,193 @@ let is_regular path =
   | stat -> stat.Unix.st_kind = Unix.S_REG
   | exception Unix.Unix_error _ -> false
 
+let normalise path =
+  match Unix.realpath path with
+  | resolved -> resolved
+  | exception Unix.Unix_error _ -> absolute path
+
+let merge databases =
+  let seen = Hashtbl.create 32 in
+  List.concat_map
+    (fun (directory, files) ->
+      List.filter_map
+        (fun file ->
+          let key = normalise file in
+          if Hashtbl.mem seen key then None
+          else begin
+            Hashtbl.add seen key ();
+            Some (directory, file)
+          end)
+        files)
+    databases
+
+let plural count word = if count = 1 then word else word ^ "s"
+
+let command_of fields =
+  match List.assoc_opt "command" fields with
+  | Some (`String command) -> Some command
+  | _ -> (
+      match List.assoc_opt "arguments" fields with
+      | Some (`List arguments) ->
+          Some
+            (String.concat " "
+               (List.filter_map
+                  (function `String argument -> Some argument | _ -> None)
+                  arguments))
+      | _ -> None)
+
+(* A diagnostic whose file is under a directory the unit itself marked
+   [-isystem] is a third-party defect. clang-tidy normally drops those, but a
+   diagnostic produced through a macro expansion inside the header escapes that
+   filter, so the gate has to recognise the directory explicitly. *)
+let system_dirs text =
+  let dirs = Hashtbl.create 8 in
+  let add dir = Hashtbl.replace dirs (normalise dir) () in
+  let scan command =
+    let tokens =
+      String.split_on_char ' ' command |> List.filter (fun token -> token <> "")
+    in
+    let rec go = function
+      | [] -> ()
+      | "-isystem" :: dir :: rest ->
+          add dir;
+          go rest
+      | token :: rest ->
+          let prefix = "-isystem" in
+          if
+            String.length token > String.length prefix
+            && String.starts_with ~prefix token
+          then
+            add
+              (String.sub token (String.length prefix)
+                 (String.length token - String.length prefix));
+          go rest
+    in
+    go tokens
+  in
+  (match parse_json text with
+  | `List entries ->
+      List.iter
+        (fun entry ->
+          match entry with
+          | `Assoc fields -> (
+              match command_of fields with
+              | Some command -> scan command
+              | None -> ())
+          | _ -> ())
+        entries
+  | _ -> ());
+  Hashtbl.fold (fun dir () accumulated -> dir :: accumulated) dirs []
+
+let diagnostic_location line =
+  let marker =
+    match Text.find_sub line ": error:" 0 with
+    | Some at -> Some at
+    | None -> Text.find_sub line ": warning:" 0
+  in
+  match marker with
+  | None -> None
+  | Some at -> (
+      let location = String.sub line 0 at in
+      match String.rindex_opt location ':' with
+      | None -> Some location
+      | Some column -> (
+          match String.rindex_opt (String.sub location 0 column) ':' with
+          | None -> Some location
+          | Some file -> Some (String.sub location 0 file)))
+
+let is_under dir path =
+  let dir = if String.ends_with ~suffix:"/" dir then dir else dir ^ "/" in
+  String.starts_with ~prefix:dir path
+
+let only_system_diagnostics output dirs =
+  let files = List.filter_map diagnostic_location (Text.lines output) in
+  files <> []
+  && List.for_all
+       (fun file -> List.exists (fun dir -> is_under dir file) dirs)
+       files
+
 let command argv =
   let parsed =
     Parsed.parse argv { Parsed.booleans = []; valued = tidy_valued }
   in
-  let database =
-    Parsed.value parsed "compile-commands" "build/debug/compile_commands.json"
+  let requested =
+    match Parsed.values parsed "compile-commands" with
+    | [] -> [ "build/debug/compile_commands.json" ]
+    | paths -> paths
   in
-  if not (is_regular database) then begin
-    Printf.printf "SKIP  tidy: no compile database at %s yet\n" database;
+  let present = List.filter is_regular requested in
+  if present = [] then begin
+    Printf.printf "SKIP  tidy: no compile database at %s yet\n"
+      (String.concat ", " requested);
     Error.to_int Error.Pass
   end
-  else
-    let text = read_text database in
-    let files = units text in
-    if files = [] then begin
-      Printf.printf "SKIP  tidy: no translation units in %s\n" database;
+  else begin
+    let sources =
+      List.map
+        (fun database ->
+          let text = read_text database in
+          (Filename.dirname (absolute database), text, units text))
+        present
+    in
+    let plan =
+      merge (List.map (fun (directory, _, files) -> (directory, files)) sources)
+    in
+    if plan = [] then begin
+      Printf.printf "SKIP  tidy: no translation units in %s\n"
+        (String.concat ", " present);
       Error.to_int Error.Pass
     end
     else begin
-      let directory = Filename.dirname (absolute database) in
       let requested = Parsed.int_value parsed "jobs" (hardware_jobs ()) in
       let jobs = if requested < 1 then 1 else requested in
-      (* clang-tidy is not the compiler wrapper: ask the database's compiler
-         for its search list and feed it to every unit. A failed probe is not
-         fatal here. *)
-      let compiler = compiler text in
-      let includes =
-        let probe =
-          Proc.capture
-            [ compiler; "-E"; "-x"; "c++"; "-std=c++23"; "-v"; "/dev/null" ]
-        in
-        if probe.Proc.status = 0 then
-          List.map
-            (fun path -> "--extra-arg-before=-isystem" ^ path)
-            (system_includes probe.Proc.output)
-        else []
+      (* clang-tidy is not the compiler wrapper: ask each database's compiler
+         for its search list and feed it to that database's units. A failed
+         probe is not fatal here. *)
+      let includes = Hashtbl.create 4 in
+      List.iter
+        (fun (directory, text, _) ->
+          if not (Hashtbl.mem includes directory) then begin
+            let probe =
+              Proc.capture
+                [
+                  compiler text;
+                  "-E";
+                  "-x";
+                  "c++";
+                  "-std=c++23";
+                  "-v";
+                  "/dev/null";
+                ]
+            in
+            let flags =
+              if probe.Proc.status = 0 then
+                List.map
+                  (fun path -> "--extra-arg-before=-isystem" ^ path)
+                  (system_includes probe.Proc.output)
+              else []
+            in
+            Hashtbl.add includes directory flags
+          end)
+        sources;
+      let flags_of directory =
+        Option.value (Hashtbl.find_opt includes directory) ~default:[]
       in
-      let units = Array.of_list files in
+      let system = Hashtbl.create 4 in
+      List.iter
+        (fun (directory, text, _) ->
+          if not (Hashtbl.mem system directory) then
+            Hashtbl.add system directory (system_dirs text))
+        sources;
+      let system_of directory =
+        Option.value (Hashtbl.find_opt system directory) ~default:[]
+      in
+      let units = Array.of_list plan in
       let commands =
         Array.map
-          (fun unit ->
-            [ "clang-tidy"; "-p"; directory; "--quiet" ] @ includes @ [ unit ])
+          (fun (directory, unit) ->
+            [ "clang-tidy"; "-p"; directory; "--quiet" ]
+            @ flags_of directory @ [ unit ])
           units
       in
       let total = Array.length units in
@@ -183,10 +328,15 @@ let command argv =
           (Array.mapi
              (fun index result ->
                match result with
-               | Some result when result.Proc.status <> 0 ->
+               | Some result
+                 when result.Proc.status <> 0
+                      && not
+                           (only_system_diagnostics result.Proc.output
+                              (system_of (fst units.(index)))) ->
                    Some
-                     ("clang-tidy failed: " ^ units.(index) ^ "\n"
-                    ^ result.Proc.output)
+                     ("clang-tidy failed: "
+                     ^ snd units.(index)
+                     ^ "\n" ^ result.Proc.output)
                | _ -> None)
              results)
         |> List.filter_map Fun.id
@@ -197,6 +347,11 @@ let command argv =
           (Error.fail
              (string_of_int (List.length failures)
              ^ " translation unit(s) are not tidy"));
-      Printf.printf "PASS  tidy: %d translation unit(s)\n" (List.length files);
+      let databases = List.sort_uniq compare (List.map fst plan) in
+      Printf.printf "PASS  tidy: %d %s, %d %s\n" (List.length databases)
+        (plural (List.length databases) "database")
+        (Array.length units)
+        (plural (Array.length units) "unit");
       Error.to_int Error.Pass
     end
+  end

@@ -2,4 +2,4 @@
 # the kernel sources at build/debug, which has no entries for these targets.
 # `just configure-host` regenerates it.
 CompileFlags:
-  CompilationDatabase: ../../build/host
+  CompilationDatabase: ../../../build/host

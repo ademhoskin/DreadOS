@@ -48,7 +48,7 @@ lint-workflows: build-debug
     build/debug/dread workflows
 
 tidy: build-debug
-    build/debug/dread tidy
+    build/debug/dread tidy --compile-commands build/debug/compile_commands.json --compile-commands build/host/compile_commands.json
 
 style: build-debug
     build/debug/dread style
