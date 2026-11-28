@@ -35,9 +35,11 @@ function shape is a design decision, not a chore.
 Not boilerplate, do not hand to an agent: the concurrency model, the allocator, the
 scheduler, the ring shape, the packet path, anything that decides a trade-off.
 
-**Flow.** Work on `main` in a checkout that tracks `origin/main`, and push from it. No
-feature branches, no merge commits, no git-flow. TDD is the loop: spec, failing test,
-implement, green, commit. The tree is clean between tasks.
+**Flow.** Trunk-based: every change lands on `main`, which tracks and pushes to
+`origin/main`. No feature branches, no merge commits, no git-flow. Agents do their work in
+their own worktree off `main` and the result is brought over to the local main checkout,
+where it is committed and pushed; all of it points at `origin/main` in the end. TDD is the
+loop: spec, failing test, implement, green, commit. The tree is clean between tasks.
 
 ## The red → green split
 
