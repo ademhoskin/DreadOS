@@ -192,6 +192,24 @@ constexpr auto empty_range_for_works() -> bool
 }
 static_assert(empty_range_for_works(), "range-for over an empty view runs no iteration");
 
+// Iterators carry the view they walk, so identity includes that view: the same byte reached from
+// `full` and from a `substr` dereferences alike but does not compare equal.
+TEST_CASE("iterators from different views need not compare equal")
+{
+    StrView full{"abcd"};
+    StrView tail = full.substr(usize{2}, usize{2});
+    auto it      = full.begin();
+    auto tail_it = tail.begin();
+    ++it;
+    ++it;
+    CHECK(*it == u8{'c'});
+    CHECK(*tail_it == u8{'c'});
+    CHECK_FALSE(it == tail_it);
+    CHECK(it - tail.begin() == isize{2});
+    CHECK(it == it);
+    CHECK(it - it == isize{0});
+}
+
 // A view converts from an array and from another view, and never from a bare pointer: that
 // conversion would be a hidden strlen, and refusing it is the point.
 static_assert(Viewable<char const (&)[4]>);

@@ -106,7 +106,9 @@ public:
     }
 
     /// @param rhs the other iterator
-    /// @return whether both point at the same byte
+    /// @return true only for the same view at the same position; iterators from
+    /// different views, including a `substr`, are not required to compare equal
+    /// @note `a - b` is the index difference within one view
     [[nodiscard]] constexpr auto operator==(StrViewIterator const& rhs) const noexcept -> bool
     {
         return m_data.data() == rhs.m_data.data() && m_index == rhs.m_index;

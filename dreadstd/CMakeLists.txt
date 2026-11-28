@@ -244,3 +244,8 @@ dreadstd_compile_fail_tests(
 # str_view.hpp: the array constructor requires its last byte to be a terminator, so a non-terminated
 # array is refused in constant evaluation.
 dreadstd_compile_fail_tests(str_view_guards.cpp CASE_STRVIEW_NON_TERMINATED_ARRAY)
+
+# byte_cast.hpp: a writable Span has no byte view, and a span element view admits only trivially
+# copyable, at-most-const-qualified element types.
+dreadstd_compile_fail_tests(byte_cast_guards.cpp CASE_AS_BYTE_SPAN_ON_SPAN
+                            CASE_AS_CONST_BYTE_SPAN_NONTRIVIAL CASE_AS_CONST_BYTE_SPAN_VOLATILE)

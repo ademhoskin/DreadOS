@@ -18,8 +18,8 @@
 /// is a static, `noexcept`, `u64`-returning `now()`. The hosted driver supplies `rdtsc` behind an
 /// `lfence`; a kernel supplies the same counter its own way (serialized `rdtsc`, or the
 /// architecture's equivalent). Nothing in this header reads a counter, allocates, calls into the
-/// standard library, or prints: it depends on `dreadstd/nums.hpp` and nothing else, so the same
-/// functions compile in the kernel build.
+/// standard library, or prints: it depends on `dreadstd/core/nums.hpp` and nothing else, so the
+/// same functions compile in the kernel build.
 ///
 /// **The operation is a callable** taking the iteration index (`op(i)`). Passing the index rather
 /// than a pointer keeps the caller's cursor its own business: a line-rate op walks buffers, a

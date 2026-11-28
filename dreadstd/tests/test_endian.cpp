@@ -1,6 +1,6 @@
 // Tests for dreadstd::core::endian -- host-to-storage byte-order conversion.
 //
-// Written from the slice's agreed signatures before include/dreadstd/endian.hpp
+// Written from the slice's agreed signatures before include/dreadstd/core/endian.hpp
 // existed. A failure here points at a body, not at a test.
 //
 // The expectations are built from `__builtin_bswap16/32/64` and from the host

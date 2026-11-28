@@ -1,6 +1,6 @@
 // Tests for dreadstd::mm::addr -- typed addresses and byte displacements.
 //
-// Written from the slice's agreed signatures before include/dreadstd/addr.hpp
+// Written from the slice's agreed signatures before include/dreadstd/mm/addr.hpp
 // existed. A failure here points at a body or a constraint, not at the test.
 //
 // The positive surface is almost entirely `static_assert`s: every member is

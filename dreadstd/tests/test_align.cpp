@@ -1,6 +1,6 @@
 // Tests for dreadstd::core::align -- power-of-two alignment and bit logarithms.
 //
-// Written from the slice's agreed signatures before include/dreadstd/align.hpp
+// Written from the slice's agreed signatures before include/dreadstd/core/align.hpp
 // existed. A failure here points at a body, not at the test.
 //
 // Almost every case is a `static_assert` rather than a runtime CHECK: the

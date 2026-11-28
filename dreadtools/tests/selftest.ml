@@ -628,11 +628,11 @@ let style_checks () =
   in
   check "a namespace-scope block at the narrowest scope passes"
     (clean
-       {|#include <dreadstd/nums.hpp>
+       {|#include <dreadstd/core/nums.hpp>
 
 namespace
 {
-using dreadstd::u32;
+using dreadstd::core::u32;
 
 void one()
 {

@@ -87,6 +87,16 @@ template<ByteViewable T>
     return Span<u8 const>{reinterpret_cast<u8 const*>(&value), sizeof(T)};
 }
 
+/// Refuses a writable byte view of a `Span`.
+///
+/// @note The read-only `Span` overload below views the elements' bytes, so a
+/// writable `Span` argument must not silently fall back to the `T&` overload and
+/// view the span descriptor's two words. `Span` only ever adds `const` and no
+/// writable element view exists, so the writable spelling is refused instead.
+/// @note Deleted rather than constrained: a `requires` clause that fails falls
+/// back to the `T&` overload, while the deleted overload is the exact match.
+template<typename T> auto as_byte_span(Span<T>) -> void = delete;
+
 /// Views the elements of `view` as a read-only span of their bytes.
 ///
 /// @tparam T the element type; may be const-qualified
@@ -100,6 +110,10 @@ template<ByteViewable T>
 /// `T const&` form above.
 template<typename T> [[nodiscard]] auto as_const_byte_span(Span<T> view) noexcept -> Span<u8 const>
 {
+    static_assert(is_trivially_copyable_v<remove_cv_t<T>> &&
+                      (is_same_v<T, remove_cv_t<T>> || is_same_v<T, remove_cv_t<T> const>),
+                  "as_const_byte_span(Span<T>): the element type must be trivially copyable and "
+                  "at most const-qualified");
     return Span<u8 const>{reinterpret_cast<u8 const*>(view.data()), view.size_bytes()};
 }
 
