@@ -399,3 +399,346 @@ TEST_CASE("sort, lower_bound and find compose: find a value in a sorted range")
     REQUIRE(found.value() >= where);
     REQUIRE(data[found.value()] == wanted);
 }
+
+// ---------------------------------------------------------------------------
+// detail: each stage at the boundary its public caller only reaches indirectly.
+//
+// The comparisons below are the ones a whole-sort test tends to exercise in one
+// direction: the missing right child, the equal key, the heap root that is not
+// the maximum. Each function is called directly so the exact boundary is the
+// input rather than a side effect of an unrelated array.
+// ---------------------------------------------------------------------------
+
+namespace
+{
+namespace algo_detail = dreadstd::core::detail;
+
+/// A key plus an identity, so a comparison that swaps two equal keys is visible.
+struct Keyed
+{
+    u32 key;
+    u32 tag;
+
+    friend constexpr auto operator<(Keyed const& lhs, Keyed const& rhs) noexcept -> bool
+    {
+        return lhs.key < rhs.key;
+    }
+
+    friend constexpr auto operator<=(Keyed const& lhs, Keyed const& rhs) noexcept -> bool
+    {
+        return lhs.key <= rhs.key;
+    }
+};
+
+static_assert(Keyed{.key = 1, .tag = 10} <= Keyed{.key = 1, .tag = 20},
+              "equal keys are not greater, for the fixture itself");
+
+constexpr auto insertion_sort_keeps_equal_keys_in_place() -> bool
+{
+    Keyed data[3]{
+        {.key = 2, .tag = 20},
+        {.key = 2, .tag = 21},
+        {.key = 1, .tag = 10}
+    };
+    algo_detail::insertion_sort(Span<Keyed>{data});
+    return data[0].tag == 10 && data[1].tag == 20 && data[2].tag == 21;
+}
+static_assert(insertion_sort_keeps_equal_keys_in_place(),
+              "an equal key is not shifted, so the equal pair keeps its order");
+
+constexpr auto sift_down_uses_the_left_child_of_a_deep_root() -> bool
+{
+    u32 data[7]{0, 1, 0, 5, 3, 0, 0};
+    algo_detail::sift_down(Span<u32>{data}, 1, 7);
+    return data[1] == 5 && data[3] == 1;
+}
+static_assert(sift_down_uses_the_left_child_of_a_deep_root(),
+              "a root below index 1 still computes its children from its own index");
+
+constexpr auto sift_down_stops_at_a_missing_child() -> bool
+{
+    // One element of backing storage past the heap: the child at index count is
+    // outside the heap but inside the array, so a read there is observable here
+    // instead of being undefined.
+    u32 data[6]{9, 8, 7, 6, 5, 99};
+    algo_detail::sift_down(Span<u32>{data, usize{5}}, 2, 5);
+    return data[2] == 7 && data[5] == 99;
+}
+static_assert(sift_down_stops_at_a_missing_child(),
+              "a child index equal to count is past the heap and must not be read");
+
+constexpr auto sift_down_ignores_a_missing_right_child() -> bool
+{
+    u32 data[3]{1, 2, 3};
+    algo_detail::sift_down(Span<u32>{data, usize{2}}, 0, 2);
+    return data[0] == 2 && data[1] == 1 && data[2] == 3;
+}
+static_assert(sift_down_ignores_a_missing_right_child(),
+              "the only child is a left child; there is no right child to compare");
+
+constexpr auto sift_down_picks_the_larger_child() -> bool
+{
+    u32 data[3]{1, 5, 8};
+    algo_detail::sift_down(Span<u32>{data}, 0, 3);
+    return data[0] == 8 && data[2] == 1;
+}
+static_assert(sift_down_picks_the_larger_child(),
+              "when the right child is larger it is the one sifted against");
+
+constexpr auto sift_down_stops_on_an_equal_key() -> bool
+{
+    Keyed data[2]{
+        {.key = 1, .tag = 10},
+        {.key = 1, .tag = 20}
+    };
+    algo_detail::sift_down(Span<Keyed>{data}, 0, 2);
+    return data[0].tag == 10 && data[1].tag == 20;
+}
+static_assert(sift_down_stops_on_an_equal_key(),
+              "a child equal to its parent does not violate the heap and is not swapped");
+
+constexpr auto sift_down_swaps_a_larger_child() -> bool
+{
+    u32 data[2]{1, 2};
+    algo_detail::sift_down(Span<u32>{data}, 0, 2);
+    return data[0] == 2 && data[1] == 1;
+}
+static_assert(sift_down_swaps_a_larger_child(),
+              "a strictly larger child is swapped with its parent");
+
+constexpr auto heap_sort_orders_a_root_below_its_children() -> bool
+{
+    u32 data[8]{1, 6, 5, 4, 3, 2, 0, 7};
+    algo_detail::heap_sort(Span<u32>{data, usize{7}});
+    return is_sorted(Span<u32 const>{data, 7}) && data[0] == 0 && data[6] == 6 && data[7] == 7;
+}
+static_assert(heap_sort_orders_a_root_below_its_children(),
+              "the root is sifted down, and every drained element is sifted into place");
+
+static_assert(algo_detail::sort_depth(2) == 2, "one halving is one level, budgeted twice");
+static_assert(algo_detail::sort_depth(1) == 0, "one element needs no partition level");
+static_assert(algo_detail::sort_depth(4) == 4, "two halvings are two levels, budgeted twice");
+
+constexpr auto intro_sort_boundary_at_the_insertion_threshold() -> bool
+{
+    Keyed data[16]{};
+    for (usize index = 0; index < 16; ++index)
+    {
+        data[index] = Keyed{.key = 1, .tag = static_cast<u32>(index)};
+    }
+    algo_detail::intro_sort(Span<Keyed>{data}, 1);
+    return data[0].tag == 0;
+}
+static_assert(intro_sort_boundary_at_the_insertion_threshold(),
+              "exactly the threshold is a short range and takes the insertion path");
+
+constexpr auto intro_sort_with_no_budget_heapsorts() -> bool
+{
+    Keyed data[17]{};
+    for (usize index = 0; index < 17; ++index)
+    {
+        data[index] = Keyed{.key = 1, .tag = static_cast<u32>(index)};
+    }
+    algo_detail::intro_sort(Span<Keyed>{data}, 0);
+    // Heapsort drains from the front, so equal keys come out one rotation left.
+    return data[0].tag == 1 && data[16].tag == 0;
+}
+static_assert(intro_sort_with_no_budget_heapsorts(),
+              "a zero budget is the heapsort fallback, not another partition");
+
+constexpr auto sort_orders_two_elements() -> bool
+{
+    u32 data[2]{2, 1};
+    sort(Span<u32>{data});
+    return data[0] == 1 && data[1] == 2;
+}
+static_assert(sort_orders_two_elements(), "a two-element range is sorted, not skipped");
+
+constexpr auto partition_middle_not_less_than_first() -> bool
+{
+    u32 data[3]{3, 1, 2};
+    usize const split = algo_detail::partition(Span<u32>{data});
+    return split == 1 && data[0] == 1 && data[1] == 2 && data[2] == 3;
+}
+static_assert(partition_middle_not_less_than_first(),
+              "the middle is swapped only when it is strictly less than the first");
+
+constexpr auto partition_middle_equal_to_first() -> bool
+{
+    Keyed data[3]{
+        {.key = 2, .tag = 20},
+        {.key = 2, .tag = 21},
+        {.key = 1, .tag = 10}
+    };
+    usize const split = algo_detail::partition(Span<Keyed>{data});
+    return split == 1 && data[0].tag == 10 && data[1].tag == 21 && data[2].tag == 20;
+}
+static_assert(partition_middle_equal_to_first(), "an equal middle key is not swapped to the front");
+
+constexpr auto partition_last_not_less_than_first() -> bool
+{
+    u32 data[3]{2, 3, 1};
+    usize const split = algo_detail::partition(Span<u32>{data});
+    return split == 1 && data[0] == 1 && data[1] == 2 && data[2] == 3;
+}
+static_assert(partition_last_not_less_than_first(),
+              "the last element is swapped only when it is strictly less than the first");
+
+constexpr auto partition_last_equal_to_first() -> bool
+{
+    Keyed data[3]{
+        {.key = 2, .tag = 20},
+        {.key = 2, .tag = 21},
+        {.key = 2, .tag = 22}
+    };
+    usize const split = algo_detail::partition(Span<Keyed>{data});
+    return split == 0 && data[0].tag == 21 && data[1].tag == 20 && data[2].tag == 22;
+}
+static_assert(partition_last_equal_to_first(), "an equal last key is not swapped to the front");
+
+constexpr auto partition_last_not_less_than_middle() -> bool
+{
+    u32 data[3]{3, 2, 1};
+    usize const split = algo_detail::partition(Span<u32>{data});
+    return split == 1 && data[0] == 1 && data[1] == 2 && data[2] == 3;
+}
+static_assert(partition_last_not_less_than_middle(),
+              "the last element is swapped only when it is strictly less than the middle");
+
+constexpr auto partition_last_equal_to_middle() -> bool
+{
+    Keyed data[3]{
+        {.key = 1, .tag = 10},
+        {.key = 2, .tag = 20},
+        {.key = 2, .tag = 21}
+    };
+    usize const split = algo_detail::partition(Span<Keyed>{data});
+    return split == 1 && data[0].tag == 10 && data[1].tag == 20 && data[2].tag == 21;
+}
+static_assert(partition_last_equal_to_middle(), "an equal last key is not swapped with the middle");
+
+constexpr auto partition_reads_only_inside_the_range() -> bool
+{
+    u32 data[5]{1, 2, 3, 7, 0};
+    usize const split = algo_detail::partition(Span<u32>{data, usize{3}});
+    return split == 1 &&
+           data[0] == 1 &&
+           data[1] == 2 &&
+           data[2] == 3 &&
+           data[3] == 7 &&
+           data[4] == 0;
+}
+static_assert(partition_reads_only_inside_the_range(),
+              "the last index is size() - 1, never size() + 1");
+
+constexpr auto lower_bound_past_the_end_reduces_the_window() -> bool
+{
+    // The view is one element; the backing storage past it makes the larger window
+    // a defined read, so the wrong index is a returned value rather than a crash.
+    u32 const data[7]{1, 0, 0, 0, 0, 5, 5};
+    return lower_bound(Span<u32 const>{data, usize{1}}, u32{3}) == 1;
+}
+static_assert(lower_bound_past_the_end_reduces_the_window(),
+              "descending past the last element shrinks the window by the pivot");
+}  // namespace
+
+TEST_CASE("detail stages behave at their boundary, at run time too")
+{
+    // The static_asserts above are compiled out of the mutation run: a mutant is a
+    // change to generated code, not to a constant expression. Calling the same
+    // helpers here is what makes each boundary an executed case.
+    CHECK(insertion_sort_keeps_equal_keys_in_place());
+    CHECK(sift_down_uses_the_left_child_of_a_deep_root());
+    CHECK(sift_down_stops_at_a_missing_child());
+    CHECK(sift_down_ignores_a_missing_right_child());
+    CHECK(sift_down_picks_the_larger_child());
+    CHECK(sift_down_stops_on_an_equal_key());
+    CHECK(sift_down_swaps_a_larger_child());
+    CHECK(heap_sort_orders_a_root_below_its_children());
+    CHECK(algo_detail::sort_depth(2) == 2);
+    CHECK(algo_detail::sort_depth(1) == 0);
+    CHECK(algo_detail::sort_depth(4) == 4);
+    CHECK(intro_sort_boundary_at_the_insertion_threshold());
+    CHECK(intro_sort_with_no_budget_heapsorts());
+    CHECK(sort_orders_two_elements());
+    CHECK(partition_middle_not_less_than_first());
+    CHECK(partition_middle_equal_to_first());
+    CHECK(partition_last_not_less_than_first());
+    CHECK(partition_last_equal_to_first());
+    CHECK(partition_last_not_less_than_middle());
+    CHECK(partition_last_equal_to_middle());
+    CHECK(partition_reads_only_inside_the_range());
+    CHECK(lower_bound_past_the_end_reduces_the_window());
+}
+
+namespace
+{
+/// A value the optimizer cannot see through, so a boundary case is executed
+/// instead of folded to its answer before the mutation exists.
+[[gnu::noinline]] auto opaque_u32(u32 value) noexcept -> u32
+{
+    u32 volatile copy = value;
+    return copy;
+}
+
+auto keyed(u32 key, u32 tag) noexcept -> Keyed
+{
+    return Keyed{.key = opaque_u32(key), .tag = opaque_u32(tag)};
+}
+}  // namespace
+
+TEST_CASE("equal-key boundaries run on values the optimizer cannot fold")
+{
+    SUBCASE("insertion sort keeps an equal pair in place")
+    {
+        Keyed data[3]{keyed(2, 20), keyed(2, 21), keyed(1, 10)};
+        algo_detail::insertion_sort(Span<Keyed>{data});
+        CHECK(data[0].tag == 10);
+        CHECK(data[1].tag == 20);
+        CHECK(data[2].tag == 21);
+    }
+
+    SUBCASE("sift down does not compare a missing right child")
+    {
+        u32 data[3]{opaque_u32(1), opaque_u32(2), opaque_u32(3)};
+        algo_detail::sift_down(Span<u32>{data, usize{2}}, 0, 2);
+        CHECK(data[0] == 2);
+        CHECK(data[2] == 3);
+    }
+
+    SUBCASE("sift down picks the left child when the children tie")
+    {
+        // The two children compare equal, so the guard against a missing right
+        // child decides which subtree is sifted; the subtrees differ below them.
+        u32 data[7]{opaque_u32(1), opaque_u32(5), opaque_u32(5), opaque_u32(9),
+                    opaque_u32(0), opaque_u32(0), opaque_u32(0)};
+        algo_detail::sift_down(Span<u32>{data}, 0, 7);
+        CHECK(data[0] == 5);
+        CHECK(data[1] == 9);
+        CHECK(data[3] == 1);
+    }
+
+    SUBCASE("sift down stops when parent and child compare equal")
+    {
+        // The parent ties with its child but the child has a larger descendant:
+        // continuing past the tie would swap the descendant up.
+        u32 data[4]{opaque_u32(5), opaque_u32(5), opaque_u32(0), opaque_u32(9)};
+        algo_detail::sift_down(Span<u32>{data}, 0, 4);
+        CHECK(data[0] == 5);
+        CHECK(data[1] == 5);
+        CHECK(data[3] == 9);
+    }
+
+    SUBCASE("partition counts an element equal to the pivot on the right")
+    {
+        // The sentinel past the view is smaller than the pivot: a loop that ran
+        // through index size() would split it into the left partition.
+        u32 data[4]{opaque_u32(2), opaque_u32(2), opaque_u32(1), opaque_u32(0)};
+        usize const split = algo_detail::partition(Span<u32>{data, usize{3}});
+        CHECK(split == 1);
+        CHECK(data[0] == 1);
+        CHECK(data[1] == 2);
+        CHECK(data[2] == 2);
+        CHECK(data[3] == 0);
+    }
+}

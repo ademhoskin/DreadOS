@@ -9,6 +9,7 @@
 // death helper. A wrong format string is a run-time trap by design: the format string
 // is data and nothing here reads it in a constraint.
 
+#include <dreadstd/core/byte_cast.hpp>
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/str_view.hpp>
 #include <dreadstd/core/widths.hpp>
@@ -47,9 +48,11 @@ struct Recorder
 {
     char bytes[256]{};
     usize length{};
+    usize writes{};
 
     constexpr auto write(StrView text) noexcept -> Unit
     {
+        ++writes;
         for (u8 byte : text)
         {
             bytes[length] = static_cast<char>(byte);
@@ -348,5 +351,170 @@ TEST_CASE("braces written back to back are two placeholders, not one")
             {
                 contract_violation();
             }
+        }));
+}
+
+// ---------------------------------------------------------------------------
+// The arithmetic boundaries: zero and the most negative integer, a view that
+// exactly fills the scratch buffer, a copy at a non-zero offset, a pointer whose
+// low nibble is ten, and a format string whose last byte is a brace.
+// ---------------------------------------------------------------------------
+
+namespace
+{
+namespace fmt_detail = dreadstd::txt::detail;
+
+static_assert(renders_as(i32{0}, StrView{"0", usize{1}}),
+              "zero is not negative and renders without a sign");
+static_assert(renders_as(i32{-1}, StrView{"-1", usize{2}}),
+              "a negative magnitude is the two's complement negation plus one");
+
+constexpr auto append_accepts_an_exact_fit() -> bool
+{
+    char buffer[fmt_detail::ARGUMENT_BUFFER_SIZE]{};
+    char source[fmt_detail::ARGUMENT_BUFFER_SIZE]{};
+    for (char& byte : source)
+    {
+        byte = 'x';
+    }
+    char length = 0;
+    fmt_detail::append(buffer, length, StrView{source, static_cast<usize>(sizeof(source))});
+    return static_cast<usize>(length) == sizeof(source) &&
+           buffer[0] == 'x' &&
+           buffer[fmt_detail::ARGUMENT_BUFFER_SIZE - 1] == 'x';
+}
+static_assert(append_accepts_an_exact_fit(),
+              "a view that exactly fills the remaining space is not a violation");
+
+constexpr auto append_copies_exactly_the_view() -> bool
+{
+    char buffer[fmt_detail::ARGUMENT_BUFFER_SIZE];
+    for (char& byte : buffer)
+    {
+        byte = 'x';
+    }
+    char const source[4]{'a', 'b', 'c', 'd'};
+    char length = 0;
+    fmt_detail::append(buffer, length, StrView{source, usize{3}});
+    return buffer[0] == 'a' &&
+           buffer[1] == 'b' &&
+           buffer[2] == 'c' &&
+           buffer[3] == 'x' &&
+           static_cast<usize>(length) == 3;
+}
+static_assert(append_copies_exactly_the_view(),
+              "the copy loop stops before the byte at size(), and advances by size()");
+
+constexpr auto append_at_an_offset_keeps_the_prefix() -> bool
+{
+    char buffer[fmt_detail::ARGUMENT_BUFFER_SIZE]{};
+    char length = 10;
+    fmt_detail::append(buffer, length, StrView{"abc", usize{3}});
+    return buffer[9] == '\0' &&
+           buffer[10] == 'a' &&
+           buffer[11] == 'b' &&
+           buffer[12] == 'c' &&
+           buffer[13] == '\0' &&
+           static_cast<usize>(length) == 13;
+}
+static_assert(append_at_an_offset_keeps_the_prefix(),
+              "an offset copy writes position + i, and the new length is position + size");
+
+constexpr auto format_scans_only_the_view() -> bool
+{
+    char const bytes[2]{'{', '}'};
+    Recorder sink{};
+    format_to(sink, StrView{bytes, usize{0}});
+    return sink.text().empty() && sink.writes == 0;
+}
+static_assert(format_scans_only_the_view(),
+              "the scan stops at size(), even when the byte after it is a brace");
+
+constexpr auto format_substitutes_one_placeholder() -> bool
+{
+    Recorder sink{};
+    format_to(sink, "{}", 1);
+    return sink.text() == StrView{"1", usize{1}} && sink.writes == 1;
+}
+static_assert(format_substitutes_one_placeholder(),
+              "a placeholder and no literal text is one write, not an empty one either side");
+
+constexpr auto format_writes_the_exact_trailing_literal() -> bool
+{
+    char const bytes[8]{'a', '{', '}', 'b', 'X', 'Y', 'Z', '\0'};
+    Recorder sink{};
+    format_to(sink, StrView{bytes, usize{4}}, 1);
+    return sink.text() == StrView{"a1b", usize{3}};
+}
+static_assert(format_writes_the_exact_trailing_literal(),
+              "the trailing literal is size() - literal_start bytes, not size() + literal_start");
+}  // namespace
+
+TEST_CASE("the format arithmetic boundaries execute at run time too")
+{
+    // static_asserts are gone before a mutant exists; these calls run the same
+    // boundary expressions against the mutated code.
+    CHECK(renders_as(i32{0}, StrView{"0", usize{1}}));
+    CHECK(renders_as(i32{-1}, StrView{"-1", usize{2}}));
+    CHECK(append_accepts_an_exact_fit());
+    CHECK(append_copies_exactly_the_view());
+    CHECK(append_at_an_offset_keeps_the_prefix());
+    CHECK(format_scans_only_the_view());
+    CHECK(format_substitutes_one_placeholder());
+    CHECK(format_writes_the_exact_trailing_literal());
+}
+
+TEST_CASE("a pointer whose low nibble is ten renders the letter a")
+{
+    Recorder ten{};
+    int* nibble_ten = dreadstd::core::bit_cast<int*>(usize{0xA});
+    format_to(ten, "{}", nibble_ten);
+    CHECK(ten.text() == StrView{"0xa", usize{3}});
+
+    // A non-zero offset distinguishes `lead + offset` from `lead - offset`.
+    Recorder eleven{};
+    int* nibble_eleven = dreadstd::core::bit_cast<int*>(usize{0xB});
+    format_to(eleven, "{}", nibble_eleven);
+    CHECK(eleven.text() == StrView{"0xb", usize{3}});
+}
+
+TEST_CASE("an open brace at the end of the view traps even when the next byte is a brace")
+{
+    char const bytes[2]{'{', '}'};
+    StrView const format{bytes, usize{1}};
+
+    CHECK(dreadstd_test::dies_by_signal(
+        [&format]() -> void
+        {
+            Recorder sink{};
+            format_to(sink, format, 7);
+        }));
+}
+
+TEST_CASE("a view does not fit after a prefix traps in append")
+{
+    using fmt_detail::append;
+    // Padding after the scratch buffer keeps the mutant's one-byte overrun
+    // in-bounds, so the case reports "did not trap" instead of dying from the
+    // overrun and accidentally looking like the original.
+    struct PaddedBuffer
+    {
+        char buffer[fmt_detail::ARGUMENT_BUFFER_SIZE];
+        char padding[fmt_detail::ARGUMENT_BUFFER_SIZE];
+    };
+    static_assert(sizeof(PaddedBuffer) == 2 * fmt_detail::ARGUMENT_BUFFER_SIZE);
+
+    auto const count = [](u32 value) -> usize
+    {
+        u32 volatile copy = value;
+        return static_cast<usize>(copy);
+    };
+
+    CHECK(dreadstd_test::dies_by_signal(
+        [count]() -> void
+        {
+            PaddedBuffer storage{};
+            char length = static_cast<char>(count(fmt_detail::ARGUMENT_BUFFER_SIZE - 4));
+            append(storage.buffer, length, StrView{"12345", count(5)});
         }));
 }
