@@ -110,23 +110,28 @@ else
     fi
 fi
 
+nix_files=(flake.nix)
+while IFS= read -r -d '' file; do
+    nix_files+=("$file")
+done < <(find nix -type f -name '*.nix' -print0 2>/dev/null)
+
 if [[ $mode == --write ]]; then
     need nixfmt
-    if ! output=$(nixfmt flake.nix 2>&1); then
+    if ! output=$(nixfmt "${nix_files[@]}" 2>&1); then
         printf '%s\n' "$output"
         printf 'fmt: nixfmt failed\n' >&2
         exit 1
     fi
-    printf 'PASS  fmt: formatted flake.nix\n'
+    printf 'PASS  fmt: formatted %d Nix file(s)\n' "${#nix_files[@]}"
 else
     need nixfmt
-    if ! output=$(nixfmt --check flake.nix 2>&1); then
+    if ! output=$(nixfmt --check "${nix_files[@]}" 2>&1); then
         printf '%s\n' "$output"
         printf 'nixfmt is not clean:\n'
         printf "run \`just fmt\`\n"
         failed=1
     else
-        printf 'PASS  fmt: clean, flake.nix\n'
+        printf 'PASS  fmt: clean, %d Nix file(s)\n' "${#nix_files[@]}"
     fi
 fi
 

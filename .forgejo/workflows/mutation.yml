@@ -1,0 +1,45 @@
+# DreadheadOS CI: mutation lane.
+#
+# Portable by construction: the job keys below are the Forgejo/GitHub Actions
+# subset, so the same file maps onto GitHub by changing only the directory
+# (.github/workflows) and onto GitLab by translating `jobs` to stages. No
+# anchors, no matrix expressions and no provider-only helper actions are used.
+#
+# Runner placement:
+#   - This lane needs clang 22 + mull and no virtualisation, but it shares the
+#     self-hosted pool so the pinned nix store is warm. The labels are the
+#     portable self-hosted ones; map them to a runner in Forgejo's config.
+#   - QEMU, shape and latency lanes need KVM and MUST stay on self-hosted
+#     labels; they are not in this file and never run on hosted runners.
+#
+# Cadence:
+#   - Push/PR runs the demonstration scope (`just mutate`): one function, minutes.
+#   - A nightly cron (03:00 UTC) runs the full-repo lane (`just mutate-full`),
+#     kept off the push path because it mutates every hostable header.
+name: mutation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *"
+
+jobs:
+  mutation:
+    if: github.event_name != 'schedule'
+    runs-on: self-hosted
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mutation testing (demonstration scope)
+        run: nix develop --command just mutate
+
+  mutation-full:
+    if: github.event_name == 'schedule'
+    runs-on: self-hosted
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mutation testing (full scope)
+        run: nix develop --command just mutate-full

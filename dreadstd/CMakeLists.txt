@@ -159,7 +159,13 @@ target_compile_definitions(tests PRIVATE DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_A
 # -O3 rather than -O2 because that is what Release compiles the library with: the test must be
 # checking the code that ships, not a different optimization level that happens to be optimized.
 # Forcing it here means no build type can make the test vacuous.
-target_compile_options(tests PRIVATE -O3)
+#
+# The mutation preset is the one exception: it lowers this deliberately so mull's source locations
+# map cleanly, and that build never stands in for the shipped one.
+set(DREADSTD_TEST_OPT
+    "-O3"
+    CACHE STRING "Optimization flags for the tests target")
+target_compile_options(tests PRIVATE ${DREADSTD_TEST_OPT})
 
 enable_testing()
 add_test(NAME dreadstd COMMAND tests)

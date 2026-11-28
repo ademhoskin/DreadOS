@@ -1,0 +1,24 @@
+# Full-repo scope: same filters, no line restriction. This is the nightly lane.
+# Kept separate because mull has no include mechanism for config files.
+
+mutators: []
+ignoreMutators: []
+
+includePaths:
+  - .*/dreadstd/include/dreadstd/.*
+  # DREAD_BUILD_KERNEL=OFF, so only the hostable dirs compile (and therefore
+  # carry mutants). These mirror DREAD_HOSTABLE_SOURCES in dreados/CMakeLists.txt.
+  - .*/dreados/kernel/boot/mm/.*
+  - .*/dreados/kernel/mm/.*
+  - .*/dreados/kernel/net/.*
+  - .*/dreados/kernel/sched/.*
+  - .*/dreados/kernel/sys/.*
+  - .*/dreados/kernel/lib/.*
+
+excludePaths:
+  - .*/third_party/.*
+  - .*/tests/.*
+  - .*/external/.*
+  - .*/dreadtools/.*
+  - .*/bench/.*
+  - .*/examples/.*

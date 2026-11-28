@@ -13,3 +13,6 @@ compile_commands.json
 # OCaml harness build and editor state
 dreadtools/_build/
 dreadtools/.merlin
+
+# Out-of-tree CMake presets (ubsan, asan, mutation).
+build-*/

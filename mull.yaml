@@ -1,0 +1,25 @@
+# Mull configuration for DreadheadOS host-tier mutation testing.
+#
+# Scope is library code only: the suites under tests/ and third_party/ are the
+# oracle, never the subject. The demonstration run is narrowed further by
+# mull-demo.ranges; use mull-full.yaml for the whole-repo nightly.
+#
+# All keys are camelCase as mull 0.39 requires.
+
+mutators: []
+ignoreMutators: []
+
+includePaths:
+  - .*/dreadstd/include/dreadstd/.*
+  - .*/dreados/kernel/.*
+
+excludePaths:
+  - .*/third_party/.*
+  - .*/tests/.*
+  - .*/external/.*
+  - .*/dreadtools/.*
+  - .*/bench/.*
+  - .*/examples/.*
+
+# Relative to this file; the paths inside are relative to the ranges file.
+mutationRanges: mull-demo.ranges

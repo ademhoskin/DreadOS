@@ -1,0 +1,10 @@
+# One file, one function prefix: Arena::alloc's alignment validation and padding
+# arithmetic. Seven mutants, all killed by tests/test_arena.cpp, so the push lane
+# proves the pipeline without depending on the rest of the header.
+#
+# The full alloc body (through line 109) additionally surfaces two survivors on
+# the capacity check; those are a real signal, not an infrastructure failure, and
+# belong to the nightly mull-full.yaml run.
+#
+# Paths are relative to this file.
+dreadstd/include/dreadstd/mm/arena.hpp:89-102

@@ -51,6 +51,19 @@
         "DREAD_BUILD_HOST_TESTS": "ON",
         "DREAD_HOST_SANITIZE": "ON"
       }
+    },
+    {
+      "name": "mutation",
+      "displayName": "host tier, mull-instrumented",
+      "inherits": "base",
+      "binaryDir": "${sourceDir}/build/mutation",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "DREAD_BUILD_KERNEL": "OFF",
+        "DREAD_BUILD_HOST_TESTS": "ON",
+        "DREAD_HOST_SANITIZE": "OFF",
+        "CMAKE_CXX_FLAGS": "-O1 -g -grecord-command-line -fpass-plugin=$env{MULL_IR_FRONTEND}"
+      }
     }
   ],
   "buildPresets": [
@@ -69,6 +82,10 @@
     {
       "name": "host",
       "configurePreset": "host"
+    },
+    {
+      "name": "mutation",
+      "configurePreset": "mutation"
     }
   ],
   "testPresets": [
