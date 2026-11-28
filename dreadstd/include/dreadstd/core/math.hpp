@@ -4,14 +4,14 @@
 /// @brief Integer division rounding up, `gcd`, integer square root, and Q1616 fixed point.
 ///
 /// The integer helpers are `constexpr`, take an `UnsignedInteger`, and use no floating point: a
-/// kernel built with `-mgeneral-regs-only` has no FPU to fall back on, so a `float` anywhere in
-/// this header would fail that gate rather than silently becoming a library call.
+/// kernel built with `-mgeneral-regs-only` has no FPU to fall back on, so a `float` here would fail
+/// that gate rather than silently becoming a library call.
 ///
 /// **`div_ceil` never computes `a + b - 1`.** That spelling overflows for a dividend near the top
-/// of its type; the quotient and remainder form cannot, because the quotient is at most `a`.
+/// of its type; the quotient-and-remainder form cannot, because the quotient is at most `a`.
 ///
-/// **`isqrt` is integer Newton.** The initial guess is `value / 2 + 1` and the iteration stops when
-/// the next guess is no smaller than the current one, which makes the result the floor of the exact
+/// **`isqrt` is integer Newton.** The guess starts at `value / 2 + 1` and the iteration stops when
+/// the next guess is no smaller than the current one, so the result is the floor of the exact
 /// square root. The intermediate `x + value / x` is bounded by roughly `2 * sqrt(value)`, so it
 /// cannot overflow for any `UnsignedInteger`.
 ///
@@ -20,16 +20,14 @@
 /// checked and return a `Result`, because a product is computed at 64-bit width before it is
 /// narrowed back to 32 and that narrowing can lose the value.
 ///
-/// @unc A zero divisor handed to `div_ceil` or
-/// `Q1616::checked_div`: both trap through `contract_violation()`, which is a
-/// programmer error and not a value the return type can carry. `Q1616`
-/// multiplication and division truncate toward zero: the exact result of
-/// `from_raw(1) * from_raw(1)` is `1/65536`, and it becomes `0`, so repeated
-/// multiplication loses the low bits by design and nothing here rounds or
-/// reports the loss. `whole()` truncates toward zero too, so it is not `floor`
-/// for a negative value. `isqrt` is exact for the full width of `T`, but a
-/// caller that widens the result back is responsible for the widening. Nothing
-/// here saturates: overflow is a `Result`, never a clamped value.
+/// @unc A zero divisor handed to `div_ceil` or `Q1616::checked_div` traps through
+/// `contract_violation()`, which is a programmer error the return type cannot carry. `Q1616`
+/// multiplication and division truncate toward zero: `from_raw(1) * from_raw(1)` is exactly
+/// `1/65536` and becomes `0`, so repeated multiplication loses low bits by design and nothing here
+/// rounds or reports the loss. `whole()` truncates toward zero too, so it is not `floor` for a
+/// negative value. `isqrt` is exact for the full width of `T`, but a caller that widens the result
+/// is responsible for the widening. Nothing here saturates: overflow is a `Result`, never a clamped
+/// value.
 
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/detail/limits.hpp>
@@ -48,8 +46,8 @@ using dreadstd::core::detail::min_value;
 /// @param divisor the number to divide by
 /// @return the least `q` with `q * divisor >= dividend`
 /// @pre `divisor != 0`; a zero divisor traps through `contract_violation()`
-/// @note Cannot overflow: the result is `dividend / divisor` plus at most one,
-/// and the quotient is at most `dividend` whenever `divisor` is at least one.
+/// @note Cannot overflow: the result is `dividend / divisor` plus at most one, and the quotient is
+/// at most `dividend` whenever `divisor` is at least one.
 template<UnsignedInteger T>
 [[nodiscard]] constexpr auto div_ceil(T dividend, T divisor) noexcept -> T
 {
@@ -68,9 +66,9 @@ template<UnsignedInteger T>
 /// @param a the first value
 /// @param b the second value
 /// @return the largest `d` that divides both
-/// @note `gcd(0, 0)` is `0`, the convention that makes it the identity of the
-/// operation. Euclid's algorithm on unsigned values: every remainder is smaller
-/// than the divisor, so the loop always terminates.
+/// @note `gcd(0, 0)` is `0`, the convention that makes it the identity of the operation. Euclid's
+/// algorithm on unsigned values: every remainder is smaller than the divisor, so the loop always
+/// terminates.
 template<UnsignedInteger T> [[nodiscard]] constexpr auto gcd(T a, T b) noexcept -> T
 {
     while (b != T{})
@@ -87,9 +85,9 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto gcd(T a, T b) noexcept 
 /// @tparam T an unsigned integer type
 /// @param value the value to take the root of
 /// @return the largest `r` with `r * r <= value`
-/// @note Integer Newton iteration, no floating point and no division by zero:
-/// the guess starts at `value / 2 + 1`, which is at least one for any value
-/// above one, and `value` is handled by the `value < 2` case before the loop.
+/// @note Integer Newton iteration, no floating point and no division by zero: the guess starts at
+/// `value / 2 + 1`, at least one for any value above one, and `value < 2` is handled before the
+/// loop.
 template<UnsignedInteger T> [[nodiscard]] constexpr auto isqrt(T value) noexcept -> T
 {
     if (value < T{2})
@@ -242,10 +240,8 @@ private:
     i32 m_raw{};  ///< the value scaled by `k_one`
 };
 
-// The definitions are out of line because every one returns
-// `Result<Q1616, ...>`, and that needs `Q1616` complete. A member's return
-// type is formed where it is declared, inside the class, so the deduced-return
-// declarations above are completed here.
+// Definitions are out of line: each returns `Result<Q1616, ...>`, which needs `Q1616`
+// complete, but a member's return type is formed at its declaration inside the class.
 
 [[nodiscard]] constexpr auto Q1616::from_int(i32 whole) noexcept
 {

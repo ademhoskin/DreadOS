@@ -23,8 +23,8 @@
 /// C-interop boundary. Everything that reads a byte as a value — `operator[]`, `find`,
 /// `begin`/`end` through `StrViewIterator`, `bytes()` and the byte-taking `String::push_back` —
 /// speaks `u8`, so a `char` whose signedness the target chooses can never sign-extend into a
-/// comparison or an arithmetic result. Comparisons here already compared unsigned bytes; this
-/// makes that the type, not a cast at each call site.
+/// comparison or an arithmetic result. Comparisons compare unsigned bytes because the type says
+/// so, not because a cast at each call site makes it.
 ///
 /// @unc Neither type requires a terminator, and
 /// nothing here knows whether `data()` points at a byte that is still alive: a view of a dead
@@ -73,7 +73,6 @@ enum class StrViewError : u8
 /// @note The cast is in `operator*`, one zero-extending load, so a loop over a view lowers to the
 /// same code as a walk over `u8 const*`. Unlike `bytes()`, this stays `constexpr`: the storage is
 /// still `char`, and reading it as an unsigned byte is a conversion, not a cast.
-/// The span indexes the byte, so no pointer arithmetic appears here.
 class StrViewIterator
 {
 public:

@@ -1,16 +1,13 @@
 #pragma once
 
 /// @file endian.hpp
-/// @brief Byte-order conversion between host values and little- or big-endian
-/// storage.
+/// @brief Byte-order conversion between host values and little- or big-endian storage.
 ///
-/// `to_le`/`from_le` convert between a host value and little-endian storage, `to_be`/`from_be` the
-/// same for big-endian. The transform is a byte reversal, its own inverse, so both directions of a
-/// pair share a body; the names record the direction meant.
-///
-/// The host order is read once from `__BYTE_ORDER__` into `detail::IS_LITTLE_ENDIAN`, and each
-/// function picks its body with `if constexpr`, so the no-op direction costs nothing and neither
-/// leaves a branch.
+/// `to_le`/`from_le` and `to_be`/`from_be` convert a host value to and from a
+/// fixed byte order. The transform is a byte reversal, its own inverse, so both
+/// directions of a pair share a body; the names record the direction meant. The
+/// host order is read once from `__BYTE_ORDER__`, so the no-op direction costs
+/// nothing and neither leaves a branch.
 ///
 /// @unc A wrong direction, or the same conversion applied
 /// twice, still compiles and still returns a value: nothing tracks which order a

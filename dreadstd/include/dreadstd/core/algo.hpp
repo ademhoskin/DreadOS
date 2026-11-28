@@ -3,30 +3,12 @@
 /// @file algo.hpp
 /// @brief Ordering and search over `Span`: `sort`, `lower_bound`, `find`.
 ///
-/// Three operations on a view the caller already owns: `sort` reorders it, `lower_bound` answers
-/// where a value belongs in an ordered range, and `find` answers where a value is in any range.
-/// None of them allocates: a range is a pointer and a length, and the work happens in place.
-///
-/// **`sort` is an introsort.** It partitions around a median-of-three pivot, finishes a short range
-/// with insertion sort, and keeps a depth budget of twice `log2(n)`: when the budget is spent --
-/// the case a quicksort degenerates to quadratic on -- the remaining range is heapsorted, so the
-/// worst case is O(n log n) comparisons and swaps. The budget is what makes the quadratic case
-/// unreachable rather than unlikely. Recursion is into the smaller partition only and the larger
-/// one is a loop, so the stack depth is O(log n) even before the budget bounds it, and no frame is
-/// more than a few words.
-///
-/// **`lower_bound` is O(log n) comparisons** over a range already ordered by `<`. It returns the
-/// first position whose element is not less than the value, so an absent value yields its insertion
-/// point rather than a "not found": the answer is an index either way.
-///
-/// **`find` is O(n) comparisons** over an unordered range and returns `Result<usize, SearchError>`
-/// rather than an index with a sentinel, because no index can mean "absent" without a caller
-/// remembering which one it is.
-///
-/// - `constexpr` throughout, so a sorted table and a lookup into it can be a `static_assert`.
-///
-/// - No allocation, no lock, no standard header: `Span` is the range, and the only helper is
-/// `swap` from `detail/utility.hpp`.
+/// `sort` is an in-place introsort: median-of-three partitioning, insertion sort
+/// for short ranges, and a heapsort fallback when the depth budget runs out, so
+/// the worst case is O(n log n) comparisons and O(log n) stack. `lower_bound`
+/// returns the insertion point in an ordered range in O(log n) comparisons;
+/// `find` returns `Result<usize, SearchError>` over an unordered range in O(n).
+/// All are `constexpr` and none allocates.
 ///
 /// @unc Ordering is `operator<` on the element type and nothing else: `sort` does not check that
 /// `<` is a strict weak ordering, and a comparator that is not one makes the result arbitrary

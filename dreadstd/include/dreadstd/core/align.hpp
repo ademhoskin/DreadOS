@@ -3,13 +3,10 @@
 /// @file align.hpp
 /// @brief Power-of-two alignment and bit logarithms.
 ///
-/// The alignment is a template parameter, not an argument, so `align_up<4096>(addr)` makes the
-/// power-of-two requirement a `static_assert` and a wrong alignment fails to compile rather than
-/// computing garbage. A run-time alignment needs a switch or a loop in the caller, which nothing
-/// here needs yet.
-///
-/// Everything takes `UnsignedInteger`: a signed alignment rounds the wrong way, and negative
-/// alignment has no meaning, so the signed types are refused.
+/// The alignment is a template parameter, so a wrong power of two fails a
+/// `static_assert` instead of computing garbage; `align_up` is the unchecked hot
+/// path and `checked_align_up` is the fallible form. Every function takes
+/// `UnsignedInteger`, because a signed alignment rounds the wrong way.
 ///
 /// @unc `align_up` has a precondition and does not check it:
 /// `x <= max - (A - 1)`. The unchecked form is the hot path and must not carry

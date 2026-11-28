@@ -67,8 +67,7 @@ concept Sink = requires(S& sink, StrView text) { sink.write(text); };
 /// with the console compiled out. There is no serial sink in dreadstd: that is the platform's.
 struct NullSink
 {
-    /// Discards the bytes it is given; the parameter is unnamed because there is nothing to do
-    /// with it.
+    /// Discards the bytes it is given.
     constexpr auto write(StrView) const noexcept -> void
     {
     }
@@ -190,10 +189,9 @@ constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, T valu
 /// @param length the bytes used so far, advanced by this call
 /// @param text the bytes to copy
 /// @pre `text` fits in the remaining space of `buffer`
-/// @note Traps when it does not fit, because a scratch buffer that silently truncates is the defect
-/// this precondition exists to refuse. `format_to` writes a view straight to the sink and so never
-/// reaches the precondition; the overload is here so that every accepted value type has one
-/// spelling in `Formattable`.
+/// @note Traps when it does not fit: a scratch buffer that silently truncates is the defect the
+/// precondition refuses. `format_to` writes a view straight to the sink and never reaches this
+/// overload; it exists so every accepted value type has one spelling in `Formattable`.
 constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, StrView text) noexcept
     -> void
 {
@@ -321,11 +319,11 @@ constexpr auto write_indexed(S& sink, usize index, T const& value, Rest const&..
 
 /// A value `format_to` can render.
 ///
-/// The whole accepted set is "`detail::append` has an overload for it": an integer of the eight
-/// fixed widths, `bool`, `char`, a `StrView` — and a character array, which converts to one — and
-/// a pointer that is not a character pointer. Not `char const*` (no length is stated, so it is
-/// refused rather than scanned) and not `String<N>` (a conversion would be hidden: pass
-/// `string.view()`).
+/// The accepted set is "`detail::append` has an overload for it": an integer of the standard
+/// widths, 1, 2, 4 or 8 bytes, `bool`, `char`, a `StrView` — and a character array, which
+/// converts to one — and a pointer that is not a character pointer. Not `char const*` (no length
+/// is stated, so it is refused rather than scanned) and not `String<N>` (a conversion would be
+/// hidden: pass `string.view()`).
 ///
 /// @tparam T the candidate type
 template<typename T>

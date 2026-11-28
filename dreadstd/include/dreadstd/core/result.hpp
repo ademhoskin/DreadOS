@@ -7,26 +7,25 @@
 /// out-parameter plus `bool`, and the `-errno` convention, each of which lets the error be ignored
 /// silently.
 ///
-/// **What it costs:** both arms and a tag — `value` at 0, `error` at the next `alignof(E)`, the
-/// one-byte tag, rounded to `max(alignof(T), alignof(E))`. That is `sizeof(T) + sizeof(E) + 1`, not
-/// the sum: `Result<u8, u64>` is 24 bytes, `Result<u64, u8>` 16, and a wide `E` beside a narrow `T`
-/// costs that padding.
+/// **What it costs:** both arms and a tag (`value` at 0, `error` at the next `alignof(E)`, the
+/// one-byte tag), rounded to `max(alignof(T), alignof(E))`. That is `sizeof(T) + sizeof(E) + 1`,
+/// padded, not the sum: `Result<u8, u64>` is 24 bytes, `Result<u64, u8>` is 16, and a wide `E`
+/// beside a narrow `T` costs that padding.
 ///
 /// **Why not a union:** it needs placement new to start an arm's lifetime, which in a constant
 /// expression is allowed only for `std::construct_at`, a standard header this library must not
 /// depend on; storing both arms costs nothing for scalar payloads.
 ///
-/// **What it does not do:** it owns nothing, so `T` and `E` must be trivially copyable — no
-/// destructor, still constant-evaluable — and default constructible, since the inactive arm exists;
+/// **What it does not do:** it owns nothing, so `T` and `E` must be trivially copyable (no
+/// destructor, still constant-evaluable) and default constructible, since the inactive arm exists;
 /// ownership is `Result<T*, E>` wrapped at the call site.
 ///
 /// **Failure:** `value()` on an error and `error()` on a value trap through `contract_violation()`,
 /// because a trap with a PC beats reading the inactive arm as the requested type.
 ///
-/// @unc Forgetting to look. `[[nodiscard]]` on each function
-/// rejects a discarded result, but nothing rejects `if (!r)` followed by `*r`:
-/// `operator*` is deliberately unchecked and is the fast path for callers who
-/// have already decided.
+/// @unc Forgetting to look. `[[nodiscard]]` on each function rejects a discarded result, but
+/// nothing rejects `if (!r)` followed by `*r`: `operator*` is deliberately unchecked and is the
+/// fast path for callers who have already decided.
 
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/detail/traits.hpp>
@@ -44,17 +43,15 @@ enum class ResultState : u8
     Err  ///< the error arm is live
 };
 
-/// A type this library can store inertly: built without lifetime management
-/// and copied as bytes.
+/// A type this library can store inertly: built without lifetime management and copied as bytes.
 ///
-/// `Result` keeps both arms live instead of using a union, so its payload must
-/// be default constructible before it is used. Default construction need not be
-/// *trivial*: `NonZero`'s constructor is user-provided (it stores `1`), and a
-/// `NonZero` payload has to work.
+/// `Result` keeps both arms live instead of using a union, so its payload must be default
+/// constructible before it is used. Default construction need not be trivial: `NonZero`'s
+/// constructor is user-provided (it stores `1`), and a `NonZero` payload has to work.
 ///
-/// `Result` itself is not default constructible — a result has no meaningful
-/// empty state — so `Result<Result<T, E>, E>` is not storable. Nest by flattening
-/// the error into one enum, not by nesting the result.
+/// `Result` itself is not default constructible (a result has no meaningful empty state), so
+/// `Result<Result<T, E>, E>` is not storable. Flatten the error into one enum rather than nesting
+/// the result.
 ///
 /// @tparam T the type to check
 template<typename T>
@@ -62,18 +59,17 @@ concept TriviallyStorable = is_trivially_copyable_v<T> && is_default_constructib
 
 namespace detail
 {
-/// The size `Result<T, E>` is documented to have: both arms in declaration
-/// order, each on its own alignment, plus the one-byte tag, rounded up to the
-/// stricter arm alignment.
+/// The size `Result<T, E>` is documented to have: both arms in declaration order, each on its own
+/// alignment, plus the one-byte tag, rounded up to the stricter arm alignment.
 ///
-/// This is the formula the class asserts at class scope, and it is written here
-/// because the class itself is incomplete where the assertion sits.
+/// This is the formula the class asserts at class scope, written here because the class itself is
+/// incomplete where the assertion sits.
 ///
 /// @tparam T the success type
 /// @tparam E the error type
 /// @return the documented size in bytes
-/// @note `ResultState` is one byte with alignment 1, so the tag never adds
-/// padding of its own; only the arms' alignment does.
+/// @note `ResultState` is one byte with alignment 1, so the tag never adds padding; only the arms'
+/// alignment does.
 template<typename T, typename E> constexpr auto result_size() noexcept -> __SIZE_TYPE__
 {
     constexpr __SIZE_TYPE__ error_offset = (sizeof(T) + alignof(E) - 1) / alignof(E) * alignof(E);
@@ -88,19 +84,18 @@ template<typename T, typename E> constexpr auto result_size() noexcept -> __SIZE
 /// @tparam T the success type; must be trivially copyable
 /// @tparam E the error type; must be trivially copyable
 ///
-/// @invariant `m_stored.state` names which arm is meaningful: `m_stored.value`
-/// when `Ok`, `m_stored.error` when `Err`. The other arm holds a
-/// default-constructed object that must not be read.
+/// @invariant `m_stored.state` names which arm is meaningful: `m_stored.value` when `Ok`,
+/// `m_stored.error` when `Err`. The other arm holds a default-constructed object that must not be
+/// read.
 ///
-/// @note Not an aggregate: both arms and the tag are private, so the invariant
-/// that only one of them is meaningful cannot be broken from outside. A `struct`
-/// would promise that every member is always valid, which is exactly what this
-/// is not.
+/// @note Not an aggregate: both arms and the tag are private, so the invariant that only one is
+/// meaningful cannot be broken from outside. A `struct` would promise that every member is always
+/// valid, which is exactly what this is not.
 template<TriviallyStorable T, TriviallyStorable E> class [[nodiscard]] Result
 {
 public:
-    /// Success. Implicit on purpose: `return 42;` from a function returning
-    /// `Result<int, E>` should read like returning a value.
+    /// Success. Implicit on purpose: `return 42;` from a function returning `Result<int, E>` should
+    /// read like returning a value.
     ///
     /// @param value the success value
     /// @post `has_value()` is true
@@ -108,9 +103,8 @@ public:
     {
     }
 
-    /// Success, named. The implicit constructor covers `return value;`; this is
-    /// the spelling that reads symmetrically with `err()` where a result is
-    /// built inside an expression.
+    /// Success, named. The implicit constructor covers `return value;`; this is the spelling that
+    /// reads symmetrically with `err()` where a result is built inside an expression.
     ///
     /// @param value the success value
     /// @return a `Result` holding `value`
@@ -120,8 +114,7 @@ public:
         return Result(value);
     }
 
-    /// Failure. Explicit, because a failure spelled like a value is how errors
-    /// get dropped.
+    /// Failure. Explicit, because a failure spelled like a value is how errors get dropped.
     ///
     /// @param error the error value
     /// @return a `Result` holding `error`
@@ -147,9 +140,8 @@ public:
     ///
     /// @return the success value
     /// @pre `has_value()` is true
-    /// @warning No check and no branch: reading this on an error result is
-    /// undefined behaviour. Use `value()` unless the branch has already been
-    /// taken.
+    /// @warning No check and no branch: reading this on an error result is undefined behaviour. Use
+    /// `value()` unless the branch has already been taken.
     [[nodiscard]] constexpr auto operator*() const noexcept -> T const&
     {
         return m_stored.value;
@@ -194,8 +186,8 @@ public:
 
     /// @param fallback the value to return when this holds an error
     /// @return the success value, or `fallback`
-    /// @note Never traps; the error is discarded, which is why this is a
-    /// deliberate call rather than an implicit conversion.
+    /// @note Never traps; the error is discarded, which is why this is a deliberate call rather
+    /// than an implicit conversion.
     [[nodiscard]] constexpr auto value_or(T fallback) const noexcept -> T
     {
         return has_value() ? m_stored.value : fallback;
@@ -205,11 +197,10 @@ public:
     ///
     /// @tparam F a callable taking `T` and returning a `Result<U, E>`
     /// @param f the step to run when this holds a value
-    /// @return `f(value())` when this holds a value, otherwise this result's
-    /// error, so an error propagates through a chain without a branch at each
-    /// step
-    /// @note `constexpr`, unlike `DREADSTD_TRY`: this is the propagation form that
-    /// works in a constant expression, which is why both exist.
+    /// @return `f(value())` when this holds a value, otherwise this result's error, so an error
+    /// propagates through a chain without a branch at each step
+    /// @note `constexpr`, unlike `DREADSTD_TRY`: this is the propagation form that works in a
+    /// constant expression, which is why both exist.
     template<typename F> [[nodiscard]] constexpr auto and_then(F&& f) const noexcept
     {
         using Next = decltype(f(m_stored.value));
@@ -244,15 +235,14 @@ private:
 
     /// @param error the error value
     /// @post the stored state is `Err` and the error arm is live
-    /// @note The `ErrorTag` parameter is unnamed on purpose: it exists only to
-    /// select this overload, and naming it would trip `-Wunused-parameter`.
+    /// @note The `ErrorTag` parameter is unnamed on purpose: it exists only to select this
+    /// overload, and naming it would trip `-Wunused-parameter`.
     constexpr Result(E error, ErrorTag) noexcept : m_stored{T{}, error, ResultState::Err}
     {
     }
 
-    /// The arms and the tag in declaration order. One member, so `Result` has
-    /// exactly this layout, and a complete type, so the size assertion below can
-    /// sit at class scope.
+    /// The arms and the tag in declaration order. One member, so `Result` has exactly this layout,
+    /// and a complete type, so the size assertion below can sit at class scope.
     struct Stored
     {
         T value{};                             ///< the success value; live when `state` is `Ok`
@@ -260,9 +250,9 @@ private:
         ResultState state = ResultState::Err;  ///< invariant: names the live arm
     };
 
-    // Class scope, so the check runs for every instantiation -- including one
-    // that only ever builds an error, which a check inside the value constructor
-    // would miss. `detail::result_size` is the documented formula, not a bound.
+    // Class scope, so the check runs for every instantiation, including one that only ever builds
+    // an error, which a check inside the value constructor would miss. `detail::result_size` is the
+    // documented formula, not a bound.
     static_assert(sizeof(Stored) == detail::result_size<T, E>(),
                   "a Result is its two arms plus a one-byte tag, each at its own alignment");
     static_assert(is_trivially_copyable_v<Stored>,
@@ -275,33 +265,27 @@ private:
 // clang-format off
 /// Propagates an error out of the enclosing function.
 ///
-/// `DREADSTD_TRY(call())` evaluates `call()` exactly once, and when it holds an error
-/// returns that error from the enclosing function; otherwise the expression's
-/// value is the success value. The three-call case --
-/// `x = DREADSTD_TRY(f()); y = DREADSTD_TRY(g(x)); return DREADSTD_TRY(h(y));` -- is the shape
-/// it exists for.
+/// `DREADSTD_TRY(call())` evaluates `call()` exactly once, and when it holds an error returns that
+/// error from the enclosing function; otherwise the expression's value is the success value. The
+/// three-call case `x = DREADSTD_TRY(f()); y = DREADSTD_TRY(g(x)); return DREADSTD_TRY(h(y));` is
+/// the shape it exists for.
 ///
-/// @param expression an expression yielding a `Result<T, E>` whose `E` is the
-/// enclosing function's error type
+/// @param expression a `Result<T, E>` whose `E` is the enclosing function's error type
 /// @return the success value, on the path that did not return
 ///
-/// @note A GNU statement expression, which is an extension. The library pins one
-/// compiler -- clang 23 -- and refuses a second, so a documented extension is
-/// cheaper than a macro that cannot early-return at all. The headers themselves
-/// never expand it, so `check-floor`'s `-pedantic-errors` still describes them;
-/// only a translation unit that USES it needs
-/// `-Wno-gnu-statement-expression-from-macro-expansion`.
+/// @note A GNU statement expression, an extension. The library pins one compiler, clang 23, so a
+/// documented extension is cheaper than a macro that cannot early-return at all. The headers
+/// themselves never expand it, so `check-floor`'s `-pedantic-errors` still describes them; only a
+/// translation unit that USES it needs `-Wno-gnu-statement-expression-from-macro-expansion`.
 ///
-/// @note It is NOT constant-evaluable: clang rejects a statement expression in a
-/// constant expression, so any function that uses it loses `constexpr` and cannot
-/// appear in a `static_assert`. `and_then`/`transform` are the propagation forms
-/// that work at compile time; this macro exists for runtime paths only.
+/// @note Not constant-evaluable: clang rejects a statement expression in a constant expression,
+/// so a function that uses it loses `constexpr` and cannot appear in a `static_assert`.
+/// `and_then`/`transform` are the propagation forms that work at compile time; this macro is for
+/// runtime paths only.
 ///
-/// @note What is not caught: the enclosing function must return the same
-/// `Result<T, E>` type, and a mismatch is diagnosed at the `return` rather than
-/// where the macro is written. Inside a lambda it returns from the lambda, not
-/// from the function that called the lambda -- there is no "enclosing function"
-/// beyond the nearest one.
+/// @note What is not caught: the enclosing function must return the same `Result<T, E>` type, and a
+/// mismatch is diagnosed at the `return` rather than where the macro is written. Inside a lambda it
+/// returns from the lambda, not from the caller of the lambda.
 #define DREADSTD_TRY(expression)                                                    \
     ({                                                                          \
         auto dreadstd_try_result = (expression);                                    \

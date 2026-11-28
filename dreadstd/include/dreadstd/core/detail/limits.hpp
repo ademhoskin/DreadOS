@@ -3,10 +3,8 @@
 /// @file limits.hpp
 /// @brief The largest and smallest value of an integer type, without `<limits>`.
 ///
-/// `numeric_limits` is a standard header, and this library does not include
-/// standard headers. The two functions here are the part of it that the
-/// arithmetic headers actually need; a full `limits<T>` with digits, radix and
-/// the rest arrives with the header that first wants it.
+/// `max_value` and `min_value` are the part of `numeric_limits` the arithmetic
+/// headers need, written without a standard header.
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -24,8 +22,7 @@ template<Integer T> [[nodiscard]] constexpr auto max_value() noexcept -> T
     }
     else
     {
-        // 2^(bits-1) - 1 computed in u64: for every signed type at most 64 bits
-        // wide, that is exactly the maximum, and no intermediate overflows.
+        // Every signed type here is at most 64 bits, so the u64 shift is exact.
         return static_cast<T>((static_cast<u64>(1) << (sizeof(T) * 8 - 1)) - 1);
     }
 }
@@ -40,8 +37,8 @@ template<Integer T> [[nodiscard]] constexpr auto min_value() noexcept -> T
     }
     else
     {
-        // -max - 1 is the minimum in two's complement, and the subtraction is
-        // exact here because max is not the most negative value.
+        // In two's complement the minimum is -max - 1, and the subtraction is
+        // exact because max is not the most negative value.
         return static_cast<T>(-static_cast<T>(max_value<T>()) - 1);
     }
 }

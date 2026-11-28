@@ -3,24 +3,13 @@
 /// @file once.hpp
 /// @brief Run a callable exactly once, with no allocation and no sleeping lock.
 ///
-/// `Once` is the double-checked initialisation primitive: the first caller moves an `Atomic<u8>`
-/// from uninitialised to running, runs its callable, then publishes done; every later caller
-/// observes done and returns, and a caller that arrives while the first is running spins until it
-/// finishes.
-///
-/// **Threading model: any number of threads, exactly one execution.** The state machine is
-/// `uninit -> running -> done`; the transition out of `uninit` is one compare-exchange, so there is
-/// no window in which two callers can both win. The loser spins on `running` with acquire loads and
-/// returns once the winner's release store publishes `done`, so a caller that returns from
-/// `call_once` sees everything the callable wrote.
-///
-/// **The callable must be `noexcept`.** This library has no exception path: a throwing callable
-/// would leave the state `running` with no owner, and every later caller would spin forever. The
-/// constraint refuses it at the call site instead of trapping at run time.
-///
-/// **Context:** no allocation, no lock, no call except the callable. A winner may run in interrupt
-/// context; a loser spins, so it must not be the only progress path on a core whose winner it
-/// interrupted.
+/// Double-checked initialisation over an `Atomic<u8>`: the first caller moves the state
+/// `uninit -> running` with one compare-exchange, runs its callable, and publishes `done` with a
+/// release store; later callers observe `done` and return, and a caller that arrives while the
+/// winner runs spins until it finishes and sees everything the winner wrote. The callable must be
+/// `noexcept`, or a throwing one would leave the state `running` with no owner. No allocation, no
+/// lock, no call except the callable; a winner may run in interrupt context, but a loser spins,
+/// so it must not be the only progress path on a core whose winner it interrupted.
 ///
 /// @unc Re-entrance is not detected: a callable that calls `call_once` on
 /// the same object, directly or through another thread, spins forever because

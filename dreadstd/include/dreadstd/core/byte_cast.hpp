@@ -3,22 +3,12 @@
 /// @file byte_cast.hpp
 /// @brief An object viewed as its bytes, and a value's bits reinterpreted.
 ///
-/// This header is the only place under `include/dreadstd/` where `reinterpret_cast` is allowed:
-/// `check-reinterpret` fails the build elsewhere, so every byte-level reinterpretation has one site
-/// to audit.
-///
-/// **`as_byte_span` is a view, not a copy:** a `Span<u8>` aliasing the argument's object
-/// representation, with no allocation, `memcpy`, buffer or lifetime extension, so the bytes live as
-/// long as the object. `as_const_byte_span` is the read-only view.
-///
-/// **Two names, not an overload pair.** A `T const&` overload would take writability from the
-/// argument's cv-qualification, invisible at the call site; a separate name puts that choice in the
-/// callee, the rule `Span`'s converting constructor follows, which only ever adds `const`.
-///
-/// **`bit_cast` copies through the compiler's builtin:** same size, trivially copyable both sides,
-/// `constexpr` so a bit pattern can be a `static_assert`, no `memcpy`/`union` punning. Only
-/// `bit_cast` is `constexpr`: `reinterpret_cast` is not allowed in a constant expression, so a byte
-/// view never is, and nothing here gates the builtin's codegen.
+/// This is the only place under `include/dreadstd/` where `reinterpret_cast` is
+/// allowed, so every byte-level reinterpretation has one site to audit.
+/// `as_byte_span` and `as_const_byte_span` return `Span`s aliasing the argument's
+/// bytes, not copies, with separate names so the call site shows writability;
+/// `from_address` is the one integer-to-pointer conversion. `bit_cast` copies bits
+/// through the compiler's builtin, requires equal sizes, and is `constexpr`.
 ///
 /// @unc Writing through the writable view can break the
 /// object's invariant: nothing stops a caller storing `2` in the byte of a `bool`,

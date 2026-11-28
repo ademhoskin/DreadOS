@@ -3,19 +3,10 @@
 /// @file traits.hpp
 /// @brief The type traits this library needs, without `<type_traits>`.
 ///
-/// `dreadstd` is meant to be the standard library a kernel is built against, so it
-/// cannot depend on one that already exists. Everything here is either a
-/// compiler builtin or a language construct:
-///
-/// - `__is_trivially_copyable` is a builtin on clang and gcc.
-/// - `is_same` and `is_integral` are written as specialisations, because gcc has
-///   no `__is_integral` and a specialisation list is portable where a builtin is
-///   not.
-/// - default constructibility is asked as a `requires` expression, which is
-///   language, not library.
-///
-/// Adding a trait here is cheaper than adding an include everywhere, and it
-/// keeps `just check-nostd` able to prove the headers need no standard library.
+/// `dreadstd` is the standard library a kernel is built against, so it cannot
+/// depend on one; each trait is a compiler builtin or a language construct.
+/// Keeping them here, rather than adding a standard include, is what lets
+/// `just check-nostd` prove the headers need no standard library.
 
 namespace dreadstd::core::detail
 {
@@ -82,10 +73,9 @@ template<typename T> using remove_reference_t = typename RemoveReference<T>::typ
 
 /// The table behind `is_integral_v`, consulted with qualifiers already removed.
 ///
-/// A specialisation list rather than `__is_integral`, which clang provides and
-/// gcc does not. Deliberately excludes nothing: `char` and `bool` are integral,
-/// and callers that want them gone state that separately (see `Integer` in
-/// `nums.hpp`).
+/// A specialisation list rather than a builtin, for portability. `char` and
+/// `bool` are included: callers that want them excluded state that separately
+/// (see `Integer` in `nums.hpp`).
 ///
 /// @tparam T a type with no top-level const or volatile
 template<typename T> inline constexpr bool is_integral_base_v = false;
@@ -119,9 +109,7 @@ template<typename T> inline constexpr bool is_integral_v = is_integral_base_v<re
 /// The signedness of an integral type, and `false` for everything else.
 ///
 /// Split from the trait so that asking about a class type is a `false` rather
-/// than an error: `UnsignedInteger` consults `is_integral_v` first, but a caller
-/// may not, and an ill-formed `is_unsigned_v<SomeClass>` would be a landmine in
-/// generic code.
+/// than a hard error, which generic callers rely on.
 ///
 /// @tparam T the candidate type
 /// @tparam IsIntegral whether `T` is integral, which selects the specialisation
@@ -134,9 +122,8 @@ template<typename T, bool IsIntegral> struct IsUnsignedOf
 /// @tparam T a built-in integral type
 template<typename T> struct IsUnsignedOf<T, true>
 {
-    /// Converting `-1` to an unsigned type yields its maximum value, because
-    /// unsigned arithmetic is modular, so the result compares greater than
-    /// zero; a signed type keeps `-1` and compares less.
+    /// `-1` converts to the maximum value in an unsigned type (modular
+    /// arithmetic) and stays negative in a signed type.
     static constexpr bool value = (static_cast<T>(-1) > T{0});
 };
 
@@ -144,9 +131,7 @@ template<typename T> struct IsUnsignedOf<T, true>
 ///
 /// The primary template has no `type`, so asking about a non-enum is a
 /// substitution failure where the question is asked rather than a hard error
-/// inside an instantiation -- the same split `is_unsigned_of` makes, and for the
-/// same reason: the trait is reached from generic code that cannot prove its
-/// argument is an enumeration.
+/// inside an instantiation, which generic callers rely on.
 ///
 /// @tparam T the candidate type
 /// @tparam IsEnum whether `T` is an enumeration, which selects the
@@ -182,9 +167,8 @@ template<typename T> inline constexpr bool is_default_constructible_v = requires
 
 /// `T` is an enumeration type.
 ///
-/// Unlike `is_integral_v`, no `remove_cv_t` is needed: the builtin already
-/// answers `true` for a cv-qualified enumeration, and `__underlying_type`
-/// accepts it too, so both traits agree at `Perm const` without stripping.
+/// The builtin answers `true` for a cv-qualified enumeration, so no
+/// `remove_cv_t` is needed here.
 ///
 /// @tparam T the candidate type
 template<typename T> inline constexpr bool is_enum_v = __is_enum(T);
@@ -192,10 +176,9 @@ template<typename T> inline constexpr bool is_enum_v = __is_enum(T);
 /// The integer type an enumeration is represented as.
 ///
 /// @tparam T an enumeration type
-/// @note `underlying_type_t<int>` is ill-formed, as the standard trait is, and it
-/// is a hard error when the argument is concrete. Inside a template the same
-/// expression is a substitution failure instead: `requires { typename
-/// underlying_type_t<T>; }` answers `false` for a non-enum `T` rather than failing
-/// to compile, which is what lets `FlagEnum` refuse a non-enum.
+/// @note `underlying_type_t<int>` is ill-formed, as the standard trait is, and a
+/// hard error when the argument is concrete. Inside a template it is a
+/// substitution failure, so `requires { typename underlying_type_t<T>; }` answers
+/// `false` for a non-enum rather than failing to compile.
 template<typename T> using underlying_type_t = typename UnderlyingTypeOf<T, is_enum_v<T>>::type;
 }  // namespace dreadstd::core::detail

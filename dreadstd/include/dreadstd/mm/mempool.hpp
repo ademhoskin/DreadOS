@@ -8,37 +8,24 @@
 /// cache in bulks of 32. `get` takes a bulk out of the cache and `put` hands one back; the cache is
 /// refilled from the backing only when it can no longer serve a whole bulk. Nothing here allocates,
 /// frees, constructs or destroys: the objects belong to the backing, the backing belongs to the
-/// caller, and the pool never grows -- so there is no page operation anywhere on this path. A
-/// refill is a run of free-list pops over storage the caller already owns.
+/// caller, and a refill is a run of free-list pops over storage the caller already owns.
 ///
-/// **A bulk is 32 objects, and a short bulk is not an error.** `get` fills up to `k_bulk` pointers
-/// into the array the caller passed and reports how many it filled: 32 when the cache, plus one
-/// refill, has them, and fewer when the backing ran dry mid-bulk. A caller that needs exactly 32
-/// treats `n < k_bulk` as the tail; a caller that gets nothing at all gets
-/// `MempoolError::Exhausted`. Exhaustion is a value, not a trap: "out of buffers" is a state a
-/// datapath survives by dropping, and a pool that crashed instead would turn backpressure into an
-/// outage.
+/// A bulk is 32 objects, and a short bulk is not an error: `get` fills up to `k_bulk` pointers and
+/// reports how many, fewer when the backing ran dry mid-bulk, or `MempoolError::Exhausted` when
+/// nothing is available. Exhaustion is a value, not a trap, because "out of buffers" is a state a
+/// datapath survives by dropping.
 ///
-/// **The cache is the watermark.** With fewer than `k_bulk` objects cached, the cache cannot serve
-/// a whole bulk, so `get` refills it to `k_cache_capacity` before handing anything out. The shape
-/// is DPDK's: one refill in 32 bulks, and the common case -- a burst of buffers being recycled --
-/// is answered entirely out of the cache with no access to the shared free list at all. `put`
-/// appends to the cache -- the bulk being returned is the one the core has just finished with, so
-/// it is the one that stays local -- and gives a bulk of whatever the cache already held back to
-/// the backing when there is no room for it. The backing therefore sees 32-granular traffic in both
-/// directions and the objects never accumulate here.
+/// The cache is the watermark: below `k_bulk` cached objects it cannot serve a bulk, so `get`
+/// refills it to `k_cache_capacity` first. That is one refill per two bulks, and the common
+/// recycling burst is answered entirely out of the cache. `put` appends the bulk just finished
+/// with, and when the cache has no room it first gives one bulk of what it held back to the
+/// backing, so the backing sees 32-granular traffic in both directions.
 ///
-/// **The backing is the caller's, and this header names only its shape.** `MempoolBacking` requires
-/// `try_acquire() -> T*`, which is `nullptr` when the backing is empty, and `release(T*)`. That is
-/// `Pool<T, N>` exactly, so a mempool is normally the per-core cache in front of a shared-shape
-/// free list, and a test can put a counting fake there instead. The mempool owns no object and
-/// takes no `Span<u8>`: it has no way to construct a `T` in raw bytes, and a page source is the
-/// layer below the backing, where the caller already put it.
-///
-/// **One mempool per core, and no lock.** The cache index is a plain `usize` and no operation here
-/// is atomic, so a mempool is single-threaded by construction -- the same contract as `Pool<T, N>`
-/// -- and a per-core cache needs no synchronisation precisely because the core does not share it.
-/// There is no lock to configure and no atomic to pay for on the datapath.
+/// `MempoolBacking` requires `try_acquire() -> T*` (nullptr when empty) and `release(T*)`, which is
+/// `Pool<T, N>` exactly, so a mempool is normally the per-core cache in front of a shared free
+/// list. The mempool owns no object, takes no `Span<u8>`, and the backing must outlive it. The
+/// cache index is a plain `usize` and no operation is atomic, so one mempool is single-threaded by
+/// construction: one per core, no lock.
 ///
 /// @unc A bulk request is not atomic with a concurrent
 /// `put`. `get` is a sequence of pops and `put` a sequence of pushes, and nothing here orders the

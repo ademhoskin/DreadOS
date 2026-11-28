@@ -13,9 +13,8 @@
 ///
 /// **A burst is N acquires and one publish.** A descriptor handed out but not yet published is
 /// staged: it is reserved against a second `acquire`, invisible to the consumer, and released to
-/// the device by the one `publish` at the end of the burst. That is what keeps a burst at one
-/// doorbell
-/// -- the caller writes 32 descriptors, publishes once, and rings once.
+/// the device by the one `publish` at the end of the burst. That keeps a burst at one doorbell:
+/// the caller writes 32 descriptors, publishes once, and rings once.
 ///
 /// **One descriptor cache miss per packet.** Every `acquire` and `ready` prefetches the descriptor
 /// *after* the one it returns, so the line the next packet needs is already in flight while the

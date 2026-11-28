@@ -5,29 +5,21 @@
 /// architecture.
 ///
 /// A device that is not cache-coherent reads and writes memory behind the CPU's caches, so a driver
-/// has to tell the cache which bytes to write back and which to throw away. dreadstd names no
-/// cache, no line size and no instruction: `Arch::flush`, `Arch::invalidate` and `Arch::flush_line`
-/// are the kernel's, and this header supplies the three calls and the order they belong in.
+/// has to write back the bytes the CPU dirtied and invalidate the bytes a device wrote. dreadstd
+/// names no cache, line size or instruction: `Arch::flush`, `Arch::invalidate` and
+/// `Arch::flush_line` are the kernel's, and this header supplies the three calls and the order they
+/// belong in.
 ///
-/// **The ordering contract, in the order a driver performs it:**
+/// - **CPU wrote, device is about to read:** `flush(addr, len)` the range before telling the device
+///   to read, so it sees the CPU's bytes, not the stale memory under the cache.
+/// - **Device wrote, CPU is about to read:** `invalidate(addr, len)` the range after the device
+///   finished, so the next CPU read refetches the device's bytes.
+/// - `flush_line(addr)` is the same write-back for the single line `addr` falls in.
 ///
-/// - **The CPU wrote the buffer, the device is about to read it: flush before the device is told to
-///   read.** `flush(addr, len)` writes the CPU's dirty lines back to memory, so the device reads
-///   the bytes the CPU wrote instead of the stale memory underneath the cache.
-/// - **The device wrote the buffer, the CPU is about to read it: invalidate after the device
-///   finished writing.** `invalidate(addr, len)` discards the CPU's copies, so the next CPU read
-///   fetches the device's bytes instead of the cache's stale ones.
-/// - **`flush_line(addr)` is the same write-back for one line**, for a driver that hands the device
-///   one descriptor at a time and does not want to compute a range.
-///
-/// These calls order the cache against memory. They do not order the CPU against the device: the
-/// descriptor or doorbell that publishes the buffer is a separate operation (`Mmio::store` with a
-/// release ordering, or a fence), and a flush is not a substitute for it. A flush placed after the
-/// doorbell is too late, because the device may already have read.
-///
-/// The calls are `static`: the policy is a type, and it holds no state. The kernel keeps one `Arch`
-/// for the whole machine or one per device, whichever its cache hierarchy needs; nothing here
-/// assumes either.
+/// These order the cache against memory, not the CPU against the device: the descriptor or doorbell
+/// that publishes the buffer is a separate release (`Mmio::store` with a release order, or a
+/// fence), and a flush placed after the doorbell is too late. The calls are `static` because the
+/// policy is a stateless type.
 ///
 /// @unc Nothing here can tell whether memory is coherent or not:
 /// on a machine where the device is coherent the calls are wasted work, and on

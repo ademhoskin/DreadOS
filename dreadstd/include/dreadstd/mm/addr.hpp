@@ -4,24 +4,20 @@
 /// @brief Typed addresses: physical, virtual, byte offset, and page frame
 /// number.
 ///
-/// The four spaces are a `u64`, so passing one where another belongs compiles and surfaces far from
-/// the call; `BasicAddr<Space>` attaches the space, and nothing converts implicitly between spaces
-/// or to or from an integer — `to_u64()`/`from_u64()` are the exits.
+/// Each space is a distinct type over a `u64`, so passing one where another belongs fails to
+/// compile rather than surfacing far from the call. Within one space the operators are `+`/`-` by
+/// `ByteOffset`, `address - address -> ByteOffset` and comparison; adding two addresses, scaling
+/// and cross-space comparison are unit errors the types refuse. `Pfn` counts frames, so byte
+/// arithmetic on it is refused and `Pfn` -> `PhysAddr` needs the page size, the frame allocator's
+/// policy, not this header's.
 ///
-/// **The operator surface:** `+`/`-` by `ByteOffset`, `address - address -> ByteOffset`, comparison
-/// — all within one space. `address + address`, `*`, `/` and cross-space ordering are unit errors
-/// it refuses, proven by `tests/compile_fail/addr_refusals.cpp`.
-///
-/// **`Pfn` counts frames, not bytes**, so byte arithmetic on it is refused; `Pfn` -> `PhysAddr`
-/// needs the page size, the frame allocator's policy, not this header's.
-///
-/// @unc Arithmetic is wrapping `u64` arithmetic: adding an
-/// offset past the top of the space, or subtracting two addresses in the wrong
-/// order, produces a wrapped value rather than a trap or a `Result`. Alignment is
-/// not tracked either — the space does not say what the address must be a
-/// multiple of, so `align_up` on the raw value is the caller's step. And nothing
-/// checks that a value built by `from_u64` is a legal member of its space: a
-/// `PhysAddr` holding a non-canonical value is still a `PhysAddr`.
+/// @unc Arithmetic is wrapping `u64` arithmetic: an offset past the top of the
+/// space, or subtracting two addresses in the wrong order, produces a wrapped
+/// value rather than a trap or a `Result`. Alignment is not tracked either, since
+/// the space does not say what the address must be a multiple of, so `align_up`
+/// on the raw value is the caller's step. Nothing checks that a value built by
+/// `from_u64` is a legal member of its space: a `PhysAddr` holding a non-canonical
+/// value is still a `PhysAddr`.
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -119,10 +115,9 @@ using ByteOffset = BasicAddr<OffsetSpace>;
 
 /// A page frame number.
 ///
-/// The unit is a frame, not a byte: `Pfn::from_u64(3)` names the fourth frame,
-/// whatever the page size is. Turning one into a `PhysAddr` needs the page size,
-/// and that policy is deliberately absent — the frame allocator that owns the
-/// mapping is the caller's, not this header's.
+/// The unit is a frame, not a byte: `Pfn::from_u64(3)` names the fourth frame, whatever the page
+/// size is. Turning one into a `PhysAddr` needs the page size, and that policy is deliberately
+/// absent, since the frame allocator that owns the mapping is the caller's, not this header's.
 using Pfn = BasicAddr<FrameSpace>;
 
 /// Advances an address by a byte displacement.

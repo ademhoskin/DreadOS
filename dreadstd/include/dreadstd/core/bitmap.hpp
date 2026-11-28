@@ -5,20 +5,11 @@
 ///
 /// `Bitmap<N>` is the indexed set: `test`, `set` and `clear` take a bit number,
 /// `find_first` returns the lowest set bit, and `count` returns how many are set.
-/// It owns its storage inline, allocates nothing, and is trivially copyable, so a
-/// bitmap can be copied as bytes or used in a constant expression.
-///
-/// **Bounds are a precondition.** `test`, `set` and `clear` trap through
-/// `DREADSTD_DEBUG_ASSERT` when the index is `>= N`, which is a debug-build check
-/// only; in a release build an out-of-range index is undefined behaviour. The
-/// bit number is not a length and there is no `at()`: a caller that cannot prove
-/// the bound has the wrong type.
-///
-/// **The word count is `ceil(N / 64)`.** Bits at or above `N` in the last word
-/// stay zero: every mutator is masked by construction, default construction
-/// zeroes the words, and the storage is private, so no valid object can carry
-/// one. The invariant is what lets `find_first` scan whole words without masking
-/// the tail. `sizeof` is `8 * ceil(N / 64)`, and `alignof` is `alignof(u64)`.
+/// It owns its storage inline, allocates nothing, and is trivially copyable. The
+/// word count is `ceil(N / 64)`, and bits at or above `N` in the last word stay
+/// zero. The index bound is a precondition checked only in a debug build: `test`,
+/// `set` and `clear` trap under `DREADSTD_DEBUG_ASSERT` and are undefined
+/// behaviour in release, and there is no `at()`.
 ///
 /// @unc The index precondition in a release build: `set(N)` writes into the next
 /// word if one exists and past the array if it does not, and neither the write

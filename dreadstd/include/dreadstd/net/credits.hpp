@@ -24,8 +24,8 @@
 /// this type never touches.
 ///
 /// **Panic and IRQ.** Every operation is one atomic read-modify-write on a naturally aligned word:
-/// no lock, no allocation, no call, so any context may use it. Interrupts are not masked, which is
-/// what makes a try-acquire from an IRQ handler safe while the thread side polls.
+/// no lock, no allocation, no call, so any context may use it. Interrupts are not masked, so a
+/// try-acquire from an IRQ handler is safe while the thread side polls.
 ///
 /// **Layout.** One `Atomic<usize>`: `sizeof(Credits<N>) == sizeof(usize)` for every `N`, asserted
 /// in `tests/layout.cpp`. `N` is a compile-time bound, not storage.
@@ -53,9 +53,8 @@ namespace detail
 {
 /// The counter behind `Credits<N>`: one word of unspent credits, no bound stored.
 ///
-/// Non-template on purpose. `Endpoint<I,O>` holds a reference to it, and a
-/// template credit type would force the endpoint a third template parameter for
-/// a bound the endpoint only checks once, at construction.
+/// Non-template so `Endpoint` can hold one reference; a templated credit type
+/// would add a third endpoint parameter for a bound checked once, at construction.
 class CreditCounter
 {
 public:
@@ -73,7 +72,7 @@ public:
     /// @return whether all `count` credits were taken
     /// @note The compare-exchange loop is not a wait: it retries only when
     /// another thread's acquire or release landed between the load and the
-    /// exchange, which is bounded by the number of other threads in flight.
+    /// exchange, so it retries at most once per competing operation.
     [[nodiscard]] auto try_acquire(usize count) noexcept -> bool
     {
         usize current = m_available.load_relaxed();

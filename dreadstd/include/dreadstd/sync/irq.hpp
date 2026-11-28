@@ -1,21 +1,14 @@
 #pragma once
 
 /// @file irq.hpp
-/// @brief Masking interrupts for a scope, through a caller-supplied architecture.
+/// @brief Scope-based interrupt masking through a caller-supplied architecture.
 ///
-/// dreadstd names no interrupt register and no instruction set, so the caller supplies `Arch`, two
-/// static functions: `disable()` masking interrupts and returning the previous state as a `u64`,
-/// and `restore(state)` putting it back. The kernel supplies `Arch`; the library supplies the
-/// scope.
-///
-/// **Restore happens exactly once, in reverse nesting order.** An `IrqGuard` is neither copyable
-/// nor movable, so one destructor restores one state and no path can restore it twice or not at
-/// all. A nested guard's `disable()` means `restore` must put back exactly what it returned: a
-/// plain unmask would re-enable interrupts under the outer guard.
-///
-/// **Context:** usable in interrupt and NMI context, since the constructor and destructor call
-/// `Arch` only, with no lock, allocation or branch of their own. An `Arch` that blocks would break
-/// that, so it is `Arch`'s stated contract instead of a check.
+/// dreadstd names no interrupt register, so the caller supplies `Arch`: `disable()` masks
+/// interrupts and returns the previous state as a `u64`, `restore(state)` puts it back.
+/// `IrqGuard` is the scope. It restores exactly once, in reverse nesting order, because an inner
+/// guard's `restore` must reinstate the exact state its `disable()` returned rather than unmask.
+/// No locks, no allocation, no calls beyond `Arch`: usable in interrupt and NMI context, provided
+/// `Arch` does not block.
 ///
 /// @unc Nothing verifies that interrupts are actually
 /// masked: that needs a read-back of a hardware register, which is exactly the

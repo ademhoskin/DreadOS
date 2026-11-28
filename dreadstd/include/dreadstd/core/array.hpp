@@ -3,13 +3,11 @@
 /// @file array.hpp
 /// @brief A fixed-extent aggregate holding exactly N live elements.
 ///
-/// `Array<T, N>` is an aggregate — no user-declared constructor, destructor or assignment — so it
-/// is brace-initialisable, `constinit`-able and usable in a `static_assert`. Its elements are
-/// destroyed exactly once, as an ordinary array rather than storage a destructor walks. The name
-/// mirrors `std::array`.
-///
-/// **Bounds (D3).** `operator[]` is unchecked, since a bounds branch per access is what the fast
-/// path avoids; `at()` is the checked accessor and traps in every build, release included.
+/// `Array<T, N>` is an aggregate — no user-declared constructor, destructor or
+/// assignment — so it is brace-initialisable, `constinit`-able and usable in a
+/// `static_assert`, and its elements are destroyed exactly once. `operator[]` is
+/// unchecked, because a bounds branch per access is what the fast path avoids;
+/// `at()` is the checked accessor and traps in every build, release included.
 ///
 /// @unc An out-of-range index handed to `operator[]`: that is undefined behaviour
 /// and no build diagnoses it. A `data()` pointer that outlives the `Array`: the

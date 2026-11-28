@@ -9,18 +9,16 @@
 /// **Determinism is part of the contract.** Both CRC tables are built by a `constexpr` function at
 /// translation time and stored as `constexpr` objects, so there is no initializer to run and no
 /// byte order to depend on. The hash functions read their input byte by byte and assemble words
-/// little-endian by hand, so the result is the same on either architecture the library targets.
+/// little-endian by hand, so the result is the same on either target architecture.
 ///
 /// **These are not cryptographic.** FNV-1a and XXH64 are fast distribution and fingerprint
 /// functions; CRC-32 and CRC-32C detect accidental corruption, not a deliberate one.
 ///
-/// @unc A hash that collides, and an input that is not the
-/// one the sender meant: neither is detected, because none of these carries
-/// length or provenance and none is a MAC. XXH64 is XXH64 with the standard
-/// parameters only -- seed 0 by default, little-endian input assumed -- and the
-/// CRC functions implement the reflected polynomials used by zlib (CRC-32) and
-/// iSCSI/ext4 (CRC-32C), initial value and final XOR fixed; a protocol with
-/// different parameters needs its own wrapper.
+/// @unc A hash that collides, and an input that is not the one the sender meant: neither is
+/// detected, because none of these carries length or provenance and none is a MAC. XXH64 is XXH64
+/// with the standard parameters only (seed 0 by default, little-endian input assumed), and the CRC
+/// functions implement the reflected polynomials used by zlib (CRC-32) and iSCSI/ext4 (CRC-32C),
+/// initial value and final XOR fixed; a protocol with different parameters needs its own wrapper.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -53,11 +51,10 @@ inline constexpr u32 CRC32C_POLYNOMIAL = 0x82F63B78u;
 ///
 /// @param polynomial the reflected polynomial
 /// @return the table, byte-indexed
-/// @note `constexpr`, so the table is data in the object file rather than work
-/// done before `main`; the library's no-global-ctor rule depends on that.
-/// @note One table per polynomial has to be built per translation unit that
-/// includes this header -- 2048 shift steps, at compile time, and `constexpr`
-/// arrays are deduplicated by the linker only for the `inline` variable below.
+/// @note `constexpr`, so the table is data in the object file rather than work done before `main`;
+/// the library's no-global-ctor rule depends on that.
+/// @note One table per polynomial is built per translation unit that includes this header (2048
+/// shift steps, at compile time); the linker deduplicates the `inline` variables below.
 [[nodiscard]] constexpr auto make_crc_table(u32 polynomial) noexcept -> Array<u32, 256>
 {
     Array<u32, 256> table{};
@@ -195,8 +192,8 @@ inline constexpr Array<u32, 256> CRC32C_TABLE = make_crc_table(CRC32C_POLYNOMIAL
 /// @param data the bytes to hash
 /// @param seed the starting value; zero is the conventional default
 /// @return the 64-bit hash
-/// @note Byte-for-byte the reference algorithm, so an `xxhsum -H1` run over the
-/// same bytes gives the same number.
+/// @note Byte-for-byte the reference algorithm, so `xxhsum -H1` over the same bytes gives the same
+/// number.
 [[nodiscard]] constexpr auto xxh64(Span<u8 const> data, u64 seed = 0u) noexcept -> u64
 {
     constexpr u64 PRIME_1 = 0x9E3779B185EBCA87ull;

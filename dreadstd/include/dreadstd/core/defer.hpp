@@ -3,22 +3,12 @@
 /// @file defer.hpp
 /// @brief Run a callable when the scope exits.
 ///
-/// `defer(action)` builds a `ScopeExit` that owns `action` inline and runs it exactly once: on
-/// destruction, or earlier through `release()`. Exactly-once is structural — the type is move-only,
-/// so there is never a second owner, and a moved-from guard is inactive.
-///
-/// **No allocation, no type erasure:** the callable is stored in the guard, so
-/// `sizeof(ScopeExit<F>)` is `sizeof(F)` plus a `bool` and its padding, with no vtable,
-/// `std::function` or heap — which is why the callable type is a template parameter.
-///
-/// **The callable must be `noexcept`**, since a guard runs from a destructor and this library has
-/// no exception path: the constraint refuses a non-`noexcept` `operator()`, a compile error rather
-/// than `std::terminate`. It must also be nothrow-move-constructible.
-///
-/// **`release()` runs the action early** — not `Handle::release()`, since nothing is handed back
-/// and the useful early exit is "do it now"; a second `release()` and the destructor after it are
-/// no-ops. There is no `dismiss()`: such a guard should not have been constructed, and a cancel
-/// path is a conditional every call site would reimplement.
+/// `defer(action)` builds a `ScopeExit` that owns `action` inline and runs it
+/// exactly once: on destruction, or earlier through `release()`. Exactly-once is
+/// structural — the type is move-only, so a moved-from guard is inactive. No
+/// allocation and no type erasure, because the callable type is a template
+/// parameter. The callable must be `noexcept` and nothrow-move-constructible,
+/// since a guard runs from a destructor and this library has no exception path.
 ///
 /// @unc Nothing tracks the lifetime of the objects the
 /// callable captures: a guard that outlives its captures runs against dangling

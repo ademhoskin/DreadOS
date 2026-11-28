@@ -4,17 +4,12 @@
 /// @brief Termination: a trap for a violated precondition, a promise for a path that cannot be
 /// reached, and the debug-only check.
 ///
-/// `contract_violation()` traps instead of calling `std::unreachable()`: a failed precondition must
-/// still execute an instruction, and a promise lets the optimizer delete the check with it (see
-/// `tests/test_contract.cpp`). `unreachable()` is the opposite case — the statement before it does
-/// not return, so there is no check to preserve and the promise is exactly what the optimizer
-/// needs. Freestanding, and the single hook a platform overrides to report before dying — a kernel
-/// puts its panic handler here.
-///
-/// **`DREADSTD_DEBUG_ASSERT` is a macro, and that is the point.** Its argument is *not evaluated*
-/// when `NDEBUG` is defined, which no function can promise: arguments are evaluated before the
-/// call, and `constexpr`/`if consteval` cannot delete one. Only the preprocessor can, so a
-/// side-effecting argument costs nothing in release.
+/// `contract_violation()` traps so a failed precondition still executes an
+/// instruction; `unreachable()` is the opposite case, where the statement before it
+/// does not return and the promise is exactly what the optimizer needs. Freestanding,
+/// and the single hook a platform overrides to report before dying — a kernel puts
+/// its panic handler here. `DREADSTD_DEBUG_ASSERT` is a macro because its argument
+/// must not be evaluated when `NDEBUG` is defined, which no function can promise.
 ///
 /// @unc A `contract_violation()` reached in production is a
 /// dead machine: there is no message, no unwinding and no recovery, and nothing

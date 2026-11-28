@@ -3,34 +3,22 @@
 /// @file spinlock.hpp
 /// @brief A test-and-set lock: acquire, release, and an interrupt-safe pair.
 ///
-/// One `Atomic<bool>`, taken with a read-modify-write exchange that reports whether it was already
-/// held and released with a store. It is never fair and never records an owner: one word, which is
-/// what makes it usable in an interrupt handler.
-///
-/// **Ordering:** acquisition is an acquire exchange, so the previous holder's writes are visible
-/// once the lock is taken. Release is a release store. The spin loop loads relaxed, since a waiter
-/// must not invalidate the holder's line — the acquire is in the exchange that succeeds.
-///
-/// **The panic path must not block.** `lock()` spins until it wins, so it must never be reachable
-/// from `contract_violation`, a panic handler or any context that cannot wait. A lock held by a
-/// core that never releases turns a diagnosable failure into a silent hang; the primitive is
-/// `try_lock()`.
-///
-/// **The interrupt-safe pair is templated on the architecture:** `lock_irqsave`/`unlock_irqsave`
-/// call `Arch::disable()`/`restore(state)` through `IrqArch` from `irq.hpp`, in the order
-/// disable-then-lock, unlock-then-restore — locking first would let a handler spin against a thread
-/// that cannot run until its own unlock.
+/// One `Atomic<bool>`, taken with an acquire exchange that reports whether it was already held and
+/// released with a release store; the spin loop loads relaxed so a waiter does not invalidate the
+/// holder's line. It is never fair and records no owner, which is what makes it usable in an
+/// interrupt handler. `lock()` spins, so it is never on the panic path; `try_lock()` is.
+/// `lock_irqsave`/`unlock_irqsave` pair the lock with `Arch::disable()`/`restore(state)` through
+/// `IrqArch`, disabling before locking and restoring only after unlocking.
 ///
 /// @unc Re-entrance: test-and-set cannot see who holds it,
 /// so a second `lock()` from the thread that already holds it spins forever,
-/// and nothing here costs a word to detect that. `unlock()` is public because
-/// the RAII guard that pairs with it is a separate slice (T6.05, `Locked<T>` and
-/// `Guard`), so until then a missing or duplicated unlock on an error path is
-/// the caller's to get right. Lock order between two spinlocks is not tracked
-/// either: the deadlock it causes is a design bug, not a runtime one. And
-/// interrupt safety is only what the pairing gives -- masking through one lock
-/// while holding another, or freeing the memory a held lock lives in, is
-/// invisible here.
+/// and nothing here costs a word to detect that. `unlock()` is public, so a
+/// missing or duplicated unlock on an error path is the caller's to get right;
+/// the RAII pairing is `Locked<T>`, and nothing forces a raw `lock()` through
+/// it. Lock order between two spinlocks is not tracked either: the deadlock it
+/// causes is a design bug, not a runtime one. And interrupt safety is only what
+/// the pairing gives -- masking through one lock while holding another, or
+/// freeing the memory a held lock lives in, is invisible here.
 
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/widths.hpp>

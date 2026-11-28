@@ -22,7 +22,7 @@
 /// **Nothing blocks.** `send` returns `EndpointError::NoCredits` when every credit is outstanding,
 /// so drop-versus-wait is decided at the call site. `recv` returns `EndpointError::Empty` when no
 /// complete message is queued, so a peer that died mid-flight stalls nothing: the receiver polls,
-/// sees `Empty`, and continues. There is no timeout, no liveness check and no partial read — a
+/// sees `Empty`, and continues. There is no timeout, no liveness check and no partial read: a
 /// message is either entirely in the ring or not visible at all, because `send` publishes only
 /// after the whole object is copied.
 ///
@@ -80,10 +80,9 @@ enum class EndpointError : u8
 /// @tparam I the inbound message type, read by `recv`
 /// @tparam O the outbound message type, written by `send`
 ///
-/// @note Not copyable and not movable: it holds two rings whose indices are the
-/// peers' shared state, so a copy would fork the datapath. A move would not,
-/// but the rings are not movable either, and one spelling of "this endpoint is
-/// the pair's" is enough.
+/// @note Not copyable and not movable: the rings' indices are the peers' shared
+/// state, so a copy would fork the datapath, and the rings are not movable
+/// either.
 template<TriviallyStorable I, TriviallyStorable O> class Endpoint
 {
 public:

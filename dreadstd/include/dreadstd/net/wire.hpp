@@ -120,9 +120,9 @@ public:
             return Result<Unit, WireError>::err(WireError::TooLong);
         }
 
-        // The low `sizeof(T)` bytes of the widened value. For a signed `value`
-        // the widening sign-extends, and the low bytes are its two's complement
-        // pattern either way, which is what the decoder reconstructs.
+        // The low `sizeof(T)` bytes of the widened value. Sign extension makes the
+        // low bytes the two's complement pattern for a signed value too, which is
+        // what the decoder reconstructs.
         u64 const bits    = static_cast<u64>(value);
         usize const start = m_used;
         for (usize index = 0; index < sizeof(T); ++index)

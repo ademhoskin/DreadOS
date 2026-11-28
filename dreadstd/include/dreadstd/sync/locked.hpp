@@ -3,21 +3,12 @@
 /// @file locked.hpp
 /// @brief A value bundled with its spin lock, reachable only through a guard.
 ///
-/// `Locked<T>` owns a `Spinlock` and a `T`, and the only way to reach the `T` is a `Guard` returned
-/// by `lock` or `try_lock`. There is no public accessor on `Locked` itself, so a call site that
-/// forgets to lock does not compile: the invariant lives in the type rather than in a comment or a
-/// thread-safety annotation.
-///
-/// **Threading model: externally excluded, one holder at a time.** Every access to the value is
-/// under the lock, and `Guard` owns the lock for its lifetime. The guard is neither copyable nor
-/// movable, so there is exactly one destructor and it unlocks exactly once.
-///
-/// **Ordering:** the underlying `Spinlock` acquires with an acquire exchange and releases with a
-/// release store, so writes through one guard are visible to the next guard. `Locked` adds no
-/// ordering of its own.
-///
-/// **Context:** a holder must not block on the panic path, and a guard must not be moved across a
-/// context that could deadlock against the holder. Neither is checked here; see `Spinlock`.
+/// `Locked<T>` owns a `Spinlock` and a `T`, and the only way to reach the `T` is a `Guard` from
+/// `lock()` or `try_lock()`. There is no public accessor, so a call site that forgets to lock
+/// does not compile: the invariant lives in the type. One holder at a time; the guard is neither
+/// copyable nor movable, so one destructor unlocks once. The underlying acquire exchange and
+/// release store are the ordering, which `Locked` does not extend. A holder must not block on the
+/// panic path; see `Spinlock`.
 ///
 /// @unc Re-entrance and deadlock are not detected: locking the same `Locked`
 /// twice spins forever on the inner spinlock, and two `Locked` objects taken in

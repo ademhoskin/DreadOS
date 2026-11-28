@@ -3,20 +3,18 @@
 /// @file reg.hpp
 /// @brief Bit fields and read-modify-write access to a device register.
 ///
-/// A register is a word shared by several named values. `Field<Offset, Width>`
-/// turns one of them into three `constexpr` operations -- `mask`, `extract`,
-/// `encode` -- so the shift is written once, at a type, and a width that does not
-/// fit the word is a compile error rather than a mask that wraps. A field is
-/// word-agnostic: the width comes from the register it is applied to, so one
-/// `Field<3, 5>` works in a `u8` and in a `u64`. `Register<T>` is the register at
-/// an address, at any `Mmio` width, with `read`, `write` and a `modify` that reads
-/// the word, replaces one field and writes it back.
+/// A register is a word shared by several named values. `Field<Offset, Width>` turns one of them
+/// into three `constexpr` operations, `mask`, `extract` and `encode`, so the shift is written once
+/// at a type and a width that does not fit the word is a compile error rather than a mask that
+/// wraps. A field is word-agnostic: the width comes from the register it is applied to, so one
+/// `Field<3, 5>` works in a `u8` and in a `u64`. `Register<T>` is the register at an address, at
+/// any `Mmio` width, with `read`, `write` and a `modify` that reads the word, replaces one field
+/// and writes it back.
 ///
-/// **The read-modify-write is not atomic and not locked.** A `read`, then a
-/// separate `store`: another CPU, or the device, can land between them and its bits
-/// are overwritten. `Order` orders each access, not the pair. A register shared
-/// between software agents needs an external lock around the whole modify (T6.02,
-/// not this header); one the device also writes needs the device's handshake.
+/// The read-modify-write is not atomic and not locked: another CPU or the device can land between
+/// the read and the store and its bits are overwritten, and `Order` orders each access, not the
+/// pair. A register shared between software agents needs an external lock around the whole modify;
+/// one the device also writes needs the device's handshake.
 ///
 /// @unc A field that overlaps another: `Field<0, 4>` and
 /// `Field<2, 4>` both compile and `modify` on one clobbers the other, because

@@ -3,25 +3,15 @@
 /// @file batch.hpp
 /// @brief An N-frame cursor over a `RingBuffer`, so a burst costs one publish.
 ///
-/// A `Batch<N>` is the producer's cursor over a `RingBuffer`: `next(n)` hands out the next
-/// contiguous run of free storage, up to `n` bytes, and `commit(k)` stages the `k` bytes written
-/// into it. The staged bytes are published with one `RingBuffer::commit` when the burst holds `N`
-/// frames, or when `flush` is called for a shorter burst. One publish is one release store to the
-/// write index, which is the write a device doorbell follows -- so a burst of up to `N` frames
-/// costs one doorbell instead of one per frame.
-///
-/// **It owns nothing.** The cursor holds a pointer to the ring and a view of the run it has
-/// borrowed; the bytes stay in the ring's own storage, and nothing allocates.
-///
-/// **A burst lives in one contiguous run when it can.** `next` borrows a run only when the previous
-/// one is exhausted, and stages every commit into it, so the common case -- `N` frames that fit
-/// before the wrap -- is one publish. A burst that reaches the end of the ring must publish what it
-/// has staged before it can borrow the run after the wrap, so it costs two publishes. That is a
-/// property of the ring, not a choice here.
-///
-/// **Threading.** Producer side only, under the ring's single-producer rule: one thread at a time.
-/// `flush` is where the ring's release store happens; the consumer sees a whole burst or none of
-/// it, never a staged prefix.
+/// `next(n)` hands out the next contiguous run of free storage and `commit(k)`
+/// stages `k` bytes into it; the staged bytes are published with one
+/// `RingBuffer::commit` when the burst holds `N` frames, or when `flush` is
+/// called for a shorter burst. One publish is one release store to the write
+/// index, which is the write a device doorbell follows, so a burst of up to `N`
+/// frames costs one doorbell instead of one per frame. A burst that crosses the
+/// wrap publishes what it has staged before borrowing the run after it, so it
+/// costs two. The cursor owns nothing and is producer-side only, under the ring's
+/// single-producer rule.
 ///
 /// @unc A cursor dropped without `flush` while a
 /// partial burst is staged: the bytes stay unpublished, the ring still counts their

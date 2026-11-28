@@ -3,9 +3,8 @@
 /// @file utility.hpp
 /// @brief `move`, `forward`, `exchange`, and `swap`, without `<utility>`.
 ///
-/// Four functions, written over language features only, so that `dreadstd` headers
-/// need no standard library to exist. See `traits.hpp` for the same argument
-/// about type traits.
+/// Four functions written over language features only, so `dreadstd` headers
+/// need no standard library to exist.
 
 #include <dreadstd/core/detail/traits.hpp>
 
@@ -52,8 +51,8 @@ template<typename T, typename U = T> constexpr auto exchange(T& object, U&& new_
 /// @tparam T the type of both objects
 /// @param a the first object
 /// @param b the second object
-/// @note Marked `noexcept`: it is defined for trivially copyable types, where a
-/// move cannot throw. It is not a general-purpose swap.
+/// @note The intended element types are trivially copyable, so the move cannot
+/// throw; it is not a general-purpose swap.
 template<typename T> constexpr auto swap(T& a, T& b) noexcept -> void
 {
     T temporary = move(a);

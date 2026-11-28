@@ -3,26 +3,12 @@
 /// @file seqlock.hpp
 /// @brief A reader-fast, writer-rarely sequence lock over one counter.
 ///
-/// `Seqlock` publishes a value without making readers take a lock. One writer increments the
-/// sequence to an odd value with a release operation, updates the protected data, then increments
-/// again to an even value with another release. A reader samples the sequence, reads the data,
-/// fences, and samples the sequence again: a changed or odd value means it retried, so the value it
-/// accepts was never observed while the writer was mid-update.
-///
-/// **Threading model: one writer, many readers.** Two writers would each break the other's odd/even
-/// protocol, so the writer side is the caller's exclusivity; readers are concurrent with one
-/// another and with the writer. The data itself is not this type's: `read` takes a callable that
-/// samples it, and the caller decides what a consistent snapshot is.
-///
-/// **Ordering:** both writer increments are release operations, and both reader samples are
-/// acquire-ordered -- the first by an acquire load, the second by an acquire fence followed by a
-/// relaxed load. The release on the second increment publishes the data writes; the reader's fence
-/// keeps its data loads from moving past the final sequence sample, so a stable even sequence means
-/// every sampled byte belongs to that version.
-///
-/// **Context:** no allocation, no lock and no call except the caller's sampler, so a writer is safe
-/// in interrupt context as far as this type is concerned. A reader retries while the writer is
-/// active, so it must not be the only way to make progress on a core whose writer it interrupted.
+/// One writer increments the sequence to odd with a release operation, updates the protected data,
+/// then increments to even with another release. A reader samples the sequence, reads the data,
+/// fences, and samples again: a changed or odd value means it retried, so an accepted value was
+/// never observed mid-update. One writer, many readers; the data is the caller's, sampled by the
+/// callable passed to `read`. No allocation, no lock, no call except that sampler, so a writer is
+/// safe in interrupt context; a reader retries while a writer is active.
 ///
 /// @unc The abstract machine, not the algorithm: the protected data is written
 /// by the writer and read by readers without an atomic operation or a lock, so

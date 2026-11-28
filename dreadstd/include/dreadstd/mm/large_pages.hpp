@@ -5,32 +5,21 @@
 /// it is asked for.
 ///
 /// `pages.hpp` names a source of `PAGE_SIZE` frames and nothing else. A run of 2 MiB or 1 GiB
-/// frames, or a run that has to come from a named node, is a different request: the caller that
-/// wants one names the size and the node, and `LargePageSource<L>` is the shape that request has.
-/// `alloc_pages(count, size, node)` returns a `Result<PhysAddr, PageError>`, `free_pages` takes the
-/// same run back, and `node_of`/`page_size_of` answer what an address already is.
+/// frames, or one that has to come from a named node, is a different request: `LargePageSource<L>`
+/// is its shape. `alloc_pages(count, size, node)` returns a `Result<PhysAddr, PageError>`,
+/// `free_pages` takes the same run back, and `node_of`/`page_size_of` report what an address
+/// already is. `PageSize` names the three sizes, `page_bytes` gives each one's byte count, and
+/// `NodeId` carries a node.
 ///
-/// **The size and the node are arguments, and the answer is neither.** `PageSize` names the three
-/// sizes a source can be asked for and `page_bytes` gives the byte count of each, so a caller's
-/// arithmetic is in bytes while the request is in frames of a named size. `NodeId` carries the node
-/// the source was asked for and the node it reports.
+/// Nothing here is a topology: dreadstd does not parse SRAT or SLIT or keep free counts, the kernel
+/// owns both, and what "the node of this address" means is the source's knowledge. Nothing here
+/// allocates or maps either: the address is physical and the page tables are the kernel's.
 ///
-/// **Nothing here is a topology.** dreadstd does not parse SRAT or SLIT and keeps no free counts:
-/// the kernel owns both, and this header only names the node a request carries and the node a
-/// source reports. What "the node of this address" means is the source's knowledge, not this
-/// header's.
-///
-/// **Nothing here allocates and nothing here maps.** As in `pages.hpp`, the address is physical,
-/// the page tables are the kernel's, and this header has no way to install a mapping.
-///
-/// **The placement is a type, not an argument.** `alloc_node_run` is the only way to obtain a
-/// `NodeRun<L, Node, Size>`, and it asks the source for pages of that size on that node and then
-/// cross-checks the source's own `node_of` and `page_size_of` answers. `NodePool<T, N, Node, Size>`
-/// is constructed from such a run and from nothing else, and hands out `NodeSlot<T, Node, Size>`,
-/// so a buffer allocated on another node, or in another page size, is a different type: a pool of
-/// one node cannot be built from, or filled with, the buffer of another. That is the point of
-/// carrying the policy in the type -- a foreign buffer is not rejected on a datapath, it cannot be
-/// spelled.
+/// Placement is carried by the type. `alloc_node_run` is the only way to obtain a `NodeRun<L, Node,
+/// Size>`, which asks the source for that size on that node and cross-checks the source's own
+/// `node_of` and `page_size_of`. `NodePool<T, N, Node, Size>` is built from such a run and nothing
+/// else and hands out `NodeSlot<T, Node, Size>`, so a buffer from another node or size is a
+/// different type: a foreign buffer cannot be spelled, rather than rejected at run time.
 ///
 /// @unc Whether a source honours the node and the size it was asked for is cross-checked once, at
 /// mint: `alloc_node_run` asks the source's own `node_of` and `page_size_of` about the address it

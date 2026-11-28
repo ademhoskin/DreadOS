@@ -3,22 +3,11 @@
 /// @file bit.hpp
 /// @brief Population count, bit scans and rotation over any unsigned integer.
 ///
-/// The half of the bit operations `align.hpp` does not carry. `bit_width`, `log2_floor` and
-/// `log2_ceil` answer "how many bits does this value need" from below, and they live there; this
-/// header counts the set bits, finds the first set bit from either end, and rotates a word.
-///
-/// **Zero is defined, not undefined.** `clz(0)` and `ctz(0)` return the width of `T` in bits. No
-/// bit is set, so there is no first set bit, and the width is the one answer that keeps two
-/// identities true at zero as well as everywhere else: `bit_width(value) + clz(value) == width`,
-/// and `value == 0` exactly when `clz(value) == width`. A caller that wants "there is no set bit"
-/// tests for that, which is the same test.
-///
-/// **A rotate count is taken modulo the width.** `rotl<T>(value, 0)` and `rotl<T>(value, width)`
-/// are both `value`, and a count above the width rotates by its remainder, so no count is an
-/// undefined shift. `rotl` and `rotr` are inverses of each other for every count.
-///
-/// Everything takes `UnsignedInteger`. A shift or a scan of a signed value is either meaningless or
-/// implementation-defined, so the signed types are refused rather than handled.
+/// `popcount`, `clz` and `ctz` count set bits and scan for the first set bit from
+/// either end; `rotl`/`rotr` rotate a word. Zero is defined, not undefined:
+/// `clz(0)` and `ctz(0)` return the width of `T`, which keeps
+/// `bit_width(v) + clz(v) == width` true at zero. A rotate count is taken modulo
+/// the width, so no count is an undefined shift. Everything takes `UnsignedInteger`.
 ///
 /// @unc A scan stops at the type's width, and that width is the
 /// compiler's: `UnsignedInteger` admits only the built-in integer types, so a

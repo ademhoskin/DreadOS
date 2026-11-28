@@ -112,9 +112,9 @@ namespace detail
 /// @param count the value in `unit` nanoseconds
 /// @param unit the nanosecond scale
 /// @return the scaled duration, or `ArithmeticError::Overflow`
-/// @note Defined after `Duration` because `Result<Duration, ...>` needs its
-/// payload complete, and a member's return type is formed where it is declared,
-/// inside the still-incomplete class.
+/// @note Defined after `Duration`: `Result<Duration, ...>` needs a complete
+/// payload, and a member's return type is formed where it is declared, inside
+/// the still-incomplete class.
 [[nodiscard]] constexpr auto scaled_duration(i64 count, i64 unit) noexcept
     -> Result<Duration, ArithmeticError>
 {

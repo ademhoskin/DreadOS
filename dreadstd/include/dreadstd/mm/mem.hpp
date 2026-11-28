@@ -3,23 +3,18 @@
 /// @file mem.hpp
 /// @brief Byte copies, fills, comparisons and erasure over `Span` views.
 ///
-/// These are the byte-level operations on the views `byte_cast.hpp` produces: a `Span<u8>` is
-/// already the caller's buffer, so nothing here allocates, owns or extends lifetime. `copy` is the
-/// non-overlapping byte copy, `fill` writes one value through a view, `compare` orders two views
-/// bytewise, and `zero` is `fill` with zero, spelled separately because scrubbing a secret is a
-/// distinct intent from filling a buffer with a known byte.
+/// The byte-level operations on the views `byte_cast.hpp` produces: `copy` is the non-overlapping
+/// byte copy, `fill` writes one byte through a view, `compare` orders two views bytewise, and
+/// `zero` is `fill` with zero, spelled separately because scrubbing a secret is a distinct intent
+/// from filling a buffer with a known byte. A `Span<u8>` is already the caller's buffer, so nothing
+/// here allocates, owns or extends lifetime.
 ///
-/// **The platform may provide the bulk operation.** `copy` and `compare` call the compiler's
-/// builtins, which lower to instructions where the size is known and to the platform's `memcpy` and
-/// `memcmp` otherwise -- the five symbols the library leaves to the kernel.
-/// `fill` and `zero` are byte loops, and the compiler's
-/// loop-idiom pass may turn one into a `memset` call for the same reason. None of them is defined
-/// here.
-///
-/// **`copy` copies the smaller of the two lengths** and returns how many bytes it moved. Equal
-/// lengths copy the whole source; a short destination copies a prefix; a short source leaves the
-/// destination's tail untouched. Nothing traps on a length mismatch, because a byte count is data,
-/// not a violated invariant.
+/// `copy` and `compare` call the compiler's builtins, which lower to instructions for a known size
+/// and to the platform's `memcpy`/`memcmp`, symbols the library leaves to the kernel; `fill` and
+/// `zero` are byte loops the loop-idiom pass may turn into a `memset`. None of the three is defined
+/// here. `copy` moves the smaller of the two lengths and returns how many bytes it moved: equal
+/// lengths copy all, a short destination copies a prefix, a short source leaves the destination's
+/// tail untouched. A length mismatch is data, not a violated invariant, so nothing traps on it.
 ///
 /// @unc `copy` does not detect overlap: a source and destination
 /// that share storage are a precondition violation and the result is whatever

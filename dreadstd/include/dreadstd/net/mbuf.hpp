@@ -239,8 +239,7 @@ private:
 /// `storage.size()`
 /// @note A free function, not a static member: `Result<Mbuf, MbufError>` names
 /// `Mbuf` while it is still incomplete inside the class body, and `constexpr`
-/// requires that return type to be complete. Named after the `checked_*` family
-/// because it is the checked way to build the header.
+/// requires that return type to be complete.
 [[nodiscard]] constexpr auto checked_mbuf(Span<u8> storage, usize headroom, usize length) noexcept
     -> Result<Mbuf, MbufError>
 {

@@ -3,29 +3,21 @@
 /// @file pool.hpp
 /// @brief A fixed free list over `N` inline objects, with an optional RAII owner.
 ///
-/// `Pool<T, N>` owns `T[N]` inline and hands out pointers into it: `try_acquire`
-/// is the hot path and returns `nullptr` when the pool is empty, `acquire` spells
-/// the same question as a `Result`, and `release` returns a slot. Nothing
-/// allocates, and the storage is the pool object itself, so the capacity is a
-/// compile-time constant and a lifetime the caller can see.
+/// `Pool<T, N>` owns `T[N]` inline and hands out pointers into it: `try_acquire` is the hot path
+/// and returns `nullptr` when empty, `acquire` spells the same question as a `Result`, and
+/// `release` returns a slot. Nothing allocates, and the storage is the pool object itself, so
+/// capacity is a compile-time constant and a lifetime the caller can see.
 ///
-/// **`Pooled<T>` releases on destruction.** Take one with `Pool::adopt` and the
-/// slot returns on every exit path, including an early return; `release()` on the
-/// `Pooled` gives the raw pointer back to the caller instead. `Pooled` is
-/// move-only, so exactly one object releases a slot, and its size is two
-/// pointers: the pool it came from and the slot.
+/// `Pooled<T>` releases on destruction. Take one with `Pool::adopt` and the slot returns on every
+/// exit path, including an early return; `release()` on the `Pooled` gives the raw pointer back
+/// instead. It is move-only, so exactly one object releases a slot, and its size is two pointers.
 ///
-/// **One pool per core, not a lock.** The free list is a plain index stack with
-/// no atomics, so a `Pool` is not thread-safe by construction: two cores
-/// acquiring from one pool race on the stack. That is the intended shape -- a
-/// per-core pool needs no synchronisation at all -- and it is why there is no
-/// lock to configure and no atomic to pay for. Sharing a pool across cores needs
-/// an external lock or one pool per core, not a different pool type.
-///
-/// **Acquisition does not construct.** `T[N]` is constructed when the pool is
-/// constructed, and `acquire` returns a pointer to one of those live objects;
-/// `release` does not destroy it. A slot therefore keeps whatever state the
-/// previous borrower left in it, which is the caller's to reset.
+/// The free list is a plain index stack with no atomics, so a `Pool` is not thread-safe: two cores
+/// acquiring from one pool race on the stack. That is the intended shape, since a per-core pool
+/// needs no synchronisation; sharing one across cores needs an external lock or one pool per core.
+/// Acquisition does not construct: `T[N]` is constructed with the pool, `acquire` returns a pointer
+/// to one of those live objects, and `release` does not destroy it, so a slot keeps the previous
+/// borrower's state for the caller to reset.
 ///
 /// @unc Double release. `release(p)` on a pointer that is also wrapped in a
 /// `Pooled<T>` pushes the same slot twice, and nothing detects it: the next two

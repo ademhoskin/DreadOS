@@ -8,14 +8,12 @@
 /// accesses may be two events. `Mmio<T>` is that address with the access width attached, and its
 /// only operations are `load` and `store`.
 ///
-/// **One access per call:** `load` is one volatile read and `store` one volatile write, `T` being
-/// 8, 16, 32 or 64 bits so a struct can never be copied whole. `check-mmio-codegen` asserts at
-/// `-O0` that each body is one register access and no libatomic call.
-///
-/// **Ordering is explicit at every call**, with no default and no implicit `SeqCst`, as in
-/// `Atomic<T>`: the access is volatile and the fence goes after a load or before a store. A
-/// run-time `Order` costs a dispatch inside the fence builtin; pass a constant on any measured
-/// path.
+/// One access per call: `load` is one volatile read and `store` one volatile write, `T` being 8,
+/// 16, 32 or 64 bits so a struct can never be copied whole; `check-mmio-codegen` asserts each body
+/// is one register access and no libatomic call. Ordering is explicit at every call, with no
+/// default and no implicit `SeqCst`, as in `Atomic<T>`: the access is volatile and the fence goes
+/// after a load or before a store. A run-time `Order` costs a dispatch inside the fence builtin, so
+/// pass a constant on any measured path.
 ///
 /// @unc The address: nothing checks that the pointer is
 /// non-null, in a mapped device region, or aligned to `alignof(T)`. Those are
@@ -26,12 +24,11 @@
 /// `load(Order::Release)` compiles and does what a release fence after a read
 /// does, which is not what the caller probably meant. And the fence is a CPU
 /// ordering operation, not a device flush: posted writes that must be visible
-/// before a doorbell need the read-back or maintenance operation the device
-/// requires (T5.05), which this header does not provide.
+/// before a doorbell need the read-back or maintenance operation the device requires, which this
+/// header does not provide.
 ///
-/// **Copying.** Copying an `Mmio<T>` copies the address, not the register. There
-/// is no conversion to `T` and no `operator=(T)`, so the only way to write the
-/// register is `store`.
+/// Copying an `Mmio<T>` copies the address, not the register. There is no conversion to `T` and no
+/// `operator=(T)`, so `store` is the only way to write the register.
 
 #include <dreadstd/core/byte_cast.hpp>
 #include <dreadstd/core/nums.hpp>
