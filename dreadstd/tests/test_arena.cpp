@@ -62,6 +62,26 @@ auto offset_from(u8 const* base, u8 const* pointer) -> usize
 {
     return static_cast<usize>(pointer - base);
 }
+
+/// @param span the block an allocation returned
+/// @param base the first byte of the storage the arena was built over
+/// @param size how many bytes that storage holds
+/// @return whether every byte of `span` lies inside `[base, base + size)`
+auto within_storage(Span<u8> const& span, u8 const* base, usize size) -> bool
+{
+    if (span.empty())
+    {
+        return true;
+    }
+    usize const start = reinterpret_cast<usize>(span.data());
+    usize const first = reinterpret_cast<usize>(base);
+    if (start < first)
+    {
+        return false;
+    }
+    usize const offset = start - first;
+    return offset <= size && span.size() <= size - offset;
+}
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -209,6 +229,59 @@ TEST_CASE("a failed allocation leaves the cursor and the remaining bytes untouch
     REQUIRE(rest.has_value());
     CHECK(offset_from(first->data(), rest->data()) == 16);
     CHECK(a.remaining() == 0);
+}
+
+TEST_CASE("an aligned request spends padding before it checks the payload fits")
+{
+    // One byte in, seven remain. An 8-aligned request must spend all seven on
+    // padding, leaving nothing for the payload, so it cannot fit even though
+    // seven bytes are nominally free.
+    alignas(8) u8 buffer[8] = {};
+    Arena a{Span<u8>(buffer, sizeof(buffer))};
+
+    auto const first = a.alloc(1, 1);
+    REQUIRE(first.has_value());
+    CHECK(a.used() == 1);
+    CHECK(a.remaining() == 7);
+
+    auto const refused = a.alloc(1, 8);
+    if (refused.has_value())
+    {
+        // If the capacity check under-counts the padding, the request slips
+        // through and the span starts past the last byte the arena owns.
+        CHECK(within_storage(*refused, buffer, sizeof(buffer)));
+    }
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == ArenaError::Exhausted);
+    CHECK(a.used() == 1);
+    CHECK(a.remaining() == 7);
+}
+
+TEST_CASE("aligned allocations that fill the arena leave no room for a final request")
+{
+    // 1 + (7 padding + 7 payload) = 15 of 16 bytes. One byte is free, but
+    // reaching the next 8-byte boundary from offset 15 costs that byte of
+    // padding and leaves none for the payload, so the request must be refused
+    // rather than return a span whose first byte is the end of the storage.
+    alignas(8) u8 buffer[16] = {};
+    Arena a{Span<u8>(buffer, sizeof(buffer))};
+
+    auto const first = a.alloc(1, 1);
+    REQUIRE(first.has_value());
+    auto const second = a.alloc(7, 8);
+    REQUIRE(second.has_value());
+    CHECK(within_storage(*second, buffer, sizeof(buffer)));
+    CHECK(a.used() == 15);
+    CHECK(a.remaining() == 1);
+
+    auto const refused = a.alloc(1, 8);
+    if (refused.has_value())
+    {
+        CHECK(within_storage(*refused, buffer, sizeof(buffer)));
+    }
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error() == ArenaError::Exhausted);
+    CHECK(a.used() == 15);
 }
 
 TEST_CASE("a non-power-of-two alignment is refused instead of masked")

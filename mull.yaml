@@ -7,7 +7,15 @@
 # All keys are camelCase as mull 0.39 requires.
 
 mutators: []
-ignoreMutators: []
+
+# cxx_gt_to_ge is waived in this demonstration config. On the capacity check's
+# `padding > left` it cannot be killed: when padding == left the second clause
+# `size > left - padding` is `size > 0`, true for every request that reaches it
+# (a zero-size request returns early), so `>=` refuses exactly what `>` does.
+# The line's other `>` (`size > left - padding`) is a real mutant, so
+# mull-full.yaml keeps the mutator and the nightly exercises it.
+ignoreMutators:
+  - cxx_gt_to_ge
 
 includePaths:
   - .*/dreadstd/include/dreadstd/.*

@@ -2,9 +2,12 @@
 # arithmetic. Seven mutants, all killed by tests/test_arena.cpp, so the push lane
 # proves the pipeline without depending on the rest of the header.
 #
-# The full alloc body (through line 109) additionally surfaces two survivors on
-# the capacity check; those are a real signal, not an infrastructure failure, and
-# belong to the nightly mull-full.yaml run.
+# The full alloc body additionally carries the capacity check. Widening this range
+# to line 110 shows `left - padding -> left + padding` killed by the arena suite's
+# aligned-fill cases. Its sibling `padding > left -> >=` is an equivalent mutant:
+# when padding == left the payload clause `size > left - padding` is `size > 0`,
+# true for every request that reaches the check (zero-size returns early), so both
+# spellings refuse identically. It is waived via cxx_gt_to_ge in mull.yaml.
 #
 # Paths are relative to this file.
 dreadstd/include/dreadstd/mm/arena.hpp:89-102
