@@ -1,4 +1,4 @@
-// Tests for dreadstd::contract_violation -- the trap behind every precondition
+// Tests for dreadstd::core::contract_violation -- the trap behind every precondition
 // check in the library.
 //
 // These are HOSTED tests: they run on this machine with a normal toolchain.
@@ -20,7 +20,7 @@
 // benefit is output that means what it says.
 #define DOCTEST_CONFIG_NO_POSIX_SIGNALS
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
-#include <dreadstd/contract.hpp>
+#include <dreadstd/core/contract.hpp>
 
 #include <cstdlib>
 
@@ -33,7 +33,7 @@ namespace
 /// A precondition check written the way the library writes them.
 auto checked_positive(int v) -> int
 {
-    using dreadstd::contract_violation;
+    using dreadstd::core::contract_violation;
     if (v <= 0)
     {
         contract_violation();

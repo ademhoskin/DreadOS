@@ -1,4 +1,4 @@
-// Tests for dreadstd::irq_guard -- masking interrupts for a scope, through a caller
+// Tests for dreadstd::sync::irq_guard -- masking interrupts for a scope, through a caller
 // supplied architecture.
 //
 // The architecture is a fake: a masking call is a log entry, and each
@@ -11,21 +11,21 @@
 // `IrqArch` is a constraint, so `!IrqArch<T>` answers whether the guard would
 // reject the architecture, and a passing test can never prove a rejection.
 
-#include <dreadstd/irq.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/sync/irq.hpp>
 
 #include <type_traits>
 
 #include <doctest/doctest.h>
 
-using dreadstd::IrqGuard;
+using dreadstd::sync::IrqGuard;
 
 namespace
 {
-using dreadstd::IrqArch;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::usize;
+using dreadstd::sync::IrqArch;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::usize;
 
 /// Room for the deepest case below, which records six calls.
 constexpr usize LOG_CAPACITY = 16;

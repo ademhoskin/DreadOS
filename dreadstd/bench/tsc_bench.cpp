@@ -9,8 +9,8 @@
 //   1. throughput: `fill_line` writes one 64-byte line, 8 KiB lines per run, best of 8 runs, so
 //      the reported figure is cycles per 64-byte line and the line rate derived from the TSC
 //      frequency measured at startup.
-//   2. latency: `ring_roundtrip` pushes one 64-byte line through a `dreadstd::RingBuffer` and pops
-//   it
+//   2. latency: `ring_roundtrip` pushes one 64-byte line through a `dreadstd::core::RingBuffer` and
+//   pops it
 //      back, one call at a time, so the samples are the distribution a forwarding hop sees.
 //
 // **The kernel integration point** is the clock. A kernel supplies a type with
@@ -27,20 +27,20 @@
 
 #include "tsc_bench.hpp"
 
-#include <dreadstd/nums.hpp>
-#include <dreadstd/ring.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/ring.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
 
-using dreadstd::Span;
-using dreadstd::u64;
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::core::Span;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 namespace
 {
@@ -52,7 +52,7 @@ namespace
 
 namespace
 {
-using dreadstd::u32;
+using dreadstd::core::u32;
 
 /// Bytes in the line this harness measures in. One cache line, and the floor an Ethernet frame
 /// fills: a 64-byte frame is 84 bytes on the wire and that arithmetic lives in the inventory.
@@ -346,7 +346,7 @@ auto compare(Threshold const* table, int rows, Reading const* readings, usize re
 
 auto main(int /*argc*/, char** /*argv*/) -> int
 {
-    using dreadstd::RingBuffer;
+    using dreadstd::core::RingBuffer;
 
     u64 const hz = counter_hz();
     std::printf("clock: %s, %.3f GHz measured against CLOCK_MONOTONIC_RAW\n",

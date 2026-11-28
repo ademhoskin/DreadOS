@@ -1,4 +1,4 @@
-// Tests for dreadstd::Field and dreadstd::Register -- bit fields of a 32-bit register
+// Tests for dreadstd::io::Field and dreadstd::io::Register -- bit fields of a 32-bit register
 // and the read-modify-write built on them.
 //
 // Field is entirely `constexpr`, so its whole surface is a `static_assert`; a
@@ -7,22 +7,22 @@
 // out-of-range `encode` path forks through tests/death.hpp: a trap cannot be
 // observed in-process.
 
-#include <dreadstd/atomic.hpp>
-#include <dreadstd/mmio.hpp>
-#include <dreadstd/reg.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/io/mmio.hpp>
+#include <dreadstd/io/reg.hpp>
+#include <dreadstd/sync/atomic.hpp>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::Field;
-using dreadstd::Mmio;
-using dreadstd::Order;
-using dreadstd::Register;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
+using dreadstd::io::Field;
+using dreadstd::io::Mmio;
+using dreadstd::sync::Order;
+using dreadstd::io::Register;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
 
 namespace
 {

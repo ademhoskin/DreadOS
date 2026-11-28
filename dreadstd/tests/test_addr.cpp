@@ -1,4 +1,4 @@
-// Tests for dreadstd::addr -- typed addresses and byte displacements.
+// Tests for dreadstd::mm::addr -- typed addresses and byte displacements.
 //
 // Written from the slice's agreed signatures before include/dreadstd/addr.hpp
 // existed. A failure here points at a body or a constraint, not at the test.
@@ -10,23 +10,23 @@
 // tests/compile_fail/addr_refusals.cpp, because a passing test can never prove
 // that an expression is rejected.
 
-#include <dreadstd/addr.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/mm/addr.hpp>
 
 #include <type_traits>
 
 #include <doctest/doctest.h>
 
-using dreadstd::BasicAddr;
-using dreadstd::ByteOffset;
-using dreadstd::FrameSpace;
-using dreadstd::OffsetSpace;
-using dreadstd::Pfn;
-using dreadstd::PhysAddr;
-using dreadstd::PhysSpace;
-using dreadstd::u64;
-using dreadstd::VirtAddr;
-using dreadstd::VirtSpace;
+using dreadstd::mm::BasicAddr;
+using dreadstd::mm::ByteOffset;
+using dreadstd::mm::FrameSpace;
+using dreadstd::mm::OffsetSpace;
+using dreadstd::mm::Pfn;
+using dreadstd::mm::PhysAddr;
+using dreadstd::mm::PhysSpace;
+using dreadstd::core::u64;
+using dreadstd::mm::VirtAddr;
+using dreadstd::mm::VirtSpace;
 
 namespace
 {

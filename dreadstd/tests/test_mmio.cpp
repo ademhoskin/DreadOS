@@ -1,4 +1,4 @@
-// Tests for dreadstd::mmio -- a memory-mapped register accessed through one
+// Tests for dreadstd::io::mmio -- a memory-mapped register accessed through one
 // volatile load or store with an ordering chosen at the call.
 //
 // The one-access property is machine-checked by `check-mmio-codegen` against
@@ -6,19 +6,19 @@
 // shape of the emitted access. These cases cover what a value test can see:
 // the accepted widths, the refused types, and a round trip through real memory.
 
-#include <dreadstd/atomic.hpp>
-#include <dreadstd/mmio.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/io/mmio.hpp>
+#include <dreadstd/sync/atomic.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::Mmio;
-using dreadstd::MmioValue;
-using dreadstd::Order;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
+using dreadstd::io::Mmio;
+using dreadstd::io::MmioValue;
+using dreadstd::sync::Order;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
 
 namespace
 {
@@ -128,7 +128,7 @@ TEST_CASE("copying the handle copies the address, not the register")
 
 TEST_CASE("from_address builds a handle from the integer address")
 {
-    using dreadstd::usize;
+    using dreadstd::core::usize;
     u32 storage{0x5A5A5A5A};
     auto const address = reinterpret_cast<usize>(&storage);
     Mmio<u32> reg      = Mmio<u32>::from_address(address);

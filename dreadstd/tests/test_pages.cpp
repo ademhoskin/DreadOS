@@ -1,4 +1,4 @@
-// Tests for dreadstd::pages -- the contract a kernel's physical page allocator
+// Tests for dreadstd::mm::pages -- the contract a kernel's physical page allocator
 // satisfies.
 //
 // There is no allocator here to test: the header is a concept and the semantics
@@ -13,23 +13,23 @@
 // The fake's counters are the assertion surface: what a caller asked for and
 // what it gave back is all this contract can observe.
 
-#include <dreadstd/addr.hpp>
-#include <dreadstd/pages.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/mm/addr.hpp>
+#include <dreadstd/mm/pages.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::PAGE_SIZE;
-using dreadstd::PageError;
-using dreadstd::PageSource;
+using dreadstd::mm::PAGE_SIZE;
+using dreadstd::mm::PageError;
+using dreadstd::mm::PageSource;
 
 namespace
 {
-using dreadstd::PhysAddr;
-using dreadstd::Result;
-using dreadstd::u64;
-using dreadstd::usize;
+using dreadstd::mm::PhysAddr;
+using dreadstd::core::Result;
+using dreadstd::core::u64;
+using dreadstd::core::usize;
 
 /// How many frames the fake starts with.
 constexpr usize FAKE_FRAMES = 8;

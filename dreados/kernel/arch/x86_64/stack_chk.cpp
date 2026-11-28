@@ -1,7 +1,7 @@
-#include <dreadstd/contract.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/contract.hpp>
+#include <dreadstd/core/widths.hpp>
 
-using dreadstd::u64;
+using dreadstd::core::u64;
 
 extern "C"
 {
@@ -12,7 +12,7 @@ extern "C"
 
     [[noreturn]] void __stack_chk_fail()
     {
-        using dreadstd::contract_violation;
+        using dreadstd::core::contract_violation;
 
         contract_violation();
     }

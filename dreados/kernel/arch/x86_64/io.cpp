@@ -1,14 +1,14 @@
-#include <dreadstd/contract.hpp>
-#include <dreadstd/nums.hpp>
-#include <dreadstd/platform.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/contract.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/platform.hpp>
+#include <dreadstd/core/widths.hpp>
 
-using dreadstd::u32;
-using dreadstd::u8;
+using dreadstd::core::u32;
+using dreadstd::core::u8;
 
 namespace
 {
-using dreadstd::u16;
+using dreadstd::core::u16;
 
 /// A 16550 register address, distinct from a data byte so the two cannot be swapped.
 struct Port
@@ -80,7 +80,7 @@ extern "C" void serial_putc(u8 byte)
     outb(com1(REG_THR_DLL), byte);
 }
 
-namespace dreadstd::platform
+namespace dreadstd::core::platform
 {
 // noinline: the loop carries a local asm label, and inlining this function
 // would emit a second copy of that label in the same object.
@@ -89,18 +89,18 @@ namespace dreadstd::platform
     /* One volatile asm statement, not a C++ loop: [intro.progress] permits an
      * implementation to assume a loop with no volatile access and no atomic
      * operation terminates, and returning from a [[noreturn]] function is UB.
-     * The blob never returns, so dreadstd::unreachable() is intent, not a path. */
+     * The blob never returns, so dreadstd::core::unreachable() is intent, not a path. */
     __asm__ volatile(".Lhalt_loop:\n\t"
                      "cli\n\t"
                      "hlt\n\t"
                      "jmp .Lhalt_loop");
     unreachable();
 }
-} // namespace dreadstd::platform
+} // namespace dreadstd::core::platform
 
 extern "C" [[noreturn]] void early_exit(u32 code)
 {
-    using dreadstd::platform::halt;
+    using dreadstd::core::platform::halt;
 
     outl(Port{DEBUG_EXIT_PORT}, code);
     halt();

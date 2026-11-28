@@ -1,26 +1,26 @@
-// Tests for dreadstd::mbuf -- the single-owner packet header over caller storage.
+// Tests for dreadstd::net::mbuf -- the single-owner packet header over caller storage.
 //
 // Written from the header's contract. The headroom arithmetic is the interesting
 // part: push_front may refuse but must never move the packet when it does, and
 // pop_front may not run the length or the headroom under. The trap paths use the
 // fork helper because a violated precondition kills the process.
 
-#include <dreadstd/flags.hpp>
-#include <dreadstd/mbuf.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/flags.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/net/mbuf.hpp>
 
 #include <type_traits>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::Mbuf;
-using dreadstd::MbufError;
-using dreadstd::Span;
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::net::Mbuf;
+using dreadstd::net::MbufError;
+using dreadstd::core::Span;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 namespace
 {
@@ -99,7 +99,7 @@ TEST_CASE("headroom arithmetic neither underflows nor moves a refused packet")
 
 TEST_CASE("checked_mbuf reports a length that does not fit its storage")
 {
-    using dreadstd::checked_mbuf;
+    using dreadstd::net::checked_mbuf;
     u8 storage[64]{};
 
     auto exact = checked_mbuf(Span<u8>{storage}, 16, 48);
@@ -173,8 +173,8 @@ TEST_CASE("a chained jumbo packet walks its segments in order")
 
 TEST_CASE("the offload word records and clears enumerators")
 {
-    using dreadstd::Flags;
-    using dreadstd::Offload;
+    using dreadstd::core::Flags;
+    using dreadstd::net::Offload;
     u8 storage[64]{};
     Mbuf packet{Span<u8>{storage}};
 

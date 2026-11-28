@@ -12,7 +12,7 @@
 // on its own rather than the first one masking the rest. Delete a constraint and
 // one of these compiles; ctest then fails.
 
-#include <dreadstd/flags.hpp>
+#include <dreadstd/core/flags.hpp>
 
 namespace
 {
@@ -40,7 +40,7 @@ struct NotAnEnum
 
 auto main() -> int
 {
-    using dreadstd::Flags;
+    using dreadstd::core::Flags;
 #if defined(CASE_FLAGS_NOT_AN_ENUM)
     // An integer cannot be a flag enumeration.
     return static_cast<int>(Flags<int>::from_bits(1u).any());

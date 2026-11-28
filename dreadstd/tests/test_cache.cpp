@@ -1,4 +1,4 @@
-// Tests for dreadstd::cache_maintenance -- the DMA coherence calls, through a caller-supplied
+// Tests for dreadstd::mm::cache_maintenance -- the DMA coherence calls, through a caller-supplied
 // architecture.
 //
 // The architecture is a fake: a maintenance call is a log entry, and the driver sequences below are
@@ -9,17 +9,17 @@
 // The refusals are asked through the concept, not through a compile-fail case: `CacheArch` is a
 // constraint, so `!CacheArch<T>` answers whether the policy would reject the architecture.
 
-#include <dreadstd/cache.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/mm/cache.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::CacheMaintenance;
-using dreadstd::usize;
+using dreadstd::mm::CacheMaintenance;
+using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::CacheArch;
+using dreadstd::mm::CacheArch;
 
 /// Room for the longest driver sequence below.
 constexpr usize LOG_CAPACITY = 8;

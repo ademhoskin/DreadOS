@@ -1,4 +1,4 @@
-// Tests for dreadstd::hash -- FNV-1a, XXH64, CRC-32 and CRC-32C over a Span.
+// Tests for dreadstd::core::hash -- FNV-1a, XXH64, CRC-32 and CRC-32C over a Span.
 //
 // Every value pinned below is an external known answer, not a number this
 // implementation produced: the FNV and CRC tables were checked against the
@@ -10,26 +10,26 @@
 // to the vector; the run-time case proves a buffer that was not a literal
 // hashes the same way.
 
-#include <dreadstd/array.hpp>
-#include <dreadstd/hash.hpp>
-#include <dreadstd/nums.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/array.hpp>
+#include <dreadstd/core/hash.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::crc32;
-using dreadstd::crc32c;
-using dreadstd::fnv1a_32;
-using dreadstd::fnv1a_64;
-using dreadstd::Span;
-using dreadstd::u8;
-using dreadstd::usize;
-using dreadstd::xxh64;
+using dreadstd::core::crc32;
+using dreadstd::core::crc32c;
+using dreadstd::core::fnv1a_32;
+using dreadstd::core::fnv1a_64;
+using dreadstd::core::Span;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
+using dreadstd::core::xxh64;
 
 namespace
 {
-using dreadstd::Array;
+using dreadstd::core::Array;
 
 /// A literal's bytes, without the terminating null.
 ///

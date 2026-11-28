@@ -1,4 +1,4 @@
-// Tests for dreadstd::byte_cast -- an object as its bytes, and a value's bits as
+// Tests for dreadstd::core::byte_cast -- an object as its bytes, and a value's bits as
 // another type.
 //
 // Written from the header's contract, not from its implementation: each case is a
@@ -12,27 +12,27 @@
 // not accept an expression, which is the strongest statement a passing test can
 // make about code that must not compile.
 
-#include <dreadstd/byte_cast.hpp>
-#include <dreadstd/detail/traits.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/byte_cast.hpp>
+#include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <utility>
 
 #include <doctest/doctest.h>
 
-using dreadstd::as_byte_span;
-using dreadstd::as_const_byte_span;
-using dreadstd::bit_cast;
-using dreadstd::ByteViewable;
-using dreadstd::i32;
-using dreadstd::i8;
-using dreadstd::is_same_v;
-using dreadstd::Span;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
+using dreadstd::core::as_byte_span;
+using dreadstd::core::as_const_byte_span;
+using dreadstd::core::bit_cast;
+using dreadstd::core::ByteViewable;
+using dreadstd::core::i32;
+using dreadstd::core::i8;
+using dreadstd::core::detail::is_same_v;
+using dreadstd::core::Span;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
 
 namespace
 {
@@ -225,7 +225,7 @@ TEST_CASE("a read-only view reads the same bytes and cannot write them")
 
 TEST_CASE("the two views describe one object's bytes")
 {
-    using dreadstd::usize;
+    using dreadstd::core::usize;
     Word word{0x11223344u};
     Span<u8> writable       = as_byte_span(word);
     Span<u8 const> readable = as_const_byte_span(word);

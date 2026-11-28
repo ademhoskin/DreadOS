@@ -1,25 +1,25 @@
-// Tests for dreadstd::batch -- the N-frame cursor over a RingBuffer.
+// Tests for dreadstd::core::batch -- the N-frame cursor over a RingBuffer.
 //
 // Written from the header's contract: a burst is staged and published once, the
 // bytes a commit publishes are exactly the bytes it was handed, and a burst that
 // is not full is invisible to the consumer until it is flushed. The trap paths
 // use the fork helper because "the process dies" cannot be asserted in-process.
 
-#include <dreadstd/batch.hpp>
-#include <dreadstd/ring.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/batch.hpp>
+#include <dreadstd/core/ring.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <type_traits>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::Batch;
-using dreadstd::RingBuffer;
-using dreadstd::Span;
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::core::Batch;
+using dreadstd::core::RingBuffer;
+using dreadstd::core::Span;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 // ---------------------------------------------------------------------------
 // Compile-time: a cursor is one producer, so it cannot be copied

@@ -1,4 +1,4 @@
-// Tests for dreadstd::stat_vector -- a fixed-capacity vector with a runtime length.
+// Tests for dreadstd::core::stat_vector -- a fixed-capacity vector with a runtime length.
 //
 // Most of what this type promises is a compile-time fact: the storage is exactly
 // `N` elements plus a length, the type is trivially copyable, and `push`,
@@ -7,20 +7,20 @@
 // vector -- kills the process, so a forked child reports it from outside with
 // the shared death helper.
 
-#include <dreadstd/stat_vector.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/stat_vector.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <type_traits>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::StatVector;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
-using dreadstd::usize;
-using dreadstd::VectorError;
+using dreadstd::core::StatVector;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
+using dreadstd::core::VectorError;
 
 namespace
 {

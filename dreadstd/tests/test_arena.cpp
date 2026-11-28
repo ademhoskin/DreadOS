@@ -1,4 +1,4 @@
-// Tests for dreadstd::arena -- a bump allocator over caller storage.
+// Tests for dreadstd::mm::arena -- a bump allocator over caller storage.
 //
 // Written from the header's contract, not from its implementation: every case
 // below is a sentence from the @file block or a member's @post turned into an
@@ -11,17 +11,17 @@
 // -- the alignment test below would otherwise be asserting the base's alignment,
 // not the arena's rounding.
 
-#include <dreadstd/arena.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/mm/arena.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::Arena;
-using dreadstd::ArenaError;
-using dreadstd::Span;
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::mm::Arena;
+using dreadstd::mm::ArenaError;
+using dreadstd::core::Span;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 namespace
 {

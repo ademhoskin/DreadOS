@@ -1,4 +1,4 @@
-// Tests for dreadstd::StrView and dreadstd::String -- a non-owning byte view and a
+// Tests for dreadstd::txt::StrView and dreadstd::txt::String -- a non-owning byte view and a
 // fixed-capacity string.
 //
 // Written from the headers' contracts, not from their implementations: every case
@@ -8,29 +8,29 @@
 // is a `static_assert`. The trapping preconditions kill the process, so a forked
 // child reports those from outside with the shared death helper.
 
-#include <dreadstd/detail/traits.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/str_view.hpp>
-#include <dreadstd/unit.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/unit.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/txt/str_view.hpp>
 
 #include <utility>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::is_default_constructible_v;
-using dreadstd::is_same_v;
-using dreadstd::is_trivially_copyable_v;
-using dreadstd::isize;
-using dreadstd::Result;
-using dreadstd::String;
-using dreadstd::StringError;
-using dreadstd::StrView;
-using dreadstd::StrViewError;
-using dreadstd::u8;
-using dreadstd::Unit;
-using dreadstd::usize;
+using dreadstd::core::detail::is_default_constructible_v;
+using dreadstd::core::detail::is_same_v;
+using dreadstd::core::detail::is_trivially_copyable_v;
+using dreadstd::core::isize;
+using dreadstd::core::Result;
+using dreadstd::txt::String;
+using dreadstd::txt::StringError;
+using dreadstd::txt::StrView;
+using dreadstd::txt::StrViewError;
+using dreadstd::core::u8;
+using dreadstd::core::Unit;
+using dreadstd::core::usize;
 
 namespace
 {

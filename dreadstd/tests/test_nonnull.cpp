@@ -1,4 +1,4 @@
-// Tests for dreadstd::NonNull -- a pointer whose value is never null.
+// Tests for dreadstd::core::NonNull -- a pointer whose value is never null.
 //
 // Written from the header's contract: every case is a sentence from the @file
 // block or a member's @pre/@return, turned into an assertion. The compile-time
@@ -6,19 +6,19 @@
 // no null comparison, no conversion, no arithmetic); the runtime half covers the
 // trapping constructor, which a passing test cannot observe in-process.
 
-#include <dreadstd/nonnull.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/nonnull.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <type_traits>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::NonNull;
-using dreadstd::NullError;
-using dreadstd::Result;
-using dreadstd::u32;
+using dreadstd::core::NonNull;
+using dreadstd::core::NullError;
+using dreadstd::core::Result;
+using dreadstd::core::u32;
 
 namespace
 {

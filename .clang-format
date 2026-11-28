@@ -42,5 +42,9 @@ ConstructorInitializerIndentWidth: 4
 NamespaceIndentation: None
 SortIncludes: CaseSensitive
 IncludeBlocks: Regroup
+# `dread style` orders a using block by the imported name, not by the
+# qualified path clang-format sorts on, so leaving using blocks untouched
+# keeps the two gates from fighting.
+SortUsingDeclarations: false
 SpacesBeforeTrailingComments: 1
 SeparateDefinitionBlocks: Always

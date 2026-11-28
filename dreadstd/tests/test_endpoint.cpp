@@ -1,4 +1,4 @@
-// Tests for dreadstd::endpoint<I,O> -- the typed message endpoint over two rings.
+// Tests for dreadstd::net::endpoint<I,O> -- the typed message endpoint over two rings.
 //
 // The compile-time facts are the shape: three references, so the endpoint is
 // neither copyable nor movable. Everything else runs.
@@ -13,24 +13,24 @@
 // violated precondition kills the process and an in-process check could only
 // observe the surviving path.
 
-#include <dreadstd/credits.hpp>
-#include <dreadstd/endpoint.hpp>
-#include <dreadstd/ring.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/ring.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/net/credits.hpp>
+#include <dreadstd/net/endpoint.hpp>
 
 #include <type_traits>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::Credits;
-using dreadstd::Endpoint;
-using dreadstd::EndpointError;
-using dreadstd::RingBuffer;
-using dreadstd::Span;
-using dreadstd::u32;
-using dreadstd::u8;
+using dreadstd::net::Credits;
+using dreadstd::net::Endpoint;
+using dreadstd::net::EndpointError;
+using dreadstd::core::RingBuffer;
+using dreadstd::core::Span;
+using dreadstd::core::u32;
+using dreadstd::core::u8;
 
 namespace
 {
@@ -221,7 +221,7 @@ TEST_CASE("a pump loop loses no message as credits recycle")
 
 TEST_CASE("recv on a silent peer returns Empty and consumes nothing")
 {
-    using dreadstd::usize;
+    using dreadstd::core::usize;
     Link link{};
     Credits<4> host_credits{};
     Credits<4> peer_credits{};
@@ -244,7 +244,7 @@ TEST_CASE("recv on a silent peer returns Empty and consumes nothing")
 
 TEST_CASE("recv waits for a whole message and never takes a partial one")
 {
-    using dreadstd::u16;
+    using dreadstd::core::u16;
     Link link{};
     Credits<4> host_credits{};
     Credits<4> peer_credits{};
@@ -270,7 +270,7 @@ TEST_CASE("recv waits for a whole message and never takes a partial one")
 
 TEST_CASE("a ring too small for one message traps")
 {
-    using dreadstd::u64;
+    using dreadstd::core::u64;
     u8 inbound_storage[4]{};
     u8 outbound_storage[64]{};
     RingBuffer inbound{Span<u8>(inbound_storage, sizeof(inbound_storage))};

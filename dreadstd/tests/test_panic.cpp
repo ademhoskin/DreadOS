@@ -1,4 +1,4 @@
-// Tests for dreadstd::panic, dreadstd::source_location and the panic hook -- reporting
+// Tests for dreadstd::core::panic, dreadstd::core::source_location and the panic hook -- reporting
 // an unrecoverable failure and stopping the machine.
 //
 // A panic does not return, so every case that reaches it runs in a forked child:
@@ -12,11 +12,11 @@
 // the default argument is supposed to be evaluated at the call site, and a value
 // captured anywhere else would make every report name panic.hpp.
 
-#include <dreadstd/detail/traits.hpp>
-#include <dreadstd/panic.hpp>
-#include <dreadstd/platform.hpp>
-#include <dreadstd/str_view.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/panic.hpp>
+#include <dreadstd/core/platform.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/txt/str_view.hpp>
 
 #include <cstdlib>
 
@@ -25,29 +25,29 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-using dreadstd::contract_violation;
-using dreadstd::SourceLocation;
-using dreadstd::u32;
+using dreadstd::core::contract_violation;
+using dreadstd::core::SourceLocation;
+using dreadstd::core::u32;
 
 // The platform's half of `platform::halt`: this hosted test is the platform, and
 // it dies the way the library expects a halt to. Declared by dreadstd, defined here
 // and in tests/kernel_tu.cpp for the same reason: the library never defines it.
-namespace dreadstd::platform
+namespace dreadstd::core::platform
 {
 [[noreturn]] auto halt() noexcept -> void
 {
     __builtin_trap();
 }
-}  // namespace dreadstd::platform
+}  // namespace dreadstd::core::platform
 
 namespace
 {
-using dreadstd::is_same_v;
-using dreadstd::panic;
-using dreadstd::panic_hook;
-using dreadstd::set_panic_hook;
-using dreadstd::StrView;
-using dreadstd::usize;
+using dreadstd::core::detail::is_same_v;
+using dreadstd::core::panic;
+using dreadstd::core::panic_hook;
+using dreadstd::core::set_panic_hook;
+using dreadstd::txt::StrView;
+using dreadstd::core::usize;
 
 /// Room for the longest message below; a longer one is truncated, which no case
 /// here relies on.
@@ -81,7 +81,7 @@ auto copy_view(char* destination, usize capacity, StrView source) noexcept -> us
     usize const count = source.size() < capacity ? source.size() : capacity;
     for (usize index = 0; index < count; ++index)
     {
-        destination[index] = source[index];
+        destination[index] = static_cast<char>(source[index]);
     }
     return count;
 }
@@ -106,7 +106,7 @@ auto copy_c_string(char* destination, usize capacity, char const* source) noexce
     usize const count = size < capacity ? size : capacity;
     for (usize index = 0; index < count; ++index)
     {
-        destination[index] = source[index];
+        destination[index] = static_cast<char>(source[index]);
     }
     return count;
 }

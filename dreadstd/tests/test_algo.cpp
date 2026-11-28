@@ -1,4 +1,4 @@
-// Tests for dreadstd::sort, lower_bound and find -- ordering and search over a Span.
+// Tests for dreadstd::core::sort, lower_bound and find -- ordering and search over a Span.
 //
 // The constant-evaluated half pins the boundary cases the three operations are
 // easy to get wrong on: an empty range, one element, already sorted, reverse
@@ -8,22 +8,22 @@
 // heapsorts, and a pseudo-random range whose result is checked against an
 // insertion-sort reference and for being a permutation of the input.
 
-#include <dreadstd/algo.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/algo.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::find;
-using dreadstd::lower_bound;
-using dreadstd::Result;
-using dreadstd::SearchError;
-using dreadstd::sort;
-using dreadstd::Span;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::usize;
+using dreadstd::core::find;
+using dreadstd::core::lower_bound;
+using dreadstd::core::Result;
+using dreadstd::core::SearchError;
+using dreadstd::core::sort;
+using dreadstd::core::Span;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::usize;
 
 namespace
 {

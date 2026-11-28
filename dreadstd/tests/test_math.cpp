@@ -1,4 +1,4 @@
-// Tests for dreadstd::math -- div_ceil, gcd, isqrt and Q1616 fixed point.
+// Tests for dreadstd::core::math -- div_ceil, gcd, isqrt and Q1616 fixed point.
 //
 // The compile-time half is the specification: every boundary in the header's
 // contract is a `static_assert`, including the one-value-past cases that make
@@ -8,25 +8,25 @@
 // The run-time cases repeat the boundary checks on values that were not literals,
 // and verify `isqrt` by the defining inequality rather than by a table.
 
-#include <dreadstd/math.hpp>
-#include <dreadstd/nums.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/math.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::div_ceil;
-using dreadstd::gcd;
-using dreadstd::isqrt;
-using dreadstd::Q1616;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::core::div_ceil;
+using dreadstd::core::gcd;
+using dreadstd::core::isqrt;
+using dreadstd::core::Q1616;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::i32;
+using dreadstd::core::i32;
 
 constexpr i32 I32_MAX = 0x7FFFFFFF;
 constexpr i32 I32_MIN = -I32_MAX - 1;
@@ -194,7 +194,7 @@ TEST_CASE("div_ceil and gcd agree with the boundary table on run-time values")
 
 TEST_CASE("fixed-point arithmetic on a run-time value")
 {
-    using dreadstd::ArithmeticError;
+    using dreadstd::core::ArithmeticError;
     auto const half = Q1616::from_int(1).value().checked_div(Q1616::from_int(2).value());
     REQUIRE(half.has_value());
 

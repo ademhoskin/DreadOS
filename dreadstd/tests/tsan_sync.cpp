@@ -1,4 +1,4 @@
-// ThreadSanitizer litmus for dreadstd::seqlock and dreadstd::once.
+// ThreadSanitizer litmus for dreadstd::sync::seqlock and dreadstd::sync::once.
 //
 // A doctest run cannot see a downgraded ordering on x86-64: TSO makes Relaxed
 // and Acquire/Release the same instructions, and the bytes arrive either way.
@@ -13,20 +13,20 @@
 //
 // Standalone: its own main, no doctest.
 
-#include <dreadstd/atomic.hpp>
-#include <dreadstd/nums.hpp>
-#include <dreadstd/once.hpp>
-#include <dreadstd/seqlock.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/sync/atomic.hpp>
+#include <dreadstd/sync/once.hpp>
+#include <dreadstd/sync/seqlock.hpp>
 
 #include <cstdio>
 #include <thread>
 
 namespace
 {
-using dreadstd::Atomic;
-using dreadstd::u32;
-using dreadstd::usize;
+using dreadstd::sync::Atomic;
+using dreadstd::core::u32;
+using dreadstd::core::usize;
 
 constexpr u32 UPDATES        = 200'000;
 constexpr usize THREAD_COUNT = 8;
@@ -50,7 +50,7 @@ auto sample(Payload& payload) noexcept -> u32
 
 auto seqlock_case() -> bool
 {
-    using dreadstd::Seqlock;
+    using dreadstd::sync::Seqlock;
 
     Seqlock lock{};
     Payload payload{};
@@ -98,7 +98,7 @@ auto seqlock_case() -> bool
 
 auto once_case() -> bool
 {
-    using dreadstd::Once;
+    using dreadstd::sync::Once;
 
     Once flag{};
     Atomic<u32> runs{};

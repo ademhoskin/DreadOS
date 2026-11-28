@@ -1,4 +1,4 @@
-// Tests for dreadstd::spinlock -- test-and-set over one atomic flag, `try_lock`, and
+// Tests for dreadstd::sync::spinlock -- test-and-set over one atomic flag, `try_lock`, and
 // the interrupt-safe pair.
 //
 // Single-threaded cases first, because they are deterministic: the free/held
@@ -19,22 +19,22 @@
 // `tests` target, so they race for real, but a downgraded ordering would not be
 // reported by them on x86-64 (TSO).
 
-#include <dreadstd/irq.hpp>
-#include <dreadstd/spinlock.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/sync/irq.hpp>
+#include <dreadstd/sync/spinlock.hpp>
 
 #include <thread>
 #include <type_traits>
 
 #include <doctest/doctest.h>
 
-using dreadstd::Spinlock;
-using dreadstd::u64;
-using dreadstd::usize;
+using dreadstd::sync::Spinlock;
+using dreadstd::core::u64;
+using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::IrqArch;
+using dreadstd::sync::IrqArch;
 
 // Non-copyable: two lock objects over one flag would each believe they own it.
 static_assert(!std::is_copy_constructible_v<Spinlock>, "a copied lock is two owners of one flag");

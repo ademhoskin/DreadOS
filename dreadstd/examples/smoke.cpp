@@ -7,7 +7,7 @@
 /// one real translation unit here or clangd and clang-tidy have no flags to
 /// read (`just cc` symlinks it to the repo root).
 
-#include <dreadstd/handle.hpp>
+#include <dreadstd/core/handle.hpp>
 
 namespace
 {
@@ -28,7 +28,7 @@ void release(Frame* f) noexcept
 /// @return 1 when acquisition or the length check failed
 auto main() -> int
 {
-    using dreadstd::Handle;
+    using dreadstd::core::Handle;
 
     Frame buffer{.len = 64};
     auto owned = Handle<Frame, release>::acquire(&buffer);

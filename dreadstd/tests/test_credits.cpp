@@ -1,4 +1,4 @@
-// Tests for dreadstd::credits<N> -- the bounded send-slot counter.
+// Tests for dreadstd::net::credits<N> -- the bounded send-slot counter.
 //
 // The compile-time facts are the type's shape: one atomic word for every `N`,
 // non-copyable, and a capacity that is a constant. The runtime tests cover the
@@ -6,8 +6,8 @@
 // assertion is deterministic because nothing returns a credit: the two threads
 // together can only ever take exactly `N`.
 
-#include <dreadstd/credits.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/net/credits.hpp>
 
 #include <atomic>
 #include <thread>
@@ -15,8 +15,8 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::detail::CreditCounter;
-using dreadstd::Credits;
+using dreadstd::net::detail::CreditCounter;
+using dreadstd::net::Credits;
 
 // ---------------------------------------------------------------------------
 // Compile-time: one counter, no copies, a constant capacity
@@ -118,7 +118,7 @@ TEST_CASE("a one-credit pool has a single slot")
 
 TEST_CASE("two threads never take more than the capacity")
 {
-    using dreadstd::usize;
+    using dreadstd::core::usize;
     Credits<1000> pool{};
     std::atomic<usize> taken{0};
 

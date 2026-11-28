@@ -1,15 +1,15 @@
-// Tests for dreadstd::Unit -- the empty success type.
+// Tests for dreadstd::core::Unit -- the empty success type.
 //
 // The type itself is four lines; what matters is the handful of properties
 // generic code relies on. `Result<Unit, E>` is exercised in test_result.cpp.
 
-#include <dreadstd/unit.hpp>
+#include <dreadstd/core/unit.hpp>
 
 #include <type_traits>
 
 #include <doctest/doctest.h>
 
-using dreadstd::Unit;
+using dreadstd::core::Unit;
 
 static_assert(sizeof(Unit) == 1, "an empty success value costs one byte");
 static_assert(alignof(Unit) == 1, "no alignment requirement");

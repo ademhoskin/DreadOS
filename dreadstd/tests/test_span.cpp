@@ -1,22 +1,22 @@
-// Tests for dreadstd::Span -- a non-owning view over contiguous memory.
+// Tests for dreadstd::core::Span -- a non-owning view over contiguous memory.
 //
 // The interesting properties are compile-time facts: the view is two words, it
 // is trivially copyable, and slicing is `constexpr`. Those are `static_assert`s.
 // The two trapping preconditions are the exception: a trap kills the process,
 // so the child reports that from outside with the shared fork helper.
 
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <type_traits>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::Span;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::usize;
+using dreadstd::core::Span;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::usize;
 
 namespace
 {

@@ -18,20 +18,20 @@
 //
 // Standalone: its own main, no doctest.
 
-#include <dreadstd/ring.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/ring.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <cstdio>
 #include <thread>
 
-using dreadstd::RingBuffer;
-using dreadstd::Span;
-using dreadstd::u8;
+using dreadstd::core::RingBuffer;
+using dreadstd::core::Span;
+using dreadstd::core::u8;
 
 namespace
 {
-using dreadstd::usize;
+using dreadstd::core::usize;
 
 inline constexpr usize CAPACITY = 1024;
 inline constexpr usize TOTAL    = 1u << 20u;

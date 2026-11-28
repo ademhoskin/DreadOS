@@ -1,4 +1,4 @@
-// Tests for dreadstd::bit -- popcount, clz, ctz, rotl and rotr.
+// Tests for dreadstd::core::bit -- popcount, clz, ctz, rotl and rotr.
 //
 // Written from the header's contract, not from its implementation: every case is a sentence from
 // the
@@ -7,22 +7,22 @@
 // compiler evaluates it. The runtime case at the end keeps the header usable with a value the test
 // does not spell, which is how a caller uses it.
 
-#include <dreadstd/align.hpp>
-#include <dreadstd/bit.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/align.hpp>
+#include <dreadstd/core/bit.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::bit_width;
-using dreadstd::clz;
-using dreadstd::ctz;
-using dreadstd::popcount;
-using dreadstd::rotl;
-using dreadstd::rotr;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
+using dreadstd::core::bit_width;
+using dreadstd::core::clz;
+using dreadstd::core::ctz;
+using dreadstd::core::popcount;
+using dreadstd::core::rotl;
+using dreadstd::core::rotr;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
 
 namespace
 {

@@ -1,20 +1,20 @@
-// Tests for dreadstd::Bitmap -- a fixed set of N bits in 64-bit words.
+// Tests for dreadstd::core::Bitmap -- a fixed set of N bits in 64-bit words.
 //
 // Written from the header's contract: each case is a sentence from the @file
 // block or a member's @post. Most of the surface is `constexpr`, so the
 // assertions below are `static_assert`s; the runtime case exists to show the
 // same type working on a count that arrived at run time.
 
-#include <dreadstd/bitmap.hpp>
-#include <dreadstd/detail/traits.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/bitmap.hpp>
+#include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::Bitmap;
-using dreadstd::BitmapError;
-using dreadstd::is_trivially_copyable_v;
-using dreadstd::u64;
+using dreadstd::core::Bitmap;
+using dreadstd::core::BitmapError;
+using dreadstd::core::detail::is_trivially_copyable_v;
+using dreadstd::core::u64;
 
 namespace
 {
@@ -139,7 +139,7 @@ static_assert(is_trivially_copyable_v<Bitmap<130>>);
 
 TEST_CASE("a bitmap filled from run-time indices counts and finds them")
 {
-    using dreadstd::usize;
+    using dreadstd::core::usize;
     usize const count = 67;
     Bitmap<128> bits{};
 

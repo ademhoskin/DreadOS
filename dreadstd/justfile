@@ -199,7 +199,7 @@ check-docs:
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     fail=0
-    for h in include/dreadstd/*.hpp include/dreadstd/detail/*.hpp; do
+    for h in $(find include/dreadstd -name '*.hpp'); do
         name="${h#include/}"
         printf '#include <%s>\n' "$name" > "$tmp/t.cpp"
         if ! {{cxx}} -Wdocumentation -Wno-documentation-unknown-command \
@@ -252,7 +252,7 @@ check-floor:
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     fail=0
-    for h in include/dreadstd/*.hpp include/dreadstd/detail/*.hpp; do
+    for h in $(find include/dreadstd -name '*.hpp'); do
         name="${h#include/}"
         printf '#include <%s>\n' "$name" > "$tmp/t.cpp"
         if ! {{cxx}} -pedantic-errors {{header_flags}} -Iinclude {{syntax_only}} "$tmp/t.cpp"; then
@@ -311,7 +311,7 @@ check-nostd:
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     fail=0
-    for h in include/dreadstd/*.hpp include/dreadstd/detail/*.hpp; do
+    for h in $(find include/dreadstd -name '*.hpp'); do
         printf '#include <%s>\n' "${h#include/}" > "$tmp/t.cpp"
         if ! {{cxx}} {{header_flags}} -nostdinc++ -Iinclude {{syntax_only}} "$tmp/t.cpp"; then
             echo "FAIL: $h needs a standard library header"
@@ -396,7 +396,7 @@ check-unsafe-buffer:
     #                          the packet path is the branch the datapath forbids.
     #   pool.hpp            -- the free-list base carries no extent, and adding one
     #                          changes the size pinned in tests/layout.cpp.
-    allowed='^include/dreadstd/(span|mem|ring|mbuf|descriptor|pool)\.hpp:'
+    allowed='^include/dreadstd/(core/span|mm/mem|core/ring|net/mbuf|net/descriptor|mm/pool)\.hpp:'
     hits="$(grep -E '^include/dreadstd/[^:]+:[0-9]+:[0-9]+: (warning|error): ' "$tmp/log" \
         | grep -F -- '-Wunsafe-buffer-usage' | sed -E 's/: (warning|error): .*//' \
         | grep -vE "$allowed" | sort -u || true)"
@@ -421,7 +421,7 @@ check-freestanding:
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     fail=0
-    for h in include/dreadstd/*.hpp include/dreadstd/detail/*.hpp; do
+    for h in $(find include/dreadstd -name '*.hpp'); do
         name="$(basename "$h" .hpp)"
         printf '#include <%s>\n' "${h#include/}" > "$tmp/$name.cpp"
         if ! {{cxx}} {{header_flags}} -Wpedantic -Iinclude -c "$tmp/$name.cpp" -o "$tmp/$name.o"; then
@@ -430,11 +430,11 @@ check-freestanding:
             continue
         fi
         # The platform owns these symbols: the `mem*` family the compiler may
-        # emit, the stack-protector hook, and `dreadstd::platform::halt`, which this
+        # emit, the stack-protector hook, and `dreadstd::core::platform::halt`, which this
         # library declares and never defines. Anything else is a dependency of
         # the header's own.
         undefined="$(nm -u -C "$tmp/$name.o" | awk '{print $2}')"
-        unexpected="$(grep -vE '^(memcpy|memmove|memset|memcmp|__stack_chk_fail|dreadstd::platform::halt\(\))$' <<<"$undefined" || true)"
+        unexpected="$(grep -vE '^(memcpy|memmove|memset|memcmp|__stack_chk_fail|dreadstd::core::platform::halt\(\))$' <<<"$undefined" || true)"
         if [[ -n "$unexpected" ]]; then
             echo "FAIL: $h references hosted runtime symbols:"
             echo "$unexpected"
@@ -527,7 +527,7 @@ check-kernel-flags:
     {{probe_cxx}} {{header_flags}} {{kernel_flags}} -Iinclude -c {{probe_tu}} \
         -o "$tmp/kernel_tu.o"
     undefined="$(nm -u -C "$tmp/kernel_tu.o" | awk '{print $2}')"
-    unexpected="$(grep -vE '^(memcpy|memmove|memset|memcmp|__stack_chk_fail|dreadstd::platform::halt\(\))$' <<<"$undefined" || true)"
+    unexpected="$(grep -vE '^(memcpy|memmove|memset|memcmp|__stack_chk_fail|dreadstd::core::platform::halt\(\))$' <<<"$undefined" || true)"
     if [[ -n "$unexpected" ]]; then
         echo "FAIL: the kernel TU references symbols the kernel cannot link:" >&2
         echo "$unexpected" >&2
@@ -916,16 +916,16 @@ fmt-check-cmake:
 check-reinterpret:
     #!/usr/bin/env bash
     set -euo pipefail
-    allowed="include/dreadstd/byte_cast.hpp"
+    allowed="include/dreadstd/core/byte_cast.hpp"
     hits="$(grep -rn 'reinterpret_cast' include/ | grep -v "^${allowed}:" \
         | grep -vE ':[0-9]+: *(//|\*)' || true)"
     if [[ -n "$hits" ]]; then
-        echo "FAIL: reinterpret_cast appears outside include/dreadstd/byte_cast.hpp:" >&2
+        echo "FAIL: reinterpret_cast appears outside include/dreadstd/core/byte_cast.hpp:" >&2
         echo "$hits" >&2
-        echo "move the operation into byte_cast.hpp, which says what it does not catch" >&2
+        echo "move the operation into core/byte_cast.hpp, which says what it does not catch" >&2
         exit 1
     fi
-    echo "reinterpret: include/dreadstd/byte_cast.hpp is the only cast site"
+    echo "reinterpret: include/dreadstd/core/byte_cast.hpp is the only cast site"
 
 # One register access per mmio call.
 #
@@ -962,7 +962,7 @@ check-mmio-codegen:
             name = $0
             sub(/^[0-9a-f]+ </, "", name)
             sub(/>:$/, "", name)
-            in_body = (name ~ /^dreadstd::mmio<.*>::(load|store)\(/)
+            in_body = (name ~ /^dreadstd::io::Mmio<.*>::(load|store)\(/)
             if (in_body) {
                 names[name] = 1
                 want_load[name] = (name ~ /::load\(/)
@@ -1025,7 +1025,7 @@ check-arch:
     #!/usr/bin/env bash
     set -euo pipefail
     for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu riscv64-unknown-linux-gnu; do
-        for h in include/dreadstd/*.hpp include/dreadstd/detail/*.hpp; do
+        for h in $(find include/dreadstd -name '*.hpp'); do
             if ! {{probe_cxx}} --target=$target {{header_flags}} -nostdinc++ -Iinclude \
                 -Wno-unused-command-line-argument \
                 -fsyntax-only "$h"; then
@@ -1039,7 +1039,7 @@ check-arch:
             echo "FAIL: the instantiation probe does not compile for $target" >&2
             exit 1
         fi
-        echo "arch: $target — $(ls include/dreadstd/*.hpp | wc -l) headers and the probe TU"
+        echo "arch: $target — $(find include/dreadstd -name '*.hpp' | wc -l) headers and the probe TU"
     done
 
 # Trunk only: no merge commits.
@@ -1088,7 +1088,7 @@ check-unc:
     #!/usr/bin/env bash
     set -euo pipefail
     missing=0
-    for h in include/dreadstd/*.hpp; do
+    for h in $(find include/dreadstd -name '*.hpp' -not -path '*/detail/*'); do
         if ! grep -q '@unc' "$h"; then
             echo "FAIL: $h does not say what it does not catch (@unc)" >&2
             missing=1

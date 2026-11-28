@@ -18,19 +18,19 @@
 // Run with `just bench`. Not part of `just check`: a benchmark that runs on
 // every commit is a benchmark people stop reading.
 
-#include <dreadstd/nums.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <cstdio>
 #include <ctime>
 
-using dreadstd::u32;
-using dreadstd::u64;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
 
 namespace
 {
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 /// Written by every loop and read once, so the optimizer cannot delete the work.
 u64 volatile g_sink = 0;

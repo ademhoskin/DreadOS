@@ -1,4 +1,4 @@
-// Tests for dreadstd::align -- power-of-two alignment and bit logarithms.
+// Tests for dreadstd::core::align -- power-of-two alignment and bit logarithms.
 //
 // Written from the slice's agreed signatures before include/dreadstd/align.hpp
 // existed. A failure here points at a body, not at the test.
@@ -9,9 +9,9 @@
 // runtime cases exist to check the two things a `static_assert` cannot: the
 // reference comparison over a range, and the `checked_align_up` failure path.
 
-#include <dreadstd/align.hpp>
-#include <dreadstd/nums.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/align.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -19,20 +19,20 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::align_down;
-using dreadstd::align_up;
-using dreadstd::ArithmeticError;
-using dreadstd::bit_width;
-using dreadstd::checked_align_up;
-using dreadstd::is_aligned;
-using dreadstd::is_power_of_two;
-using dreadstd::log2_ceil;
-using dreadstd::log2_floor;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::core::align_down;
+using dreadstd::core::align_up;
+using dreadstd::core::ArithmeticError;
+using dreadstd::core::bit_width;
+using dreadstd::core::checked_align_up;
+using dreadstd::core::is_aligned;
+using dreadstd::core::is_power_of_two;
+using dreadstd::core::log2_ceil;
+using dreadstd::core::log2_floor;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 namespace
 {

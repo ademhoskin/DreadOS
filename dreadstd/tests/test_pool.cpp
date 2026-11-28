@@ -1,24 +1,24 @@
-// Tests for dreadstd::pool -- a fixed free list over N inline objects.
+// Tests for dreadstd::mm::pool -- a fixed free list over N inline objects.
 //
 // Written from the header's contract: exhaustion, release and reacquisition of
 // the same slot, the RAII owner's moves, and the documented layout. The pool
 // hands out raw pointers, so a test can compare them; the owner wraps the same
 // pointer without changing it.
 
-#include <dreadstd/pool.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/mm/pool.hpp>
 
 #include <type_traits>
 #include <utility>
 
 #include <doctest/doctest.h>
 
-using dreadstd::Pool;
-using dreadstd::Pooled;
+using dreadstd::mm::Pool;
+using dreadstd::mm::Pooled;
 
 namespace
 {
-using dreadstd::u32;
+using dreadstd::core::u32;
 
 /// A payload whose value proves the test is looking at the slot it acquired.
 struct Slot
@@ -46,7 +46,7 @@ static_assert(std::is_move_constructible_v<Pooled<int>>, "but it can be moved");
 
 TEST_CASE("a pool of N slots hands out N and then reports exhaustion")
 {
-    using dreadstd::PoolError;
+    using dreadstd::mm::PoolError;
 
     Pool<int, 3> slots;
 

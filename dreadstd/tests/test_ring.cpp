@@ -1,4 +1,4 @@
-// Tests for dreadstd::RingBuffer -- the single-producer/single-consumer byte ring.
+// Tests for dreadstd::core::RingBuffer -- the single-producer/single-consumer byte ring.
 //
 // The compile-time facts are the type's contract: the ring is neither copyable
 // nor assignable, and it stores no capacity in the type. Everything else runs.
@@ -8,9 +8,9 @@
 // byte against it, so a lost, duplicated, or reordered byte fails the check
 // regardless of timing.
 
-#include <dreadstd/ring.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/ring.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <atomic>
 #include <thread>
@@ -19,11 +19,11 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::RingBuffer;
-using dreadstd::detail::saturating_sub;
-using dreadstd::Span;
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::core::RingBuffer;
+using dreadstd::core::detail::saturating_sub;
+using dreadstd::core::Span;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 namespace
 {

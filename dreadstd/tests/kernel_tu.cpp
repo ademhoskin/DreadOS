@@ -16,40 +16,40 @@
 // cannot be called has nothing to measure that tests/test_contract.cpp does not
 // already prove by running it.
 
-#include <dreadstd/align.hpp>
-#include <dreadstd/atomic.hpp>
-#include <dreadstd/handle.hpp>
-#include <dreadstd/mempool.hpp>
-#include <dreadstd/narrow.hpp>
-#include <dreadstd/nonzero.hpp>
-#include <dreadstd/nums.hpp>
-#include <dreadstd/platform.hpp>
-#include <dreadstd/pool.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/ring.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/unit.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/align.hpp>
+#include <dreadstd/core/handle.hpp>
+#include <dreadstd/core/narrow.hpp>
+#include <dreadstd/core/nonzero.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/platform.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/ring.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/mm/mempool.hpp>
+#include <dreadstd/mm/pool.hpp>
+#include <dreadstd/sync/atomic.hpp>
 
-using dreadstd::Atomic;
-using dreadstd::Handle;
-using dreadstd::i32;
-using dreadstd::NonZero;
-using dreadstd::NonZeroError;
-using dreadstd::Order;
-using dreadstd::Result;
-using dreadstd::RingBuffer;
-using dreadstd::Span;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
-using dreadstd::Unit;
-using dreadstd::usize;
+using dreadstd::sync::Atomic;
+using dreadstd::core::Handle;
+using dreadstd::core::i32;
+using dreadstd::core::NonZero;
+using dreadstd::core::NonZeroError;
+using dreadstd::sync::Order;
+using dreadstd::core::Result;
+using dreadstd::core::RingBuffer;
+using dreadstd::core::Span;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
+using dreadstd::core::Unit;
+using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::Mempool;
-using dreadstd::Pool;
+using dreadstd::mm::Mempool;
+using dreadstd::mm::Pool;
 
 /// A resource with a trivial shape, so the Handle probe measures Handle.
 struct Frame
@@ -105,56 +105,56 @@ static_assert(__is_trivially_destructible(RingBuffer));
 
 extern "C" auto probe_is_power_of_two(u32 value) -> bool
 {
-    using dreadstd::is_power_of_two;
+    using dreadstd::core::is_power_of_two;
 
     return is_power_of_two(value);
 }
 
 extern "C" auto probe_align_up(usize value) -> usize
 {
-    using dreadstd::align_up;
+    using dreadstd::core::align_up;
 
     return align_up<64>(value);
 }
 
 extern "C" auto probe_align_down(usize value) -> usize
 {
-    using dreadstd::align_down;
+    using dreadstd::core::align_down;
 
     return align_down<64>(value);
 }
 
 extern "C" auto probe_is_aligned(usize value) -> bool
 {
-    using dreadstd::is_aligned;
+    using dreadstd::core::is_aligned;
 
     return is_aligned<64>(value);
 }
 
 extern "C" auto probe_bit_width(u64 value) -> u64
 {
-    using dreadstd::bit_width;
+    using dreadstd::core::bit_width;
 
     return bit_width(value);
 }
 
 extern "C" auto probe_log2_floor(u64 value) -> u64
 {
-    using dreadstd::log2_floor;
+    using dreadstd::core::log2_floor;
 
     return log2_floor(value);
 }
 
 extern "C" auto probe_log2_ceil(u64 value) -> u64
 {
-    using dreadstd::log2_ceil;
+    using dreadstd::core::log2_ceil;
 
     return log2_ceil(value);
 }
 
 extern "C" auto probe_checked_align_up(usize value) -> bool
 {
-    using dreadstd::checked_align_up;
+    using dreadstd::core::checked_align_up;
 
     return checked_align_up<64>(value).has_value();
 }
@@ -163,14 +163,14 @@ extern "C" auto probe_checked_align_up(usize value) -> bool
 
 extern "C" auto probe_narrow(i32 value) -> bool
 {
-    using dreadstd::narrow;
+    using dreadstd::core::narrow;
 
     return narrow<u8>(value).has_value();
 }
 
 extern "C" auto probe_narrow_cast(i32 value) -> u8
 {
-    using dreadstd::narrow_cast;
+    using dreadstd::core::narrow_cast;
 
     return narrow_cast<u8>(value);
 }
@@ -189,7 +189,7 @@ extern "C" auto probe_nonzero_get(u32 value) -> u32
 
 extern "C" auto probe_checked_nonzero(u32 value) -> bool
 {
-    using dreadstd::checked_nonzero;
+    using dreadstd::core::checked_nonzero;
 
     return checked_nonzero(value).has_value();
 }
@@ -198,42 +198,42 @@ extern "C" auto probe_checked_nonzero(u32 value) -> bool
 
 extern "C" auto probe_checked_add(u64 a, u64 b) -> bool
 {
-    using dreadstd::checked_add;
+    using dreadstd::core::checked_add;
 
     return checked_add(a, b).has_value();
 }
 
 extern "C" auto probe_checked_sub(u64 a, u64 b) -> bool
 {
-    using dreadstd::checked_sub;
+    using dreadstd::core::checked_sub;
 
     return checked_sub(a, b).has_value();
 }
 
 extern "C" auto probe_checked_mul(u64 a, u64 b) -> bool
 {
-    using dreadstd::checked_mul;
+    using dreadstd::core::checked_mul;
 
     return checked_mul(a, b).has_value();
 }
 
 extern "C" auto probe_wrapping_add(u64 a, u64 b) -> u64
 {
-    using dreadstd::wrapping_add;
+    using dreadstd::core::wrapping_add;
 
     return wrapping_add(a, b);
 }
 
 extern "C" auto probe_wrapping_sub(u64 a, u64 b) -> u64
 {
-    using dreadstd::wrapping_sub;
+    using dreadstd::core::wrapping_sub;
 
     return wrapping_sub(a, b);
 }
 
 extern "C" auto probe_wrapping_mul(u64 a, u64 b) -> u64
 {
-    using dreadstd::wrapping_mul;
+    using dreadstd::core::wrapping_mul;
 
     return wrapping_mul(a, b);
 }
@@ -451,14 +451,14 @@ extern "C" auto probe_atomic_u8_wrap(Atomic<u8>& value) -> u8
 
 extern "C" auto probe_atomic_thread_fence() -> void
 {
-    using dreadstd::atomic_thread_fence;
+    using dreadstd::sync::atomic_thread_fence;
 
     atomic_thread_fence(Order::SeqCst);
 }
 
 extern "C" auto probe_atomic_signal_fence() -> void
 {
-    using dreadstd::atomic_signal_fence;
+    using dreadstd::sync::atomic_signal_fence;
 
     atomic_signal_fence(Order::AcqRel);
 }
@@ -552,13 +552,13 @@ extern "C" auto probe_unit_equal(Unit a, Unit b) -> bool
 
 // --- platform ---------------------------------------------------------------
 //
-// `dreadstd::platform::halt` is declared by the library and defined by the
+// `dreadstd::core::platform::halt` is declared by the library and defined by the
 // platform, like the `mem*` family. The probe TU is not a kernel, so it
 // provides the definition itself: a stub that traps, so the symbol exists if
 // anything in the TU comes to reference it. It is not a probe -- there is no
 // `probe_` prefix and no budget, because a function that does not return has no
 // instruction or stack figure worth recording.
-[[noreturn]] auto dreadstd::platform::halt() noexcept -> void
+[[noreturn]] auto dreadstd::core::platform::halt() noexcept -> void
 {
     __builtin_trap();
 }

@@ -1,4 +1,4 @@
-// Tests for dreadstd::layout -- cache-line alignment and padding.
+// Tests for dreadstd::core::layout -- cache-line alignment and padding.
 //
 // Written from the slice's agreed spec: `CACHE_LINE` is 64, `CacheLine<T>` is
 // `T` aligned to it, `Padded<T>` is `T` sized to it with `alignof` unchanged.
@@ -6,21 +6,21 @@
 // runtime cases check the one thing a type cannot: where the objects actually
 // are.
 
-#include <dreadstd/layout.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/layout.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <cstddef>
 #include <type_traits>
 
 #include <doctest/doctest.h>
 
-using dreadstd::CACHE_LINE;
-using dreadstd::CacheLine;
-using dreadstd::Padded;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::core::CACHE_LINE;
+using dreadstd::core::CacheLine;
+using dreadstd::core::Padded;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 namespace
 {

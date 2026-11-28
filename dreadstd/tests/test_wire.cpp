@@ -1,4 +1,4 @@
-// Tests for dreadstd::wire -- the little-endian, versioned remote-regime codec.
+// Tests for dreadstd::net::wire -- the little-endian, versioned remote-regime codec.
 //
 // The round trips are `constexpr`, so the encoder and the decoder agreeing is a
 // compile-time fact for every width and both signednesses, and the boundary
@@ -7,35 +7,35 @@
 // truncated read at the end of an unmapped page, a version mismatch, and the
 // length-prefixed string.
 
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
-#include <dreadstd/wire.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/net/wire.hpp>
 
 #include <doctest/doctest.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
-using dreadstd::i16;
-using dreadstd::i32;
-using dreadstd::i64;
-using dreadstd::i8;
-using dreadstd::read_header;
-using dreadstd::Span;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
-using dreadstd::usize;
-using dreadstd::WIRE_HEADER_SIZE;
-using dreadstd::WIRE_VERSION;
-using dreadstd::WireError;
-using dreadstd::WireReader;
-using dreadstd::WireWriter;
-using dreadstd::write_header;
+using dreadstd::core::i16;
+using dreadstd::core::i32;
+using dreadstd::core::i64;
+using dreadstd::core::i8;
+using dreadstd::net::read_header;
+using dreadstd::core::Span;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
+using dreadstd::net::WIRE_HEADER_SIZE;
+using dreadstd::net::WIRE_VERSION;
+using dreadstd::net::WireError;
+using dreadstd::net::WireReader;
+using dreadstd::net::WireWriter;
+using dreadstd::net::write_header;
 
 namespace
 {
-using dreadstd::WireInteger;
+using dreadstd::net::WireInteger;
 
 /// Encodes `value` and decodes it again, in a buffer of its own.
 ///
@@ -269,7 +269,7 @@ TEST_CASE("a version mismatch is BadVersion")
 
 TEST_CASE("a header that stops early is Truncated")
 {
-    using dreadstd::WIRE_MAGIC;
+    using dreadstd::net::WIRE_MAGIC;
 
     SUBCASE("no bytes at all")
     {

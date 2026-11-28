@@ -11,16 +11,16 @@
 // is a body whose emitted form nobody looked at. The probes are never called;
 // they exist to be compiled and disassembled.
 
-#include <dreadstd/atomic.hpp>
-#include <dreadstd/mmio.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/io/mmio.hpp>
+#include <dreadstd/sync/atomic.hpp>
 
-using dreadstd::Mmio;
-using dreadstd::Order;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
+using dreadstd::io::Mmio;
+using dreadstd::sync::Order;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
 
 extern "C" auto probe_mmio_load_u8(Mmio<u8> const& reg) -> u8
 {
@@ -64,7 +64,7 @@ extern "C" auto probe_mmio_store_u64(Mmio<u64>& reg, u64 value) -> void
 
 extern "C" auto probe_mmio_from_address(u32* address) -> u32
 {
-    using dreadstd::usize;
+    using dreadstd::core::usize;
 
     return Mmio<u32>::from_address(reinterpret_cast<usize>(address)).load(Order::Acquire);
 }

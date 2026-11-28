@@ -1,12 +1,12 @@
-#include <dreadstd/format.hpp>
-#include <dreadstd/nums.hpp>
-#include <dreadstd/str_view.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/txt/format.hpp>
+#include <dreadstd/txt/str_view.hpp>
 #include <limine.h>
 
-using dreadstd::StrView;
-using dreadstd::u32;
-using dreadstd::u64;
+using dreadstd::txt::StrView;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
 
 namespace
 {
@@ -54,8 +54,8 @@ extern "C"
 
 namespace
 {
-using dreadstd::Sink;
-using dreadstd::usize;
+using dreadstd::txt::Sink;
+using dreadstd::core::usize;
 
 /// The console seam: one byte per call, no allocation, no formatting.
 struct SerialSink
@@ -107,7 +107,7 @@ auto selects_smoke(StrView cmdline) -> bool
 
 extern "C" [[noreturn]] void kmain()
 {
-    using dreadstd::printk;
+    using dreadstd::txt::printk;
 
     serial_init();
     SerialSink sink{};

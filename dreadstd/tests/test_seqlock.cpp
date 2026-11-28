@@ -1,4 +1,4 @@
-// Tests for dreadstd::seqlock -- the writer-rarely, reader-fast sequence lock.
+// Tests for dreadstd::sync::seqlock -- the writer-rarely, reader-fast sequence lock.
 //
 // The single-threaded cases pin the shape and the idle path: a reader with no
 // writer samples once, and the writer's two increments leave the sequence usable.
@@ -9,22 +9,22 @@
 // x86-64 is TSO, so a downgraded release/acquire pair would still pass here; the
 // TSAN gate is the one that fails for that mutation.
 
-#include <dreadstd/atomic.hpp>
-#include <dreadstd/nums.hpp>
-#include <dreadstd/seqlock.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/sync/atomic.hpp>
+#include <dreadstd/sync/seqlock.hpp>
 
 #include <thread>
 #include <type_traits>
 
 #include <doctest/doctest.h>
 
-using dreadstd::Seqlock;
-using dreadstd::u32;
+using dreadstd::sync::Seqlock;
+using dreadstd::core::u32;
 
 namespace
 {
-using dreadstd::Atomic;
+using dreadstd::sync::Atomic;
 
 /// A payload whose fields must agree. Both fields are atomic so the test itself
 /// has no data race; the seqlock is what keeps the pair consistent.
@@ -68,7 +68,7 @@ static_assert(!Readable<ThrowingSampler>, "the sampler runs from a retry loop an
 
 TEST_CASE("a read with no writer samples once and returns the value")
 {
-    using dreadstd::usize;
+    using dreadstd::core::usize;
 
     Payload payload{};
     payload.first.store_release(7);

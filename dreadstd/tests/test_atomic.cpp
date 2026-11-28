@@ -1,4 +1,4 @@
-// Tests for dreadstd::atomic -- atomics over the compiler builtins, not `<atomic>`.
+// Tests for dreadstd::sync::atomic -- atomics over the compiler builtins, not `<atomic>`.
 //
 // **Atomic operations are not `constexpr`.** `Atomic` holds its initial value in
 // a constant expression, but `load`, `store`, `exchange`, `fetch_add` and
@@ -8,21 +8,21 @@
 //
 // Lock freedom is asserted for the widths a kernel actually puts in an atomic.
 
-#include <dreadstd/atomic.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/sync/atomic.hpp>
 
 #include <type_traits>
 
 #include <doctest/doctest.h>
 
-using dreadstd::Atomic;
-using dreadstd::detail::atomic_order;
-using dreadstd::AtomicValue;
-using dreadstd::Order;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
+using dreadstd::sync::Atomic;
+using dreadstd::sync::detail::atomic_order;
+using dreadstd::sync::AtomicValue;
+using dreadstd::sync::Order;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
 
 // ---------------------------------------------------------------------------
 // Compile-time: the widths are always lock-free, so no libatomic call appears
@@ -168,8 +168,8 @@ TEST_CASE("compare_exchange works on a pointer")
 
 TEST_CASE("both fences are callable with an explicit ordering")
 {
-    using dreadstd::atomic_signal_fence;
-    using dreadstd::atomic_thread_fence;
+    using dreadstd::sync::atomic_signal_fence;
+    using dreadstd::sync::atomic_thread_fence;
     atomic_thread_fence(Order::SeqCst);
     atomic_thread_fence(Order::Release);
     atomic_signal_fence(Order::Acquire);

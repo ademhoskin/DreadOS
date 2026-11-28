@@ -1,12 +1,12 @@
-// Tests for dreadstd::Result -- value-or-error with no allocation and no throwing.
+// Tests for dreadstd::core::Result -- value-or-error with no allocation and no throwing.
 //
 // The interesting properties are compile-time facts (layout, triviality, the
 // constraint) and one runtime property that cannot be observed in-process: a
 // trap. The trap tests fork, because "the process does not survive" is the
 // assertion.
 
-#include <dreadstd/result.hpp>
-#include <dreadstd/unit.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/unit.hpp>
 
 #include <cstdint>
 #include <cstdlib>
@@ -16,8 +16,8 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::Result;
-using dreadstd::Unit;
+using dreadstd::core::Result;
+using dreadstd::core::Unit;
 
 namespace
 {

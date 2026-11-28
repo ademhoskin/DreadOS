@@ -9,24 +9,24 @@
 // than the first one masking the rest. Delete a requirement from the concept and one of these
 // compiles; ctest then fails.
 
-#include <dreadstd/addr.hpp>
-#include <dreadstd/large_pages.hpp>
-#include <dreadstd/pages.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/mm/addr.hpp>
+#include <dreadstd/mm/large_pages.hpp>
+#include <dreadstd/mm/pages.hpp>
 
-using dreadstd::NodeId;
-using dreadstd::PageSize;
+using dreadstd::mm::NodeId;
+using dreadstd::mm::PageSize;
 
 namespace
 {
-using dreadstd::LargePageSource;
-using dreadstd::PAGE_SIZE;
-using dreadstd::PageError;
-using dreadstd::PhysAddr;
-using dreadstd::Result;
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::mm::LargePageSource;
+using dreadstd::mm::PAGE_SIZE;
+using dreadstd::mm::PageError;
+using dreadstd::mm::PhysAddr;
+using dreadstd::core::Result;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 /// A source that only knows base pages: `PageSource`'s shape, with no page size and no node in its
 /// arguments. It cannot be asked for a large page at all, which is the whole reason the second
@@ -81,7 +81,7 @@ struct SmallSource
     [[nodiscard]] auto alloc_pages(usize count, PageSize size, NodeId node) noexcept
         -> Result<PhysAddr, PageError>
     {
-        using dreadstd::u64;
+        using dreadstd::core::u64;
         (void)count;
         (void)size;
         (void)node;
@@ -117,10 +117,10 @@ template<LargePageSource L> auto alloc_huge(L& source) -> Result<PhysAddr, PageE
 
 auto main() -> int
 {
-    using dreadstd::alloc_node_run;
-    using dreadstd::NodePool;
-    using dreadstd::NodeSlot;
-    using dreadstd::u32;
+    using dreadstd::mm::alloc_node_run;
+    using dreadstd::mm::NodePool;
+    using dreadstd::mm::NodeSlot;
+    using dreadstd::core::u32;
 #if defined(CASE_LARGE_PAGES_FOUR_KIB_ONLY)
     // A source that only allocates base pages satisfies `PageSource` and not this: the constraint
     // has no argument in which a size or a node could travel.

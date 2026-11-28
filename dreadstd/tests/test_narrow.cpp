@@ -1,4 +1,4 @@
-// Tests for dreadstd::narrow -- checked and unchecked integer conversions.
+// Tests for dreadstd::core::narrow -- checked and unchecked integer conversions.
 //
 // The checked form is compared against `std::in_range`, which is the standard
 // library's own answer to the same question and shares no code with this
@@ -7,8 +7,8 @@
 // Exhaustive over 8-bit sources at compile time, over 16-bit sources at run
 // time, and over boundary values for 32- and 64-bit types.
 
-#include <dreadstd/narrow.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/narrow.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <cstdint>
 #include <limits>
@@ -17,17 +17,17 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::i16;
-using dreadstd::i32;
-using dreadstd::i64;
-using dreadstd::i8;
-using dreadstd::narrow;
-using dreadstd::narrow_cast;
-using dreadstd::NarrowError;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
+using dreadstd::core::i16;
+using dreadstd::core::i32;
+using dreadstd::core::i64;
+using dreadstd::core::i8;
+using dreadstd::core::narrow;
+using dreadstd::core::narrow_cast;
+using dreadstd::core::NarrowError;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
 
 namespace
 {

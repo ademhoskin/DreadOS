@@ -8,19 +8,19 @@
 // The compile-time assertions below are the whole test; there is no runtime half
 // to keep in step with them.
 
-#include <dreadstd/detail/traits.hpp>
+#include <dreadstd/core/detail/traits.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::is_default_constructible_v;
-using dreadstd::is_enum_v;
-using dreadstd::is_integral_v;
-using dreadstd::is_same_v;
-using dreadstd::is_trivially_copyable_v;
-using dreadstd::is_unsigned_v;
-using dreadstd::remove_cv_t;
-using dreadstd::remove_reference_t;
-using dreadstd::underlying_type_t;
+using dreadstd::core::detail::is_default_constructible_v;
+using dreadstd::core::detail::is_enum_v;
+using dreadstd::core::detail::is_integral_v;
+using dreadstd::core::detail::is_same_v;
+using dreadstd::core::detail::is_trivially_copyable_v;
+using dreadstd::core::detail::is_unsigned_v;
+using dreadstd::core::detail::remove_cv_t;
+using dreadstd::core::detail::remove_reference_t;
+using dreadstd::core::detail::underlying_type_t;
 
 namespace
 {

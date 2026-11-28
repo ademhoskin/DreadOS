@@ -34,14 +34,14 @@
 /// Neither measurement says anything about a different machine: a committed threshold is a bound
 /// on the hardware it was recorded on.
 
-#include <dreadstd/nums.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/widths.hpp>
 
 namespace tsc
 {
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::usize;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::usize;
 
 /// A monotonic 64-bit cycle counter.
 ///

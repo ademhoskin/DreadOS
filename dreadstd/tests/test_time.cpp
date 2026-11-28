@@ -1,4 +1,4 @@
-// Tests for dreadstd::time -- Duration, Instant and the Clock policy.
+// Tests for dreadstd::chrono::time -- Duration, Instant and the Clock policy.
 //
 // The compile-time half pins the semantics the header states: a nanosecond is
 // the unit, every fallible operation is a Result, and an Instant and a Duration
@@ -6,22 +6,22 @@
 // did not come from a literal, including the arithmetic that a timeout path
 // performs.
 
-#include <dreadstd/nums.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/time.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/chrono/time.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::checked_add;
-using dreadstd::checked_neg;
-using dreadstd::checked_sub;
-using dreadstd::Clock;
-using dreadstd::Duration;
-using dreadstd::duration_between;
-using dreadstd::i64;
-using dreadstd::Instant;
-using dreadstd::Result;
+using dreadstd::core::checked_add;
+using dreadstd::chrono::checked_neg;
+using dreadstd::core::checked_sub;
+using dreadstd::chrono::Clock;
+using dreadstd::chrono::Duration;
+using dreadstd::chrono::duration_between;
+using dreadstd::core::i64;
+using dreadstd::chrono::Instant;
+using dreadstd::core::Result;
 
 namespace
 {
@@ -171,7 +171,7 @@ static_assert(!Clock<int>, "an integer is not a clock");
 
 TEST_CASE("durations and instants behave the same on a run-time value")
 {
-    using dreadstd::ArithmeticError;
+    using dreadstd::core::ArithmeticError;
 
     i64 const millis = 1500;
 

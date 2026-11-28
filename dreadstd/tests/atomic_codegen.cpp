@@ -15,11 +15,11 @@
 // One probe per constant-order helper: a helper added without one is a helper
 // whose codegen nobody checked.
 
-#include <dreadstd/atomic.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/sync/atomic.hpp>
 
-using dreadstd::Atomic;
-using dreadstd::u64;
+using dreadstd::sync::Atomic;
+using dreadstd::core::u64;
 
 extern "C" auto probe_load_relaxed(Atomic<u64> const& value) -> u64
 {

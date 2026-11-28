@@ -1,13 +1,13 @@
-// Tests for dreadstd::NonZero -- an integer that is never zero.
+// Tests for dreadstd::core::NonZero -- an integer that is never zero.
 //
 // The layout and triviality claims are `static_assert`s, because they are what
 // makes the type usable as a `Result` payload. The zero constructor traps, and
 // "the process does not survive" can only be observed from outside, so that one
 // test forks.
 
-#include <dreadstd/nonzero.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/nonzero.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <cstdlib>
 #include <type_traits>
@@ -15,12 +15,12 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::checked_nonzero;
-using dreadstd::NonZero;
-using dreadstd::NonZeroError;
-using dreadstd::Result;
-using dreadstd::u32;
-using dreadstd::u8;
+using dreadstd::core::checked_nonzero;
+using dreadstd::core::NonZero;
+using dreadstd::core::NonZeroError;
+using dreadstd::core::Result;
+using dreadstd::core::u32;
+using dreadstd::core::u8;
 
 // ---------------------------------------------------------------------------
 // Layout and storage properties

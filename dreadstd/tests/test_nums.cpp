@@ -1,4 +1,4 @@
-// Tests for dreadstd::nums -- widths, checked arithmetic, wrapping arithmetic.
+// Tests for dreadstd::core::nums -- widths, checked arithmetic, wrapping arithmetic.
 //
 // Every case here is a `static_assert`, not a runtime CHECK, because the whole
 // surface is `constexpr` and that is a property worth enforcing: an
@@ -9,30 +9,30 @@
 // records, before the bodies existed. A failure here points at a body, not at
 // the test.
 
-#include <dreadstd/nums.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
 
-using dreadstd::ArithmeticError;
-using dreadstd::checked_add;
-using dreadstd::checked_mul;
-using dreadstd::checked_sub;
-using dreadstd::i16;
-using dreadstd::i32;
-using dreadstd::i64;
-using dreadstd::i8;
-using dreadstd::isize;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
-using dreadstd::usize;
-using dreadstd::wrapping_add;
-using dreadstd::wrapping_mul;
-using dreadstd::wrapping_sub;
+using dreadstd::core::ArithmeticError;
+using dreadstd::core::checked_add;
+using dreadstd::core::checked_mul;
+using dreadstd::core::checked_sub;
+using dreadstd::core::i16;
+using dreadstd::core::i32;
+using dreadstd::core::i64;
+using dreadstd::core::i8;
+using dreadstd::core::isize;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
+using dreadstd::core::wrapping_add;
+using dreadstd::core::wrapping_mul;
+using dreadstd::core::wrapping_sub;
 
 namespace
 {

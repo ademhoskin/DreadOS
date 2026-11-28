@@ -12,7 +12,7 @@
 // The opposite half is tests/test_debug_assert_release.cpp.
 #undef NDEBUG
 
-#include <dreadstd/contract.hpp>
+#include <dreadstd/core/contract.hpp>
 
 #include "death.hpp"
 #include <doctest/doctest.h>

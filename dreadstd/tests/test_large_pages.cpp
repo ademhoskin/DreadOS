@@ -1,4 +1,4 @@
-// Tests for dreadstd::large_pages -- the contract a kernel's large-page, node-placed allocator
+// Tests for dreadstd::mm::large_pages -- the contract a kernel's large-page, node-placed allocator
 // satisfies.
 //
 // As in tests/test_pages.cpp, there is no allocator here to test: the header is a concept, an
@@ -17,38 +17,38 @@
 // node's own. The pool mock below owns real memory in this process -- unlike the arena above, whose
 // `PhysAddr` is a number the mock invented -- because a pool dereferences the slots it hands out.
 
-#include <dreadstd/addr.hpp>
-#include <dreadstd/detail/traits.hpp>
-#include <dreadstd/large_pages.hpp>
-#include <dreadstd/pages.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/mm/addr.hpp>
+#include <dreadstd/mm/large_pages.hpp>
+#include <dreadstd/mm/pages.hpp>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::alloc_node_run;
-using dreadstd::is_same_v;
-using dreadstd::LargePageSource;
-using dreadstd::NodeId;
-using dreadstd::NodePool;
-using dreadstd::NodeRun;
-using dreadstd::NodeSlot;
-using dreadstd::page_bytes;
-using dreadstd::PAGE_SIZE;
-using dreadstd::PageError;
-using dreadstd::PageSize;
-using dreadstd::PageSource;
-using dreadstd::PhysAddr;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::mm::alloc_node_run;
+using dreadstd::core::detail::is_same_v;
+using dreadstd::mm::LargePageSource;
+using dreadstd::mm::NodeId;
+using dreadstd::mm::NodePool;
+using dreadstd::mm::NodeRun;
+using dreadstd::mm::NodeSlot;
+using dreadstd::mm::page_bytes;
+using dreadstd::mm::PAGE_SIZE;
+using dreadstd::mm::PageError;
+using dreadstd::mm::PageSize;
+using dreadstd::mm::PageSource;
+using dreadstd::mm::PhysAddr;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::Result;
-using dreadstd::u16;
+using dreadstd::core::Result;
+using dreadstd::core::u16;
 
 /// The node the mock serves.
 constexpr u16 MOCK_NODE = 0;
@@ -525,7 +525,7 @@ static_assert(NodeRun<PoolPageSource, NodeId{0}, PageSize::Base4k>{}.empty(),
 
 TEST_CASE("a node pool hands out slots inside the run a source proved was that node and size")
 {
-    using dreadstd::same_node;
+    using dreadstd::mm::same_node;
     using Slot = NodeSlot<u32, NodeId{MOCK_NODE}, PageSize::Huge2m>;
 
     PoolPageSource& source = fresh_pool_source();

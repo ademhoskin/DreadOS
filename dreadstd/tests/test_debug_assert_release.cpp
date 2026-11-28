@@ -19,7 +19,7 @@
 #error "this translation unit tests the compiled-out path and must be built with NDEBUG"
 #endif
 
-#include <dreadstd/contract.hpp>
+#include <dreadstd/core/contract.hpp>
 
 #include <doctest/doctest.h>
 

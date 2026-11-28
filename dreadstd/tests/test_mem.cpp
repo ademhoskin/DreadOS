@@ -1,4 +1,4 @@
-// Tests for dreadstd::copy, fill, compare and zero -- the byte operations over Span.
+// Tests for dreadstd::mm::copy, fill, compare and zero -- the byte operations over Span.
 //
 // The constant-evaluated half pins the small cases; the runtime half walks every
 // `u8` value for fill and zero and every ordered pair for compare, because a
@@ -7,20 +7,20 @@
 // source and destination aliasing is what the header says is undefined, and a
 // test can only observe whatever the platform's memcpy happens to do.
 
-#include <dreadstd/mem.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/mm/mem.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::compare;
-using dreadstd::copy;
-using dreadstd::fill;
-using dreadstd::Span;
-using dreadstd::u32;
-using dreadstd::u8;
-using dreadstd::usize;
-using dreadstd::zero;
+using dreadstd::mm::compare;
+using dreadstd::mm::copy;
+using dreadstd::mm::fill;
+using dreadstd::core::Span;
+using dreadstd::core::u32;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
+using dreadstd::mm::zero;
 
 namespace
 {
@@ -175,7 +175,7 @@ TEST_CASE("copy and fill of an empty view move nothing")
 
 TEST_CASE("compare orders every ordered pair of byte values, both directions")
 {
-    using dreadstd::isize;
+    using dreadstd::core::isize;
     bool orders = true;
     for (u32 left = 0; left < 256; ++left)
     {

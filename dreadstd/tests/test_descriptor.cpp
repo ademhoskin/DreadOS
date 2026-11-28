@@ -1,4 +1,4 @@
-// Tests for dreadstd::descriptor_ring -- the NIC descriptor ring.
+// Tests for dreadstd::net::descriptor_ring -- the NIC descriptor ring.
 //
 // Written from the header's contract: a descriptor is touched once per packet, a
 // burst is N acquires and one publish, and the descriptor a call hands out is the
@@ -6,24 +6,24 @@
 // assert what it must *not* do -- write, publish, or move the counters on its own
 // -- rather than trying to observe a cache miss that no test can see.
 
-#include <dreadstd/descriptor.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/net/descriptor.hpp>
 
 #include <type_traits>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::DescriptorRing;
-using dreadstd::Span;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::usize;
+using dreadstd::net::DescriptorRing;
+using dreadstd::core::Span;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::u64;
+using dreadstd::core::u64;
 
 constexpr usize LAPS = 1000;
 

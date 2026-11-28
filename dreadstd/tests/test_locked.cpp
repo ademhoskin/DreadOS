@@ -1,4 +1,4 @@
-// Tests for dreadstd::Locked<T> and Locked<T>::Guard -- a value reachable only
+// Tests for dreadstd::sync::Locked<T> and Locked<T>::Guard -- a value reachable only
 // while its lock is held.
 //
 // The compile-time half is the point of the type: `Locked` has no public way to
@@ -8,9 +8,9 @@
 // CMake compiles with -Wthread-safety, so the capability annotations on the type
 // are checked rather than asserted.
 
-#include <dreadstd/locked.hpp>
-#include <dreadstd/nums.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/sync/locked.hpp>
 
 #include <thread>
 #include <type_traits>
@@ -18,8 +18,8 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::Locked;
-using dreadstd::u32;
+using dreadstd::sync::Locked;
+using dreadstd::core::u32;
 
 namespace
 {
@@ -104,8 +104,8 @@ TEST_CASE("try_lock from another thread fails while this one holds it")
 
 TEST_CASE("mutual exclusion: four threads increment one guarded counter")
 {
-    using dreadstd::u64;
-    using dreadstd::usize;
+    using dreadstd::core::u64;
+    using dreadstd::core::usize;
     constexpr usize THREAD_COUNT = 4;
     constexpr u64 INCREMENTS     = 20'000;
 

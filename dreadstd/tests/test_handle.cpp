@@ -1,4 +1,4 @@
-// Tests for dreadstd::Handle -- unique ownership, no type-state.
+// Tests for dreadstd::core::Handle -- unique ownership, no type-state.
 //
 // Ownership is structural: move-only, plus a destructor that releases whatever
 // was not transferred. The property that matters is "released exactly once on
@@ -9,7 +9,7 @@
 
 // The doctest implementation -- and main -- lives in tests/test_contract.cpp,
 // so this TU must not define it again.
-#include <dreadstd/handle.hpp>
+#include <dreadstd/core/handle.hpp>
 
 #include <cstdlib>
 #include <type_traits>
@@ -21,7 +21,7 @@
 
 namespace
 {
-using dreadstd::Handle;
+using dreadstd::core::Handle;
 
 struct Resource
 {

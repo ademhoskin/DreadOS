@@ -1,4 +1,4 @@
-// Tests for dreadstd::endian -- host-to-storage byte-order conversion.
+// Tests for dreadstd::core::endian -- host-to-storage byte-order conversion.
 //
 // Written from the slice's agreed signatures before include/dreadstd/endian.hpp
 // existed. A failure here points at a body, not at a test.
@@ -11,24 +11,24 @@
 // expectations and sweep every `u16`, which a `static_assert` table would cost
 // more to compile than it is worth.
 
-#include <dreadstd/detail/traits.hpp>
-#include <dreadstd/endian.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/endian.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::from_be;
-using dreadstd::from_le;
-using dreadstd::to_be;
-using dreadstd::to_le;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
+using dreadstd::core::from_be;
+using dreadstd::core::from_le;
+using dreadstd::core::to_be;
+using dreadstd::core::to_le;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
 
 namespace
 {
-using dreadstd::is_same_v;
+using dreadstd::core::detail::is_same_v;
 
 /// The host order as the compiler reports it, independent of the header.
 constexpr bool HOST_IS_LITTLE_ENDIAN = __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__;

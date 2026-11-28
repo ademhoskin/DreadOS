@@ -1,4 +1,4 @@
-// Tests for dreadstd::defer and dreadstd::scope_exit -- run a callable at scope exit.
+// Tests for dreadstd::core::defer and dreadstd::core::scope_exit -- run a callable at scope exit.
 //
 // Written from the header's contract: the action runs exactly once, on
 // destruction or on `release()`, and a moved-from guard runs nothing. A death
@@ -8,16 +8,16 @@
 // The compile-time half is the type's shape: move-only, not assignable, and
 // constrained to a callable whose `operator()` is `noexcept`.
 
-#include <dreadstd/defer.hpp>
-#include <dreadstd/nums.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/defer.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::defer;
-using dreadstd::ScopeExit;
-using dreadstd::u32;
-using dreadstd::usize;
+using dreadstd::core::defer;
+using dreadstd::core::ScopeExit;
+using dreadstd::core::u32;
+using dreadstd::core::usize;
 
 namespace
 {

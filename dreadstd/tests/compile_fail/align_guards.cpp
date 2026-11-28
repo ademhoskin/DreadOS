@@ -10,16 +10,16 @@
 // Exactly one `CASE_*` macro is defined per test run, so each guard is proven on
 // its own rather than the first one masking the rest.
 
-#include <dreadstd/align.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/align.hpp>
+#include <dreadstd/core/widths.hpp>
 
 auto main() -> int
 {
-    using dreadstd::align_down;
-    using dreadstd::align_up;
-    using dreadstd::checked_align_up;
-    using dreadstd::u32;
-    using dreadstd::u8;
+    using dreadstd::core::align_down;
+    using dreadstd::core::align_up;
+    using dreadstd::core::checked_align_up;
+    using dreadstd::core::u32;
+    using dreadstd::core::u8;
 #if defined(CASE_ALIGN_UP_NOT_POW2)
     return static_cast<int>(align_up<3>(u32{16}));
 #elif defined(CASE_ALIGN_DOWN_NOT_POW2)

@@ -1,4 +1,4 @@
-// Tests for dreadstd::Flags -- a set of enumerators of one enumeration, one word.
+// Tests for dreadstd::core::Flags -- a set of enumerators of one enumeration, one word.
 //
 // Written from the header's contract, not from its implementation: every case
 // below is a sentence from the @file block or a member's @post, turned into an
@@ -9,19 +9,19 @@
 // The exceptions to "static_assert only" are the two runtime cases at the end:
 // they exist to keep the header usable at run time, not to prove behaviour.
 
-#include <dreadstd/atomic.hpp>
-#include <dreadstd/detail/traits.hpp>
-#include <dreadstd/flags.hpp>
-#include <dreadstd/result.hpp>
+#include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/flags.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/sync/atomic.hpp>
 
 #include <doctest/doctest.h>
 
-using dreadstd::Atomic;
-using dreadstd::FlagEnum;
-using dreadstd::Flags;
-using dreadstd::is_default_constructible_v;
-using dreadstd::is_trivially_copyable_v;
-using dreadstd::Result;
+using dreadstd::sync::Atomic;
+using dreadstd::core::FlagEnum;
+using dreadstd::core::Flags;
+using dreadstd::core::detail::is_default_constructible_v;
+using dreadstd::core::detail::is_trivially_copyable_v;
+using dreadstd::core::Result;
 
 namespace
 {

@@ -1,4 +1,4 @@
-// Tests for dreadstd::array -- the fixed-extent aggregate (T7.02).
+// Tests for dreadstd::core::array -- the fixed-extent aggregate (T7.02).
 //
 // Two halves. The compile-time half is `static_assert`: the type is an aggregate,
 // its size is the raw array's, and the accessors work in a constant expression --
@@ -13,22 +13,22 @@
 // in a debug build; if the check became conditional on NDEBUG again, this test
 // would fail rather than pass vacuously.
 
-#include <dreadstd/array.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/array.hpp>
+#include <dreadstd/core/widths.hpp>
 
 #include <type_traits>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::Array;
-using dreadstd::u32;
-using dreadstd::usize;
+using dreadstd::core::Array;
+using dreadstd::core::u32;
+using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::u64;
-using dreadstd::u8;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
 
 constexpr Array<u32, 3> THREE = {1, 2, 3};
 

@@ -1,4 +1,4 @@
-// Tests for dreadstd::once -- exactly one callable execution, with no lock and no
+// Tests for dreadstd::sync::once -- exactly one callable execution, with no lock and no
 // allocation.
 //
 // The single-threaded cases prove the two obvious paths: the first call runs and
@@ -8,18 +8,18 @@
 // initialisation is visible. ThreadSanitizer drives the same shape in
 // tests/tsan_sync.cpp, where a downgraded ordering can actually be reported.
 
-#include <dreadstd/atomic.hpp>
-#include <dreadstd/nums.hpp>
-#include <dreadstd/once.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/sync/atomic.hpp>
+#include <dreadstd/sync/once.hpp>
 
 #include <thread>
 #include <type_traits>
 
 #include <doctest/doctest.h>
 
-using dreadstd::Once;
-using dreadstd::u32;
+using dreadstd::sync::Once;
+using dreadstd::core::u32;
 
 namespace
 {
@@ -83,8 +83,8 @@ TEST_CASE("a losing caller does not invoke its own callable")
 
 TEST_CASE("many threads racing produce exactly one execution")
 {
-    using dreadstd::Atomic;
-    using dreadstd::usize;
+    using dreadstd::sync::Atomic;
+    using dreadstd::core::usize;
 
     constexpr usize THREAD_COUNT = 8;
 

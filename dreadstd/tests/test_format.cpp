@@ -1,4 +1,4 @@
-// Tests for dreadstd::format_to, dreadstd::printk and the Sink concept.
+// Tests for dreadstd::txt::format_to, dreadstd::txt::printk and the Sink concept.
 //
 // Written from the header's contract, not from its implementation: the accepted
 // argument set, every integer width at both boundaries, the exact bytes a sink
@@ -9,31 +9,31 @@
 // death helper. A wrong format string is a run-time trap by design: the format string
 // is data and nothing here reads it in a constraint.
 
-#include <dreadstd/contract.hpp>
-#include <dreadstd/format.hpp>
-#include <dreadstd/str_view.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/contract.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/txt/format.hpp>
+#include <dreadstd/txt/str_view.hpp>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::contract_violation;
-using dreadstd::format_to;
-using dreadstd::Formattable;
-using dreadstd::i16;
-using dreadstd::i32;
-using dreadstd::i64;
-using dreadstd::i8;
-using dreadstd::NullSink;
-using dreadstd::printk;
-using dreadstd::Sink;
-using dreadstd::String;
-using dreadstd::StrView;
-using dreadstd::u16;
-using dreadstd::u32;
-using dreadstd::u64;
-using dreadstd::u8;
-using dreadstd::usize;
+using dreadstd::core::contract_violation;
+using dreadstd::txt::format_to;
+using dreadstd::txt::Formattable;
+using dreadstd::core::i16;
+using dreadstd::core::i32;
+using dreadstd::core::i64;
+using dreadstd::core::i8;
+using dreadstd::txt::NullSink;
+using dreadstd::txt::printk;
+using dreadstd::txt::Sink;
+using dreadstd::txt::String;
+using dreadstd::txt::StrView;
+using dreadstd::core::u16;
+using dreadstd::core::u32;
+using dreadstd::core::u64;
+using dreadstd::core::u8;
+using dreadstd::core::usize;
 
 namespace
 {
@@ -48,9 +48,9 @@ struct Recorder
 
     constexpr auto write(StrView text) noexcept -> void
     {
-        for (char byte : text)
+        for (u8 byte : text)
         {
-            bytes[length] = byte;
+            bytes[length] = static_cast<char>(byte);
             ++length;
         }
     }
@@ -306,8 +306,8 @@ TEST_CASE("a format string built at run time takes the same trap")
 
 TEST_CASE("a view longer than the scratch buffer traps in append")
 {
-    using dreadstd::detail::append;
-    using dreadstd::detail::ARGUMENT_BUFFER_SIZE;
+    using dreadstd::txt::detail::append;
+    using dreadstd::txt::detail::ARGUMENT_BUFFER_SIZE;
     // `format_to` writes a view straight to the sink and so never reaches this
     // precondition; it is tested because a scratch buffer that truncated silently is
     // exactly what the precondition exists to refuse.

@@ -1,4 +1,4 @@
-// Tests for dreadstd::mempool -- bulk-32 handout with a per-core cache.
+// Tests for dreadstd::mm::mempool -- bulk-32 handout with a per-core cache.
 //
 // Written from the header's contract: 32 objects per bulk, a short bulk rather
 // than a trap when the backing runs dry, exhaustion as a `Result`, put/reget
@@ -6,27 +6,27 @@
 // a fake that counts every call a mempool makes to it, so "the hot path never
 // touches the free list" and "nothing asks for a page" are numbers, not claims.
 
-#include <dreadstd/mempool.hpp>
-#include <dreadstd/pool.hpp>
-#include <dreadstd/result.hpp>
-#include <dreadstd/span.hpp>
-#include <dreadstd/widths.hpp>
+#include <dreadstd/core/result.hpp>
+#include <dreadstd/core/span.hpp>
+#include <dreadstd/core/widths.hpp>
+#include <dreadstd/mm/mempool.hpp>
+#include <dreadstd/mm/pool.hpp>
 
 #include <type_traits>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::MempoolError;
-using dreadstd::Pool;
-using dreadstd::Span;
-using dreadstd::u32;
-using dreadstd::usize;
+using dreadstd::mm::MempoolError;
+using dreadstd::mm::Pool;
+using dreadstd::core::Span;
+using dreadstd::core::u32;
+using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::Mempool;
-using dreadstd::Result;
+using dreadstd::mm::Mempool;
+using dreadstd::core::Result;
 
 /// A payload whose value proves the test is looking at the object it acquired.
 struct Slot
