@@ -16,6 +16,8 @@
 /// not this declaration. A freestanding program that references `halt` does not link until the
 /// platform provides it, the same cost as `memcpy`.
 
+#include <dreadstd/core/unit.hpp>
+
 namespace dreadstd::core::platform
 {
 /// Stops the machine, and does not return.
@@ -23,5 +25,5 @@ namespace dreadstd::core::platform
 /// Declared here and defined by the platform: the kernel's panic path supplies the instruction,
 /// reset or hypervisor call that halts this CPU. It must not allocate, lock, format a message or
 /// return; everything a diagnostic needs is the hook's job, and this is the stop after it.
-[[noreturn]] auto halt() noexcept -> void;
+[[noreturn]] auto halt() noexcept -> Unit;
 }  // namespace dreadstd::core::platform

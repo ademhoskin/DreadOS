@@ -28,6 +28,7 @@
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/sync/atomic.hpp>
 
@@ -36,6 +37,7 @@ namespace dreadstd::sync
 using dreadstd::core::detail::remove_cv_t;
 using dreadstd::core::detail::remove_reference_t;
 using dreadstd::core::usize;
+using dreadstd::core::Unit;
 /// A sequence counter a reader can validate against a writer.
 ///
 /// The sequence is one unsigned word: even means no write is in progress, odd
@@ -67,9 +69,10 @@ public:
     /// @note Every `begin_write` needs exactly one `end_write`. A writer that
     /// branches out without ending leaves the sequence odd and every reader
     /// spinning, which is the failure the pairing exists to avoid.
-    auto begin_write() noexcept -> void
+    auto begin_write() noexcept -> Unit
     {
         (void)m_sequence.fetch_add(1, Order::Release);
+        return Unit{};
     }
 
     /// Marks the end of a write, publishing the data with release ordering.
@@ -77,9 +80,10 @@ public:
     /// @pre the calling thread called `begin_write` and has finished writing
     /// @post the sequence is even again and a reader that saw both increments
     /// accepts the new data
-    auto end_write() noexcept -> void
+    auto end_write() noexcept -> Unit
     {
         (void)m_sequence.fetch_add(1, Order::Release);
+        return Unit{};
     }
 
     /// Reads a consistent snapshot, retrying while a write is in progress or

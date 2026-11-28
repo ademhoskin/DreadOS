@@ -37,6 +37,8 @@ using dreadstd::core::usize;
 
 namespace
 {
+using dreadstd::core::Unit;
+
 /// A sink that keeps what it is given, so the tests can compare the exact bytes.
 ///
 /// Fixed storage and a length, like every container in the library: a test sink that
@@ -46,13 +48,14 @@ struct Recorder
     char bytes[256]{};
     usize length{};
 
-    constexpr auto write(StrView text) noexcept -> void
+    constexpr auto write(StrView text) noexcept -> Unit
     {
         for (u8 byte : text)
         {
             bytes[length] = static_cast<char>(byte);
             ++length;
         }
+        return Unit{};
     }
 
     [[nodiscard]] constexpr auto text() const noexcept -> StrView

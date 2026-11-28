@@ -7,6 +7,7 @@
 /// need no standard library to exist.
 
 #include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/unit.hpp>
 
 namespace dreadstd::core::detail
 {
@@ -53,10 +54,11 @@ template<typename T, typename U = T> constexpr auto exchange(T& object, U&& new_
 /// @param b the second object
 /// @note The intended element types are trivially copyable, so the move cannot
 /// throw; it is not a general-purpose swap.
-template<typename T> constexpr auto swap(T& a, T& b) noexcept -> void
+template<typename T> constexpr auto swap(T& a, T& b) noexcept -> Unit
 {
     T temporary = move(a);
     a           = move(b);
     b           = move(temporary);
+    return Unit{};
 }
 }  // namespace dreadstd::core::detail

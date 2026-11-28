@@ -38,6 +38,7 @@
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/sync/atomic.hpp>
 
@@ -217,7 +218,7 @@ public:
     /// @note Traps when `count` exceeds the free space, which would break the ring's used-count
     /// invariant. A `count` larger than the borrowed run but still within the free space is not
     /// caught.
-    auto commit(usize count) noexcept -> void
+    auto commit(usize count) noexcept -> Unit
     {
         // The bound check only needs a bound: a stale (smaller) tail makes the free space look
         // smaller, so the check stays conservative. The release store below is the publication
@@ -229,6 +230,7 @@ public:
             contract_violation();
         }
         m_head.store(head + count, Order::Release);
+        return Unit{};
     }
 
     /// Borrows the next contiguous run of readable storage.
@@ -257,7 +259,7 @@ public:
     /// @note Traps when `count` exceeds `readable()`, which would make the read index overtake the
     /// write index and break the used-count invariant. A `count` larger than the borrowed run but
     /// still within `readable()` is not caught.
-    auto release(usize count) noexcept -> void
+    auto release(usize count) noexcept -> Unit
     {
         // As in `commit`: a stale (smaller) head reports less readable data, so
         // the bound stays conservative. The release store is the publication.
@@ -268,6 +270,7 @@ public:
             contract_violation();
         }
         m_tail.store(tail + count, Order::Release);
+        return Unit{};
     }
 
 private:
@@ -279,12 +282,13 @@ private:
     /// @note A loop, not `__builtin_memcpy`: the builtin may lower to a hosted `memcpy` call, and
     /// `check-freestanding` requires the header to reference no such symbol. The compiler is free
     /// to widen this loop for a run it can size.
-    static auto copy_bytes(u8* dest, u8 const* source, usize count) noexcept -> void
+    static auto copy_bytes(u8* dest, u8 const* source, usize count) noexcept -> Unit
     {
         for (usize index = 0; index < count; ++index)
         {
             dest[index] = source[index];
         }
+        return Unit{};
     }
 
     Span<u8> m_buffer;     ///< the caller's storage; not owned

@@ -7,7 +7,7 @@
 /// dreadstd does not allocate pages. The kernel owns the frame allocator, the page tables and the
 /// address-space layout, so this header only names the shape its allocator has to have before the
 /// library may call it: `PageSource<P>` is a concept with two members, `alloc_pages(count)`
-/// returning a `Result<PhysAddr, PageError>` and `free_pages(address, count)` returning nothing. A
+/// returning a `Result<PhysAddr, PageError>` and `free_pages(address, count)` returning `Unit`. A
 /// template parameter constrained by it works over the kernel's allocator and over a fake in a
 /// test.
 ///
@@ -42,12 +42,14 @@
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/result.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/mm/addr.hpp>
 
 namespace dreadstd::mm
 {
 using dreadstd::core::Result;
+using dreadstd::core::Unit;
 using dreadstd::core::detail::is_same_v;
 using dreadstd::core::u8;
 using dreadstd::core::usize;
@@ -70,8 +72,8 @@ enum class PageError : u8
 /// The shape is the contract. `alloc_pages` returns a `Result`, so "no memory" is a value rather
 /// than a null address, and the address it returns is the first byte of the first frame of a
 /// `count`-frame run, `PAGE_SIZE`-aligned, contiguous, and zeroed. `free_pages` returns that
-/// address and that count to the allocator; it returns nothing because there is no failure it could
-/// report that the caller could act on.
+/// address and that count to the allocator; it returns `Unit`, the explicit no-value, because there
+/// is no failure it could report that the caller could act on.
 ///
 /// Both are `noexcept`: allocation failure is the `Result`'s job, and a source that has to trap on
 /// an invariant it cannot express -- freeing an address it never handed out, or a run it has
@@ -84,6 +86,6 @@ concept PageSource = requires(P& source, PhysAddr address, usize count) {
     { source.alloc_pages(count) } noexcept;
     { source.free_pages(address, count) } noexcept;
     requires is_same_v<decltype(source.alloc_pages(count)), Result<PhysAddr, PageError>>;
-    requires is_same_v<decltype(source.free_pages(address, count)), void>;
+    requires is_same_v<decltype(source.free_pages(address, count)), Unit>;
 };
 }  // namespace dreadstd::mm

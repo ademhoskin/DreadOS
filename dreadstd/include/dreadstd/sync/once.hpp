@@ -23,12 +23,14 @@
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/sync/atomic.hpp>
 
 namespace dreadstd::sync
 {
 using dreadstd::core::u8;
+using dreadstd::core::Unit;
 /// A one-shot initialisation flag.
 ///
 /// Default-construct it before the threads that race to initialise start, then
@@ -61,12 +63,12 @@ public:
         requires requires(F& callable) {
             { callable() } noexcept;
         }
-    auto call_once(F&& callable) noexcept -> void
+    auto call_once(F&& callable) noexcept -> Unit
     {
         u8 state = m_state.load_acquire();
         if (state == k_done)
         {
-            return;
+            return Unit{};
         }
 
         if (state == k_uninit)
@@ -76,7 +78,7 @@ public:
             {
                 callable();
                 m_state.store(k_done, Order::Release);
-                return;
+                return Unit{};
             }
         }
 
@@ -85,6 +87,7 @@ public:
         while (m_state.load_acquire() == k_running)
         {
         }
+        return Unit{};
     }
 
     /// @return whether the callable has finished

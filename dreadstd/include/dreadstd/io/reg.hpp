@@ -28,6 +28,7 @@
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/io/mmio.hpp>
 #include <dreadstd/sync/atomic.hpp>
@@ -38,6 +39,7 @@ using dreadstd::core::UnsignedInteger;
 using dreadstd::core::contract_violation;
 using dreadstd::core::detail::is_unsigned_v;
 using dreadstd::core::u32;
+using dreadstd::core::Unit;
 using dreadstd::sync::Order;
 /// One bit field of a register.
 ///
@@ -171,9 +173,9 @@ public:
     ///
     /// @param value the word to write
     /// @param order the fencing for the write
-    auto write(T value, Order order) noexcept -> void
+    auto write(T value, Order order) noexcept -> Unit
     {
-        m_access.store(value, order);
+        return m_access.store(value, order);
     }
 
     /// Replaces one field and writes the word back.
@@ -187,12 +189,13 @@ public:
     /// @pre `value` fits in `F`, enforced by `F::encode`
     /// @note Not atomic and not locked: a concurrent writer between the read and
     /// the write loses its update. See the `@file` block.
-    template<typename F> auto modify(Order order, T value) noexcept -> void
+    template<typename F> auto modify(Order order, T value) noexcept -> Unit
     {
         static_assert(F::template fits<T>(), "the field must fit the register word");
         T const word = static_cast<T>((read(order) & static_cast<T>(~F::template mask<T>())) |
                                       F::template encode<T>(value));
         write(word, order);
+        return Unit{};
     }
 
 private:

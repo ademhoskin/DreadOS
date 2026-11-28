@@ -33,6 +33,7 @@
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/result.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::mm
@@ -43,6 +44,7 @@ using dreadstd::core::detail::exchange;
 using dreadstd::core::detail::is_default_constructible_v;
 using dreadstd::core::u8;
 using dreadstd::core::usize;
+using dreadstd::core::Unit;
 /// Why `Pool::acquire` returned nothing.
 enum class PoolError : u8
 {
@@ -269,9 +271,10 @@ public:
     /// @warning Calling this on a pointer that is also held by a `Pooled<T>`
     /// pushes the slot twice: the next two acquisitions hand out the same
     /// object. Nothing detects it. Prefer `adopt` so the release happens once.
-    auto release(T* item) noexcept -> void
+    auto release(T* item) noexcept -> Unit
     {
         this->give_back(item);
+        return Unit{};
     }
 
     /// Wraps an acquired pointer so its slot returns on destruction.

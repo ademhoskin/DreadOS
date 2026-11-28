@@ -24,6 +24,8 @@
 /// expression whose meaning depends on the assert is a bug neither build
 /// reports.
 
+#include <dreadstd/core/unit.hpp>
+
 namespace dreadstd::core
 {
 /// Defined in `panic.hpp`, and incomplete here so this header does not depend on
@@ -34,7 +36,7 @@ struct SourceLocation;
 ///
 /// Reaching this means the program has already violated a precondition; there
 /// is no recovery path and no allocation is performed.
-[[noreturn]] inline void contract_violation() noexcept
+[[noreturn]] inline auto contract_violation() noexcept -> Unit
 {
     __builtin_trap();
 }
@@ -47,7 +49,7 @@ struct SourceLocation;
 /// @unc Reaching it is undefined behaviour, and a false promise miscompiles the enclosing function
 /// silently — the failure shape `tests/test_contract.cpp` records. Never use it for a branch that
 /// an input can take; that is `contract_violation()`.
-[[noreturn]] inline void unreachable() noexcept
+[[noreturn]] inline auto unreachable() noexcept -> Unit
 {
     __builtin_unreachable();
 }
@@ -61,7 +63,7 @@ struct SourceLocation;
 /// message type and the panic path, and keeping this header free of both means
 /// the trap above stays the whole of it. Include `panic.hpp` to call this
 /// overload.
-[[noreturn]] inline auto contract_violation(SourceLocation where) noexcept -> void;
+[[noreturn]] inline auto contract_violation(SourceLocation where) noexcept -> Unit;
 }  // namespace dreadstd::core
 
 // Both arms are parenthesised as a whole, so the expansion is one primary
@@ -85,6 +87,7 @@ struct SourceLocation;
 #ifdef NDEBUG
 #define DREADSTD_DEBUG_ASSERT(expr) ((void)0)
 #else
-#define DREADSTD_DEBUG_ASSERT(expr) ((expr) ? (void)0 : ::dreadstd::core::contract_violation())
+#define DREADSTD_DEBUG_ASSERT(expr) \
+    ((expr) ? (void)0 : (void)::dreadstd::core::contract_violation())
 #endif
 // clang-format on

@@ -19,6 +19,7 @@
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/result.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/mm/addr.hpp>
 #include <dreadstd/mm/large_pages.hpp>
@@ -49,6 +50,7 @@ namespace
 {
 using dreadstd::core::Result;
 using dreadstd::core::u16;
+using dreadstd::core::Unit;
 
 /// The node the mock serves.
 constexpr u16 MOCK_NODE = 0;
@@ -183,7 +185,7 @@ struct MockLargePageSource
     /// @param address the first frame, as `alloc_pages` returned it
     /// @param count the number of frames
     /// @param size the frame size
-    auto free_pages(PhysAddr address, usize count, PageSize size) noexcept -> void
+    auto free_pages(PhysAddr address, usize count, PageSize size) noexcept -> Unit
     {
         ++frees;
         freed_at           = address.to_u64();
@@ -193,8 +195,9 @@ struct MockLargePageSource
         usize const offset = is_base ? BASE_OFFSET : HUGE_OFFSET;
         usize& handed_out  = is_base ? base_out : huge_out;
         // The cursor returns to where the run started: the frames are free again, which is the
-        // only thing a source that returns void can be observed doing.
+        // only thing a source that returns `Unit` can be observed doing.
         handed_out         = (offset_of(address) - offset) / page_bytes(size);
+        return Unit{};
     }
 
     /// @param address an address this source handed out
@@ -224,8 +227,9 @@ struct FourKibOnlySource
         return Result<PhysAddr, PageError>::ok(PhysAddr::from_u64(MOCK_BASE + count));
     }
 
-    auto free_pages(PhysAddr, usize) noexcept -> void
+    auto free_pages(PhysAddr, usize) noexcept -> Unit
     {
+        return Unit{};
     }
 
     [[nodiscard]] auto node_of(PhysAddr) noexcept -> NodeId
@@ -248,8 +252,9 @@ struct NoNodeOf
         return Result<PhysAddr, PageError>::ok(PhysAddr::from_u64(MOCK_BASE));
     }
 
-    auto free_pages(PhysAddr, usize, PageSize) noexcept -> void
+    auto free_pages(PhysAddr, usize, PageSize) noexcept -> Unit
     {
+        return Unit{};
     }
 
     [[nodiscard]] auto page_size_of(PhysAddr) noexcept -> PageSize
@@ -320,12 +325,13 @@ struct PoolPageSource
     /// @param address a run this source handed out
     /// @param count how many pages it is
     /// @param size the page size it was handed out in
-    auto free_pages(PhysAddr address, usize count, PageSize size) noexcept -> void
+    auto free_pages(PhysAddr address, usize count, PageSize size) noexcept -> Unit
     {
         (void)count;
         (void)size;
         out = static_cast<usize>(address.to_u64() - address_of(0).to_u64()) /
               page_bytes(PageSize::Huge2m);
+        return Unit{};
     }
 
     /// @return the node every page this source lends is on
@@ -376,10 +382,10 @@ static_assert(page_bytes(PageSize::Base4k) == PAGE_SIZE, "and it is the frame pa
 static_assert(page_bytes(PageSize::Huge2m) == 2'097'152, "2 MiB");
 static_assert(page_bytes(PageSize::Huge1g) == 1'073'741'824, "1 GiB");
 
-// `free_pages` reports nothing: a failure to free is one the caller has no way to act on.
+// `free_pages` reports `Unit`: a failure to free is one the caller has no way to act on.
 static_assert(
-    is_same_v<decltype(MockLargePageSource{}.free_pages(PhysAddr{}, 0, PageSize::Base4k)), void>,
-    "free_pages returns void, not a status the caller could ignore");
+    is_same_v<decltype(MockLargePageSource{}.free_pages(PhysAddr{}, 0, PageSize::Base4k)), Unit>,
+    "free_pages returns Unit, not a status the caller could ignore");
 
 // ---------------------------------------------------------------------------
 // Satisfying the contract
@@ -472,7 +478,7 @@ TEST_CASE("a count of zero, a size with no storage and an exhausted run all repo
     CHECK(past_the_end.error() == PageError::OutOfMemory);
 }
 
-TEST_CASE("free_pages returns nothing and gives the run back")
+TEST_CASE("free_pages returns Unit and gives the run back")
 {
     MockLargePageSource source;
 

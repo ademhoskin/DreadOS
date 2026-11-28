@@ -23,12 +23,14 @@
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::sync
 {
 using dreadstd::core::detail::is_trivially_copyable_v;
 using dreadstd::core::u8;
+using dreadstd::core::Unit;
 /// The memory orderings this library exposes.
 ///
 /// The names are the operations, not the compiler constants: `Acquire` on a
@@ -105,9 +107,10 @@ public:
 
     /// @param value the value to write
     /// @param order the ordering; `Relaxed`, `Release` or `SeqCst`
-    auto store(T value, Order order) noexcept -> void
+    auto store(T value, Order order) noexcept -> Unit
     {
         __atomic_store(&m_value, &value, detail::atomic_order(order));
+        return Unit{};
     }
 
     /// @param value the value to write
@@ -167,15 +170,17 @@ public:
     }
 
     /// @param value the value to write, with no ordering
-    auto store_relaxed(T value) noexcept -> void
+    auto store_relaxed(T value) noexcept -> Unit
     {
         store(value, Order::Relaxed);
+        return Unit{};
     }
 
     /// @param value the value to write, with release ordering
-    auto store_release(T value) noexcept -> void
+    auto store_release(T value) noexcept -> Unit
     {
         store(value, Order::Release);
+        return Unit{};
     }
 
     /// @param delta the increment
@@ -205,14 +210,16 @@ private:
 };
 
 /// @param order the ordering of the fence
-inline auto atomic_thread_fence(Order order) noexcept -> void
+inline auto atomic_thread_fence(Order order) noexcept -> Unit
 {
     __atomic_thread_fence(detail::atomic_order(order));
+    return Unit{};
 }
 
 /// @param order the ordering of the compiler-only fence
-inline auto atomic_signal_fence(Order order) noexcept -> void
+inline auto atomic_signal_fence(Order order) noexcept -> Unit
 {
     __atomic_signal_fence(detail::atomic_order(order));
+    return Unit{};
 }
 }  // namespace dreadstd::sync

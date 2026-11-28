@@ -55,17 +55,19 @@ extern "C"
 namespace
 {
 using dreadstd::txt::Sink;
+using dreadstd::core::Unit;
 using dreadstd::core::usize;
 
 /// The console seam: one byte per call, no allocation, no formatting.
 struct SerialSink
 {
-    static void write(StrView text) noexcept
+    static auto write(StrView text) noexcept -> Unit
     {
         for (auto const byte : text)
         {
             serial_putc(static_cast<char>(byte));
         }
+        return Unit{};
     }
 };
 

@@ -27,6 +27,7 @@ namespace
 {
 using dreadstd::mm::Mempool;
 using dreadstd::core::Result;
+using dreadstd::core::Unit;
 
 /// A payload whose value proves the test is looking at the object it acquired.
 struct Slot
@@ -72,10 +73,11 @@ public:
     }
 
     /// @param item an object to make free again
-    auto release(Slot* item) noexcept -> void
+    auto release(Slot* item) noexcept -> Unit
     {
         ++m_give_calls;
         m_free[m_free_count++] = item;
+        return Unit{};
     }
 
     /// @return how many objects the mempool took from this backing

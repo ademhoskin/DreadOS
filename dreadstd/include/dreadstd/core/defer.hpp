@@ -22,6 +22,7 @@
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/detail/utility.hpp>
+#include <dreadstd/core/unit.hpp>
 
 namespace dreadstd::core
 {
@@ -90,21 +91,23 @@ public:
     ///
     /// @post the guard is inactive; the destructor runs nothing
     /// @note Not `[[nodiscard]]` and not a query: it performs the action.
-    constexpr auto release() noexcept -> void
+    constexpr auto release() noexcept -> Unit
     {
         run();
+        return Unit{};
     }
 
 private:
     /// The one place the action is invoked, so the active flag is cleared
     /// before the call: an action that re-enters this guard sees it inactive.
-    constexpr auto run() noexcept -> void
+    constexpr auto run() noexcept -> Unit
     {
         if (m_active)
         {
             m_active = false;
             m_callable();
         }
+        return Unit{};
     }
 
     F m_callable;          ///< the action, stored inline

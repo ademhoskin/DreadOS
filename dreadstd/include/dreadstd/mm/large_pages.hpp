@@ -48,6 +48,7 @@
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/result.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/mm/addr.hpp>
 #include <dreadstd/mm/pages.hpp>
@@ -57,6 +58,7 @@ namespace dreadstd::mm
 using dreadstd::core::ByteViewable;
 using dreadstd::core::Result;
 using dreadstd::core::Span;
+using dreadstd::core::Unit;
 using dreadstd::core::contract_violation;
 using dreadstd::core::detail::is_same_v;
 using dreadstd::core::from_address;
@@ -130,7 +132,7 @@ concept LargePageSource =
         { s.node_of(address) } noexcept;
         { s.page_size_of(address) } noexcept;
         requires is_same_v<decltype(s.alloc_pages(count, size, node)), Result<PhysAddr, PageError>>;
-        requires is_same_v<decltype(s.free_pages(address, count, size)), void>;
+        requires is_same_v<decltype(s.free_pages(address, count, size)), Unit>;
         requires is_same_v<decltype(s.node_of(address)), NodeId>;
         requires is_same_v<decltype(s.page_size_of(address)), PageSize>;
     };
@@ -457,10 +459,11 @@ public:
     /// @pre `slot` came from this pool and is not already free
     /// @note A slot of another node or another page size is refused by the compiler rather than
     /// here: it is a different type and this function cannot be called with one
-    auto release(NodeSlot<T, Node, Size> slot) noexcept -> void
+    auto release(NodeSlot<T, Node, Size> slot) noexcept -> Unit
     {
         free_stack()[m_free_count] = static_cast<usize>(slot.get() - m_slots);
         ++m_free_count;
+        return Unit{};
     }
 
 private:

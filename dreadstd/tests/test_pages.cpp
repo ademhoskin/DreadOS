@@ -14,6 +14,7 @@
 // what it gave back is all this contract can observe.
 
 #include <dreadstd/core/result.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/mm/addr.hpp>
 #include <dreadstd/mm/pages.hpp>
@@ -29,6 +30,7 @@ namespace
 using dreadstd::mm::PhysAddr;
 using dreadstd::core::Result;
 using dreadstd::core::u64;
+using dreadstd::core::Unit;
 using dreadstd::core::usize;
 
 /// How many frames the fake starts with.
@@ -46,7 +48,7 @@ constexpr usize FAKE_MAX_COUNT = static_cast<usize>(~u64{} / PAGE_SIZE);
 ///
 /// Deliberately the shape the concept demands and nothing more: two members,
 /// both `noexcept`, one returning `Result<PhysAddr, PageError>` and one
-/// returning `void`. It is not an allocator -- it never touches memory beyond
+/// returning `Unit`. It is not an allocator -- it never touches memory beyond
 /// bumping an address and counting frames -- it is a witness that the contract
 /// is satisfiable.
 struct FakePageSource
@@ -83,20 +85,22 @@ struct FakePageSource
     ///
     /// @param address the first frame, as `alloc_pages` returned it
     /// @param count the number of frames
-    auto free_pages(PhysAddr address, usize count) noexcept -> void
+    auto free_pages(PhysAddr address, usize count) noexcept -> Unit
     {
         ++frees;
         freed_at     = address.to_u64();
         freed_count  = count;
         frames      += count;
+        return Unit{};
     }
 };
 
 /// A source with no `alloc_pages`: nothing to allocate with.
 struct OnlyFree
 {
-    auto free_pages(PhysAddr, usize) noexcept -> void
+    auto free_pages(PhysAddr, usize) noexcept -> Unit
     {
+        return Unit{};
     }
 };
 
@@ -118,8 +122,9 @@ struct BareAddress
         return PhysAddr::from_u64(FAKE_BASE);
     }
 
-    auto free_pages(PhysAddr, usize) noexcept -> void
+    auto free_pages(PhysAddr, usize) noexcept -> Unit
     {
+        return Unit{};
     }
 };
 
@@ -131,8 +136,9 @@ struct WrongError
         return Result<PhysAddr, u64>::ok(PhysAddr::from_u64(FAKE_BASE));
     }
 
-    auto free_pages(PhysAddr, usize) noexcept -> void
+    auto free_pages(PhysAddr, usize) noexcept -> Unit
     {
+        return Unit{};
     }
 };
 
@@ -145,8 +151,9 @@ struct ThrowingAlloc
         return Result<PhysAddr, PageError>::ok(PhysAddr::from_u64(FAKE_BASE));
     }
 
-    auto free_pages(PhysAddr, usize) noexcept -> void
+    auto free_pages(PhysAddr, usize) noexcept -> Unit
     {
+        return Unit{};
     }
 };
 
@@ -207,7 +214,7 @@ static_assert(!PageSource<AllocOnlyFreeMissing>, "same hole, with a wording that
 static_assert(!PageSource<BareAddress>, "an address alone cannot spell failure");
 static_assert(!PageSource<WrongError>, "the error arm is exactly PageError");
 static_assert(!PageSource<ThrowingAlloc>, "allocation failure is the Result's job");
-static_assert(!PageSource<FussyFree>, "free_pages returns nothing: there is no failure to report");
+static_assert(!PageSource<FussyFree>, "free_pages returns Unit: there is no failure to report");
 static_assert(!PageSource<int>, "an integer is not a page source");
 
 // ---------------------------------------------------------------------------

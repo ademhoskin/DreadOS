@@ -27,6 +27,7 @@
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::core
@@ -85,7 +86,7 @@ template<ByteViewable T>
 /// writable element view exists, so the writable spelling is refused instead.
 /// @note Deleted rather than constrained: a `requires` clause that fails falls
 /// back to the `T&` overload, while the deleted overload is the exact match.
-template<typename T> auto as_byte_span(Span<T>) -> void = delete;
+template<typename T> auto as_byte_span(Span<T>) -> Unit = delete;
 
 /// Views the elements of `view` as a read-only span of their bytes.
 ///

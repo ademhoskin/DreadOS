@@ -26,12 +26,14 @@
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/detail/utility.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/sync/spinlock.hpp>
 
 namespace dreadstd::sync
 {
 using dreadstd::core::detail::is_default_constructible_v;
 using dreadstd::core::detail::move;
+using dreadstd::core::Unit;
 /// A value protected by a spin lock.
 ///
 /// Construct it with the value, or default-construct it when `T` is default
@@ -149,13 +151,14 @@ public:
         }
 
         /// Releases the lock exactly once.
-        auto unlock() noexcept -> void
+        auto unlock() noexcept -> Unit
         {
             if (m_owner != nullptr)
             {
                 m_owner->m_lock.unlock();
                 m_owner = nullptr;
             }
+            return Unit{};
         }
 
         Locked* m_owner = nullptr;  ///< the owner while held, `nullptr` when empty

@@ -563,7 +563,7 @@ extern "C" auto probe_unit_equal(Unit a, Unit b) -> bool
 // anything in the TU comes to reference it. It is not a probe -- there is no
 // `probe_` prefix and no budget, because a function that does not return has no
 // instruction or stack figure worth recording.
-[[noreturn]] auto dreadstd::core::platform::halt() noexcept -> void
+[[noreturn]] auto dreadstd::core::platform::halt() noexcept -> Unit
 {
     __builtin_trap();
 }

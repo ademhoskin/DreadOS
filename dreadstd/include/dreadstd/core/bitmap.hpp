@@ -24,6 +24,7 @@
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/result.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::core
@@ -68,10 +69,11 @@ public:
     /// @pre `index < N`
     /// @post `test(index)`
     /// @note Setting a bit that is already set is not an error.
-    constexpr auto set(usize index) noexcept -> void
+    constexpr auto set(usize index) noexcept -> Unit
     {
         DREADSTD_DEBUG_ASSERT(index < N);
         words()[word_of(index)] |= bit_of(index);
+        return Unit{};
     }
 
     /// Clears a bit, leaving every other bit unchanged.
@@ -80,10 +82,11 @@ public:
     /// @pre `index < N`
     /// @post `!test(index)`
     /// @note Clearing a bit that is already clear is not an error.
-    constexpr auto clear(usize index) noexcept -> void
+    constexpr auto clear(usize index) noexcept -> Unit
     {
         DREADSTD_DEBUG_ASSERT(index < N);
         words()[word_of(index)] &= ~bit_of(index);
+        return Unit{};
     }
 
     /// Finds the lowest set bit.
@@ -143,12 +146,13 @@ public:
     /// Clears every bit.
     ///
     /// @post `none()` and `count() == 0`
-    constexpr auto clear_all() noexcept -> void
+    constexpr auto clear_all() noexcept -> Unit
     {
         for (u64& word : m_words)
         {
             word = u64{};
         }
+        return Unit{};
     }
 
 private:

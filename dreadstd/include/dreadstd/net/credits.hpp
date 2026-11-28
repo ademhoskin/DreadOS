@@ -41,11 +41,13 @@
 /// a credit held against a dead peer is simply never returned.
 
 #include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/sync/atomic.hpp>
 
 namespace dreadstd::net
 {
+using dreadstd::core::Unit;
 using dreadstd::core::usize;
 using dreadstd::sync::Atomic;
 using dreadstd::sync::Order;
@@ -91,9 +93,10 @@ public:
     ///
     /// @param count how many credits to return
     /// @note Unchecked against the capacity; see the file comment.
-    auto release(usize count) noexcept -> void
+    auto release(usize count) noexcept -> Unit
     {
         (void)m_available.fetch_add(count, Order::Relaxed);
+        return Unit{};
     }
 
     /// @return the credits unspent at this instant

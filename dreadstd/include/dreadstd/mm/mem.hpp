@@ -34,6 +34,7 @@
 
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::mm
@@ -42,6 +43,7 @@ using dreadstd::core::Span;
 using dreadstd::core::isize;
 using dreadstd::core::u8;
 using dreadstd::core::usize;
+using dreadstd::core::Unit;
 /// Copies bytes from `src` to `dst`, which must not overlap.
 ///
 /// @param dst the destination view
@@ -65,12 +67,13 @@ using dreadstd::core::usize;
 ///
 /// @param dst the view to fill, unchanged when empty
 /// @param value the byte to write
-constexpr auto fill(Span<u8> dst, u8 value) noexcept -> void
+constexpr auto fill(Span<u8> dst, u8 value) noexcept -> Unit
 {
     for (usize index = 0; index < dst.size(); ++index)
     {
         dst[index] = value;
     }
+    return Unit{};
 }
 
 /// Orders two byte views lexicographically.
@@ -102,8 +105,8 @@ constexpr auto fill(Span<u8> dst, u8 value) noexcept -> void
 /// Writes zero into every byte of `dst`.
 ///
 /// @param dst the view to erase, unchanged when empty
-constexpr auto zero(Span<u8> dst) noexcept -> void
+constexpr auto zero(Span<u8> dst) noexcept -> Unit
 {
-    fill(dst, u8{0});
+    return fill(dst, u8{0});
 }
 }  // namespace dreadstd::mm

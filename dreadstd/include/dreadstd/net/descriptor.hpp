@@ -73,11 +73,13 @@
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::net
 {
 using dreadstd::core::Span;
+using dreadstd::core::Unit;
 using dreadstd::core::contract_violation;
 using dreadstd::core::is_power_of_two;
 using dreadstd::core::usize;
@@ -189,7 +191,7 @@ public:
     /// would move the write index past descriptors the caller never wrote.
     /// Moving the index is all this does -- the flush and the doorbell are the
     /// caller's.
-    auto publish(usize count) noexcept -> void
+    auto publish(usize count) noexcept -> Unit
     {
         if (count > m_staged)
         {
@@ -197,6 +199,7 @@ public:
         }
         m_head   += count;
         m_staged -= count;
+        return Unit{};
     }
 
     /// Borrows the next descriptor the device filled and prefetches the one after it.
@@ -227,13 +230,14 @@ public:
     /// @pre the caller is the consumer; `count <= filled()`
     /// @note A violated precondition traps: a read index ahead of the write index
     /// would make the used count wrap to a huge value.
-    auto consume(usize count) noexcept -> void
+    auto consume(usize count) noexcept -> Unit
     {
         if (count > filled())
         {
             contract_violation();
         }
         m_tail += count;
+        return Unit{};
     }
 
 private:

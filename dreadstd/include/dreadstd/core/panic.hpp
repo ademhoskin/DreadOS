@@ -40,6 +40,7 @@
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/platform.hpp>
 #include <dreadstd/core/str_view.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::core
@@ -81,7 +82,7 @@ struct SourceLocation
 /// @note `noexcept` because the call is the last thing before a halt: a hook
 /// that can fail has no error channel here, and this library has no exception
 /// path to unwind.
-using panic_hook = void (*)(StrView message, SourceLocation where) noexcept;
+using panic_hook = Unit (*)(StrView message, SourceLocation where) noexcept;
 
 namespace detail
 {
@@ -100,9 +101,10 @@ inline constinit panic_hook g_panic_hook = nullptr;
 /// @note One store, safe from any context that can also call `panic`. It is not synchronised with
 /// a panic already in flight; install once, before the console exists, rather than racing the first
 /// failure.
-inline auto set_panic_hook(panic_hook hook) noexcept -> void
+inline auto set_panic_hook(panic_hook hook) noexcept -> Unit
 {
     detail::g_panic_hook = hook;
+    return Unit{};
 }
 
 /// Reports an unrecoverable failure and stops the machine.
@@ -114,7 +116,7 @@ inline auto set_panic_hook(panic_hook hook) noexcept -> void
 /// @note The default argument is what makes the location the caller's: it is evaluated at the call
 /// site, so `panic("bad state")` names the line it is written on.
 [[noreturn]] inline auto panic(StrView message,
-                               SourceLocation where = SourceLocation::current()) noexcept -> void
+                               SourceLocation where = SourceLocation::current()) noexcept -> Unit
 {
     panic_hook const hook = detail::g_panic_hook;
     if (hook != nullptr)
@@ -132,7 +134,7 @@ inline auto set_panic_hook(panic_hook hook) noexcept -> void
 /// @post `panic` has reported `"contract violation"` and halted
 /// @note Declared in `contract.hpp` and defined here because the definition needs the message type
 /// and the panic path; the no-argument overload there keeps trapping without a message.
-[[noreturn]] inline auto contract_violation(SourceLocation where) noexcept -> void
+[[noreturn]] inline auto contract_violation(SourceLocation where) noexcept -> Unit
 {
     panic(StrView{"contract violation"}, where);
 }

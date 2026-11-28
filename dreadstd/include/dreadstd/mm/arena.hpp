@@ -35,6 +35,7 @@
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/result.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::mm
@@ -43,6 +44,7 @@ using dreadstd::core::Result;
 using dreadstd::core::Span;
 using dreadstd::core::u8;
 using dreadstd::core::usize;
+using dreadstd::core::Unit;
 /// Why `Arena::alloc` returned nothing.
 enum class ArenaError : u8
 {
@@ -112,9 +114,10 @@ public:
     /// @post `used() == 0` and `remaining() == capacity()`
     /// @warning Every span this arena handed out now overlaps whatever is allocated next, so using
     /// one afterwards is a bug nothing detects.
-    constexpr auto reset() noexcept -> void
+    constexpr auto reset() noexcept -> Unit
     {
         m_used = 0;
+        return Unit{};
     }
 
     /// @return how many bytes have been handed out, padding included

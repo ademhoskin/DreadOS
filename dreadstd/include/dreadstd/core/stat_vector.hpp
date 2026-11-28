@@ -195,9 +195,10 @@ public:
     /// @post `empty()` is true
     /// @note A length store, not a loop: `T` has no destructor, and the values stay in the storage,
     /// so a read through `data()` past `size()` sees them.
-    constexpr auto clear() noexcept -> void
+    constexpr auto clear() noexcept -> Unit
     {
         m_length = 0;
+        return Unit{};
     }
 
 private:

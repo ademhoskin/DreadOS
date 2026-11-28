@@ -16,6 +16,7 @@
 /// synchronisation, not this type's.
 
 #include <dreadstd/core/detail/utility.hpp>
+#include <dreadstd/core/unit.hpp>
 
 namespace dreadstd::core
 {
@@ -124,9 +125,10 @@ public:
     }
 
     /// Exchanges the owned resources; neither is released.
-    friend void swap(Handle& a, Handle& b) noexcept
+    friend auto swap(Handle& a, Handle& b) noexcept -> Unit
     {
         swap(a.m_ptr, b.m_ptr);
+        return Unit{};
     }
 
 private:

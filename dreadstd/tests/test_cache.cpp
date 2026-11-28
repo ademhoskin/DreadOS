@@ -20,6 +20,7 @@ using dreadstd::core::usize;
 namespace
 {
 using dreadstd::mm::CacheArch;
+using dreadstd::core::Unit;
 
 /// Room for the longest driver sequence below.
 constexpr usize LOG_CAPACITY = 8;
@@ -52,19 +53,22 @@ auto record(char kind, usize addr, usize len) -> void
 /// The architecture under test: maintenance is a log entry.
 struct FakeArch
 {
-    static auto flush(usize addr, usize len) noexcept -> void
+    static auto flush(usize addr, usize len) noexcept -> Unit
     {
         record('f', addr, len);
+        return Unit{};
     }
 
-    static auto invalidate(usize addr, usize len) noexcept -> void
+    static auto invalidate(usize addr, usize len) noexcept -> Unit
     {
         record('i', addr, len);
+        return Unit{};
     }
 
-    static auto flush_line(usize addr) noexcept -> void
+    static auto flush_line(usize addr) noexcept -> Unit
     {
         record('l', addr, 1);
+        return Unit{};
     }
 };
 
@@ -74,47 +78,47 @@ struct FakeArch
 /// Half the contract: nothing writes the CPU's lines back.
 struct MissingFlush
 {
-    static auto invalidate(usize addr, usize len) noexcept -> void;
-    static auto flush_line(usize addr) noexcept -> void;
+    static auto invalidate(usize addr, usize len) noexcept -> Unit;
+    static auto flush_line(usize addr) noexcept -> Unit;
 };
 
 /// Half the contract, from the other side.
 struct MissingInvalidate
 {
-    static auto flush(usize addr, usize len) noexcept -> void;
-    static auto flush_line(usize addr) noexcept -> void;
+    static auto flush(usize addr, usize len) noexcept -> Unit;
+    static auto flush_line(usize addr) noexcept -> Unit;
 };
 
 /// The single-line form is not decoration: a driver that hands over one descriptor at a time uses
 /// it, so it is required too.
 struct MissingFlushLine
 {
-    static auto flush(usize addr, usize len) noexcept -> void;
-    static auto invalidate(usize addr, usize len) noexcept -> void;
+    static auto flush(usize addr, usize len) noexcept -> Unit;
+    static auto invalidate(usize addr, usize len) noexcept -> Unit;
 };
 
 /// Not `noexcept`: the call would have a failure to report and no way to report it.
 struct ThrowingFlush
 {
-    static auto flush(usize addr, usize len) -> void;
-    static auto invalidate(usize addr, usize len) noexcept -> void;
-    static auto flush_line(usize addr) noexcept -> void;
+    static auto flush(usize addr, usize len) -> Unit;
+    static auto invalidate(usize addr, usize len) noexcept -> Unit;
+    static auto flush_line(usize addr) noexcept -> Unit;
 };
 
-/// A status return would be dropped by the wrapper, so the hook must return `void`.
+/// A status return would be dropped by the wrapper, so the hook must return `Unit`.
 struct StatusFlush
 {
     static auto flush(usize addr, usize len) noexcept -> int;
-    static auto invalidate(usize addr, usize len) noexcept -> void;
-    static auto flush_line(usize addr) noexcept -> void;
+    static auto invalidate(usize addr, usize len) noexcept -> Unit;
+    static auto flush_line(usize addr) noexcept -> Unit;
 };
 
 /// A range hook that only takes an address: the length is the half a driver cannot omit.
 struct WrongArity
 {
-    static auto flush(usize addr) noexcept -> void;
-    static auto invalidate(usize addr, usize len) noexcept -> void;
-    static auto flush_line(usize addr) noexcept -> void;
+    static auto flush(usize addr) noexcept -> Unit;
+    static auto invalidate(usize addr, usize len) noexcept -> Unit;
+    static auto flush_line(usize addr) noexcept -> Unit;
 };
 
 static_assert(CacheArch<FakeArch>, "the fake architecture is the shape the header asks for");

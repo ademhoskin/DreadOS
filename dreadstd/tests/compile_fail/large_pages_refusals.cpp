@@ -10,6 +10,7 @@
 // compiles; ctest then fails.
 
 #include <dreadstd/core/result.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/mm/addr.hpp>
 #include <dreadstd/mm/large_pages.hpp>
@@ -26,6 +27,7 @@ using dreadstd::mm::PageError;
 using dreadstd::mm::PhysAddr;
 using dreadstd::core::Result;
 using dreadstd::core::u8;
+using dreadstd::core::Unit;
 using dreadstd::core::usize;
 
 /// A source that only knows base pages: `PageSource`'s shape, with no page size and no node in its
@@ -38,8 +40,9 @@ struct FourKibOnly
         return Result<PhysAddr, PageError>::ok(PhysAddr::from_u64(count));
     }
 
-    auto free_pages(PhysAddr, usize) noexcept -> void
+    auto free_pages(PhysAddr, usize) noexcept -> Unit
     {
+        return Unit{};
     }
 
     [[nodiscard]] auto node_of(PhysAddr) noexcept -> NodeId
@@ -62,8 +65,9 @@ struct NoNodeOf
         return Result<PhysAddr, PageError>::ok(PhysAddr::from_u64(0));
     }
 
-    auto free_pages(PhysAddr, usize, PageSize) noexcept -> void
+    auto free_pages(PhysAddr, usize, PageSize) noexcept -> Unit
     {
+        return Unit{};
     }
 
     [[nodiscard]] auto page_size_of(PhysAddr) noexcept -> PageSize
@@ -89,8 +93,9 @@ struct SmallSource
             PhysAddr::from_u64(static_cast<u64>(reinterpret_cast<usize>(&arena[0]))));
     }
 
-    auto free_pages(PhysAddr, usize, PageSize) noexcept -> void
+    auto free_pages(PhysAddr, usize, PageSize) noexcept -> Unit
     {
+        return Unit{};
     }
 
     [[nodiscard]] auto node_of(PhysAddr) noexcept -> NodeId

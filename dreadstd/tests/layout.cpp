@@ -404,8 +404,9 @@ struct LayoutLargePageSource
         return Result<PhysAddr, PageError>::err(PageError::OutOfMemory);
     }
 
-    static auto free_pages(PhysAddr, usize, PageSize) noexcept -> void
+    static auto free_pages(PhysAddr, usize, PageSize) noexcept -> Unit
     {
+        return Unit{};
     }
 
     static auto node_of(PhysAddr) noexcept -> NodeId
@@ -440,21 +441,24 @@ static_assert(alignof(NonNull<u32>) == alignof(u32*), "and brings only the point
 // --- cache_maintenance: a policy with no state ---------------------------
 struct LayoutCacheArch
 {
-    static auto flush(usize addr, usize len) noexcept -> void
+    static auto flush(usize addr, usize len) noexcept -> Unit
     {
         (void)addr;
         (void)len;
+        return Unit{};
     }
 
-    static auto invalidate(usize addr, usize len) noexcept -> void
+    static auto invalidate(usize addr, usize len) noexcept -> Unit
     {
         (void)addr;
         (void)len;
+        return Unit{};
     }
 
-    static auto flush_line(usize addr) noexcept -> void
+    static auto flush_line(usize addr) noexcept -> Unit
     {
         (void)addr;
+        return Unit{};
     }
 };
 

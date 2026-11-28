@@ -26,6 +26,7 @@
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/result.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::core
@@ -74,7 +75,7 @@ inline constexpr usize INSERTION_SORT_THRESHOLD = 16;
 /// @param range the elements to sort
 /// @note O(n^2) comparisons in the worst case and the right loop for a short range: already
 /// ordered input costs one comparison per element.
-template<typename T> constexpr auto insertion_sort(Span<T> range) noexcept -> void
+template<typename T> constexpr auto insertion_sort(Span<T> range) noexcept -> Unit
 {
     for (usize current = 1; current < range.size(); ++current)
     {
@@ -83,6 +84,7 @@ template<typename T> constexpr auto insertion_sort(Span<T> range) noexcept -> vo
             swap(range[hole], range[hole - 1]);
         }
     }
+    return Unit{};
 }
 
 /// Restores the max-heap property at `root` over `count` elements.
@@ -92,7 +94,7 @@ template<typename T> constexpr auto insertion_sort(Span<T> range) noexcept -> vo
 /// @param root the index to sift down, below `count`
 /// @param count the number of elements in the heap
 template<typename T>
-constexpr auto sift_down(Span<T> range, usize root, usize count) noexcept -> void
+constexpr auto sift_down(Span<T> range, usize root, usize count) noexcept -> Unit
 {
     usize current = root;
     while (true)
@@ -100,7 +102,7 @@ constexpr auto sift_down(Span<T> range, usize root, usize count) noexcept -> voi
         usize child = current * 2 + 1;
         if (child >= count)
         {
-            return;
+            return Unit{};
         }
         if (child + 1 < count && range[child] < range[child + 1])
         {
@@ -108,7 +110,7 @@ constexpr auto sift_down(Span<T> range, usize root, usize count) noexcept -> voi
         }
         if (!(range[current] < range[child]))
         {
-            return;
+            return Unit{};
         }
         swap(range[current], range[child]);
         current = child;
@@ -122,7 +124,7 @@ constexpr auto sift_down(Span<T> range, usize root, usize count) noexcept -> voi
 /// @note O(n log n) comparisons and O(1) extra space, in every case. This is the introsort
 /// fallback: it is slower than a partition when the pivot is good and never quadratic when it is
 /// not, which is the property the depth budget buys.
-template<typename T> constexpr auto heap_sort(Span<T> range) noexcept -> void
+template<typename T> constexpr auto heap_sort(Span<T> range) noexcept -> Unit
 {
     usize const count = range.size();
     for (usize root = count / 2; root > 0; --root)
@@ -134,6 +136,7 @@ template<typename T> constexpr auto heap_sort(Span<T> range) noexcept -> void
         swap(range[0], range[remaining - 1]);
         sift_down(range, 0, remaining - 1);
     }
+    return Unit{};
 }
 
 /// Partitions `range` around a median-of-three pivot.
@@ -201,7 +204,7 @@ template<typename T> constexpr auto partition(Span<T> range) noexcept -> usize
 /// @param depth the remaining partition budget
 /// @note Recurses into the smaller partition and loops over the larger, so the stack depth is
 /// O(log n) and the budget is O(2 log2 n) partitions on any path.
-template<typename T> constexpr auto intro_sort(Span<T> range, usize depth) noexcept -> void
+template<typename T> constexpr auto intro_sort(Span<T> range, usize depth) noexcept -> Unit
 {
     while (true)
     {
@@ -209,12 +212,12 @@ template<typename T> constexpr auto intro_sort(Span<T> range, usize depth) noexc
         if (count <= INSERTION_SORT_THRESHOLD)
         {
             insertion_sort(range);
-            return;
+            return Unit{};
         }
         if (depth == 0)
         {
             heap_sort(range);
-            return;
+            return Unit{};
         }
         --depth;
 
@@ -244,13 +247,13 @@ template<typename T> constexpr auto intro_sort(Span<T> range, usize depth) noexc
 /// it: the last two are what the median-of-three pivot and the heapsort fallback are for.
 /// @note Not a stable sort: equal elements come out in any order, because nothing here carries the
 /// position they arrived in.
-template<Sortable T> constexpr auto sort(Span<T> view) noexcept -> void
+template<Sortable T> constexpr auto sort(Span<T> view) noexcept -> Unit
 {
     if (view.size() < 2)
     {
-        return;
+        return Unit{};
     }
-    detail::intro_sort(view, detail::sort_depth(view.size()));
+    return detail::intro_sort(view, detail::sort_depth(view.size()));
 }
 
 /// Finds the first position in an ordered range whose element is not less than `value`.

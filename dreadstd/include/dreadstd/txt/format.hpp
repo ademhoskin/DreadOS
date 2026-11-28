@@ -39,6 +39,7 @@
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/span.hpp>
 #include <dreadstd/core/str_view.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::txt
@@ -46,6 +47,7 @@ namespace dreadstd::txt
 using dreadstd::core::Integer;
 using dreadstd::core::Span;
 using dreadstd::core::StrView;
+using dreadstd::core::Unit;
 using dreadstd::core::bit_cast;
 using dreadstd::core::contract_violation;
 using dreadstd::core::detail::is_same_v;
@@ -60,7 +62,8 @@ using dreadstd::core::usize;
 ///
 /// @tparam S the candidate type
 template<typename S>
-concept Sink = requires(S& sink, StrView text) { sink.write(text); };
+concept Sink =
+    requires(S& sink, StrView text) { requires is_same_v<decltype(sink.write(text)), Unit>; };
 
 /// A sink that discards its input.
 ///
@@ -69,8 +72,9 @@ concept Sink = requires(S& sink, StrView text) { sink.write(text); };
 struct NullSink
 {
     /// Discards the bytes it is given.
-    constexpr auto write(StrView) const noexcept -> void
+    constexpr auto write(StrView) const noexcept -> Unit
     {
+        return Unit{};
     }
 };
 
@@ -260,7 +264,7 @@ constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, T valu
 /// @note A `StrView` and a character array are the bytes themselves, so they are written straight
 /// to the sink: there is no rendering to compute and a scratch buffer could only copy or truncate
 /// them.
-template<Sink S, typename T> constexpr auto write_one(S& sink, T const& value) noexcept -> void
+template<Sink S, typename T> constexpr auto write_one(S& sink, T const& value) noexcept -> Unit
 {
     if constexpr (is_same_v<T, StrView>)
     {
@@ -277,6 +281,7 @@ template<Sink S, typename T> constexpr auto write_one(S& sink, T const& value) n
         append(buffer, length, value);
         sink.write(StrView{buffer, static_cast<usize>(length)});
     }
+    return Unit{};
 }
 
 /// The end of the pack: a placeholder with no value left to take.
@@ -285,7 +290,7 @@ template<Sink S, typename T> constexpr auto write_one(S& sink, T const& value) n
 /// @param sink the destination, which nothing is written to
 /// @param index the position that was asked for, which no value has
 /// @note Traps, because the only way to reach it is more placeholders than values.
-template<Sink S> constexpr auto write_indexed(S& sink, usize index) noexcept -> void
+template<Sink S> constexpr auto write_indexed(S& sink, usize index) noexcept -> Unit
 {
     (void)sink;
     (void)index;
@@ -305,7 +310,7 @@ template<Sink S> constexpr auto write_indexed(S& sink, usize index) noexcept -> 
 /// a placeholder takes, and the format string is data.
 template<Sink S, typename T, typename... Rest>
 constexpr auto write_indexed(S& sink, usize index, T const& value, Rest const&... rest) noexcept
-    -> void
+    -> Unit
 {
     if (index == 0)
     {
@@ -315,6 +320,7 @@ constexpr auto write_indexed(S& sink, usize index, T const& value, Rest const&..
     {
         write_indexed(sink, index - 1, rest...);
     }
+    return Unit{};
 }
 }  // namespace detail
 
@@ -345,7 +351,7 @@ concept Formattable = requires(char (&buffer)[detail::ARGUMENT_BUFFER_SIZE], cha
 /// string have already reached the sink when it fires.
 template<typename S, typename... Args>
     requires Sink<S> && (Formattable<Args> && ...)
-constexpr auto format_to(S& sink, StrView format, Args const&... args) noexcept -> void
+constexpr auto format_to(S& sink, StrView format, Args const&... args) noexcept -> Unit
 {
     usize next          = 0;
     usize literal_start = 0;
@@ -380,6 +386,7 @@ constexpr auto format_to(S& sink, StrView format, Args const&... args) noexcept 
     {
         contract_violation();
     }
+    return Unit{};
 }
 
 /// `format_to` and a terminating newline, for a line-oriented console sink.
@@ -393,9 +400,10 @@ constexpr auto format_to(S& sink, StrView format, Args const&... args) noexcept 
 /// @pre the same two preconditions as `format_to`
 template<typename S, typename... Args>
     requires Sink<S> && (Formattable<Args> && ...)
-constexpr auto printk(S& sink, StrView format, Args const&... args) noexcept -> void
+constexpr auto printk(S& sink, StrView format, Args const&... args) noexcept -> Unit
 {
     format_to(sink, format, args...);
     sink.write(StrView{"\n", usize{1}});
+    return Unit{};
 }
 }  // namespace dreadstd::txt

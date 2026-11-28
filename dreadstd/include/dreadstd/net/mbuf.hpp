@@ -43,6 +43,7 @@
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/result.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::net
@@ -50,6 +51,7 @@ namespace dreadstd::net
 using dreadstd::core::Flags;
 using dreadstd::core::Result;
 using dreadstd::core::Span;
+using dreadstd::core::Unit;
 using dreadstd::core::contract_violation;
 using dreadstd::core::u16;
 using dreadstd::core::u8;
@@ -153,9 +155,10 @@ public:
     }
 
     /// @param flags the offloads to record on this packet
-    constexpr auto set_flags(Flags<Offload> flags) noexcept -> void
+    constexpr auto set_flags(Flags<Offload> flags) noexcept -> Unit
     {
         m_flags = flags;
+        return Unit{};
     }
 
     /// @return the next segment of a jumbo packet, or null at the end
@@ -173,9 +176,10 @@ public:
     /// @param next the next segment, or null to end the chain
     /// @note Does not check for a cycle or for a segment that is already
     /// chained elsewhere; both are walk-time faults, stated in the file block.
-    constexpr auto set_next(Mbuf* next) noexcept -> void
+    constexpr auto set_next(Mbuf* next) noexcept -> Unit
     {
         m_next = next;
+        return Unit{};
     }
 
     /// Reserves `count` bytes at the front of the packet and returns them to fill.
@@ -210,7 +214,7 @@ public:
     /// @post `len()` has shrunk by `count` and `headroom()` has grown by it
     /// @note A violated precondition traps through `contract_violation`: reading
     /// past the packet is a programmer error, and there is no value to report.
-    constexpr auto pop_front(usize count) noexcept -> void
+    constexpr auto pop_front(usize count) noexcept -> Unit
     {
         if (count > m_len)
         {
@@ -219,6 +223,7 @@ public:
         m_data     += count;
         m_len      -= count;
         m_headroom += count;
+        return Unit{};
     }
 
 private:

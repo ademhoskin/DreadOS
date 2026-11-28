@@ -21,6 +21,7 @@
 /// freeing the memory a held lock lives in, is invisible here.
 
 #include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/sync/atomic.hpp>
 #include <dreadstd/sync/irq.hpp>
@@ -28,6 +29,7 @@
 namespace dreadstd::sync
 {
 using dreadstd::core::u64;
+using dreadstd::core::Unit;
 /// A spin lock over one atomic flag.
 ///
 /// Non-copyable: two locks over one flag would each believe they own it.
@@ -52,7 +54,7 @@ public:
     /// @note The inner loop is the test-and-test-set form: a waiting core reads
     /// the flag relaxed so the holding core keeps the line shared, and only the
     /// exchange that succeeds pays for the cache line to move.
-    auto lock() noexcept -> void
+    auto lock() noexcept -> Unit
     {
         while (!try_lock())
         {
@@ -60,6 +62,7 @@ public:
             {
             }
         }
+        return Unit{};
     }
 
     /// Attempts the lock without waiting.
@@ -79,9 +82,10 @@ public:
     /// @pre the calling thread holds this lock
     /// @post the lock is free, and every write in the critical section is
     /// visible to the next holder
-    auto unlock() noexcept -> void
+    auto unlock() noexcept -> Unit
     {
         m_held.store(false, Order::Release);
+        return Unit{};
     }
 
     /// Masks interrupts and then acquires the lock.
@@ -109,10 +113,11 @@ public:
     /// found
     /// @note Unlock first, then restore: re-enabling interrupts while the lock
     /// is still held is exactly the deadlock `lock_irqsave` exists to prevent.
-    template<IrqArch A> auto unlock_irqsave(u64 state) noexcept -> void
+    template<IrqArch A> auto unlock_irqsave(u64 state) noexcept -> Unit
     {
         unlock();
         A::restore(state);
+        return Unit{};
     }
 
 private:

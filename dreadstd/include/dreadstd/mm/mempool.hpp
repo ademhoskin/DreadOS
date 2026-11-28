@@ -47,6 +47,7 @@
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/result.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::mm
@@ -57,6 +58,7 @@ using dreadstd::core::contract_violation;
 using dreadstd::core::detail::is_same_v;
 using dreadstd::core::u8;
 using dreadstd::core::usize;
+using dreadstd::core::Unit;
 /// Why `Mempool::get` returned nothing.
 enum class MempoolError : u8
 {
@@ -77,7 +79,7 @@ concept MempoolBacking = requires(B& backing, T* item) {
     { backing.try_acquire() } noexcept;
     { backing.release(item) } noexcept;
     requires is_same_v<decltype(backing.try_acquire()), T*>;
-    requires is_same_v<decltype(backing.release(item)), void>;
+    requires is_same_v<decltype(backing.release(item)), Unit>;
 };
 
 /// Bulk-32 handout with a per-core cache in front of a caller-owned free list.
@@ -168,7 +170,7 @@ public:
     /// backing
     /// @warning A pointer put twice, or one from another mempool, is not detected: it lands on the
     /// cache and the next `get` hands the same object out twice.
-    auto put(Span<T* const> in) noexcept -> void
+    auto put(Span<T* const> in) noexcept -> Unit
     {
         if (in.size() > k_bulk)
         {
@@ -182,6 +184,7 @@ public:
         {
             cache()[m_count++] = in[index];
         }
+        return Unit{};
     }
 
 private:

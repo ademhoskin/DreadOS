@@ -36,18 +36,21 @@
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::mm
 {
 using dreadstd::core::detail::is_same_v;
 using dreadstd::core::usize;
+using dreadstd::core::Unit;
 /// An architecture whose data cache can be written back and invalidated by address.
 ///
 /// The three hooks take a byte range, or one address for a single line, and are all `noexcept`: a
 /// maintenance call has no failure to report, and a cache operation that could fail would need a
-/// result path on the datapath that nothing here provides. They return `void` -- a hook that
-/// returned a status would have it dropped on the floor, so the concept refuses one.
+/// result path on the datapath that nothing here provides. They return `Unit`, the explicit
+/// no-value -- a hook that returned a status would have it dropped on the floor, so the concept
+/// refuses one.
 ///
 /// @tparam A the candidate architecture
 template<typename A>
@@ -55,9 +58,9 @@ concept CacheArch = requires(usize addr, usize len) {
     { A::flush(addr, len) } noexcept;
     { A::invalidate(addr, len) } noexcept;
     { A::flush_line(addr) } noexcept;
-    requires is_same_v<decltype(A::flush(addr, len)), void> &&
-                 is_same_v<decltype(A::invalidate(addr, len)), void> &&
-                 is_same_v<decltype(A::flush_line(addr)), void>;
+    requires is_same_v<decltype(A::flush(addr, len)), Unit> &&
+                 is_same_v<decltype(A::invalidate(addr, len)), Unit> &&
+                 is_same_v<decltype(A::flush_line(addr)), Unit>;
 };
 
 /// The DMA coherence calls a driver makes, over an architecture the kernel supplies.
@@ -76,9 +79,9 @@ public:
     /// @pre the range is the caller's to flush
     /// @note Call this after writing the buffer and before telling the device to read it. The call
     /// does not publish anything to the device; the doorbell that follows is the caller's.
-    static auto flush(usize addr, usize len) noexcept -> void
+    static auto flush(usize addr, usize len) noexcept -> Unit
     {
-        A::flush(addr, len);
+        return A::flush(addr, len);
     }
 
     /// Discards the CPU's copies of a range so the next read fetches memory.
@@ -89,9 +92,9 @@ public:
     /// data
     /// @note Call this after the device's completion and before reading the buffer. A line in the
     /// range that the CPU has written and not flushed is discarded with the device's bytes.
-    static auto invalidate(usize addr, usize len) noexcept -> void
+    static auto invalidate(usize addr, usize len) noexcept -> Unit
     {
-        A::invalidate(addr, len);
+        return A::invalidate(addr, len);
     }
 
     /// Writes one line back to memory.
@@ -99,9 +102,9 @@ public:
     /// @param addr an address inside the line to write back
     /// @note The same operation as `flush` for the single line `addr` falls in; the line size is
     /// `Arch`'s, not a constant here.
-    static auto flush_line(usize addr) noexcept -> void
+    static auto flush_line(usize addr) noexcept -> Unit
     {
-        A::flush_line(addr);
+        return A::flush_line(addr);
     }
 };
 }  // namespace dreadstd::mm

@@ -34,7 +34,7 @@ using dreadstd::core::u32;
 // and in tests/kernel_tu.cpp for the same reason: the library never defines it.
 namespace dreadstd::core::platform
 {
-[[noreturn]] auto halt() noexcept -> void
+[[noreturn]] auto halt() noexcept -> Unit
 {
     __builtin_trap();
 }
@@ -47,6 +47,7 @@ using dreadstd::core::panic;
 using dreadstd::core::panic_hook;
 using dreadstd::core::set_panic_hook;
 using dreadstd::core::StrView;
+using dreadstd::core::Unit;
 using dreadstd::core::usize;
 
 /// Room for the longest message below; a longer one is truncated, which no case
@@ -148,7 +149,7 @@ auto copy_c_string(char* destination, usize capacity, char const* source) noexce
 }
 
 /// The hook under test: records the call, then lets `panic` halt.
-void recording_hook(StrView message, SourceLocation where) noexcept
+auto recording_hook(StrView message, SourceLocation where) noexcept -> Unit
 {
     g_record               = CallRecord{};
     g_record.message_size  = copy_view(g_record.message, MESSAGE_CAPACITY, message);
@@ -158,6 +159,7 @@ void recording_hook(StrView message, SourceLocation where) noexcept
 
     ssize_t const written = write(g_pipe_write, &g_record, sizeof g_record);
     (void)written;
+    return Unit{};
 }
 
 /// What one forked run produced.
@@ -239,7 +241,7 @@ void violate_contract_with_location() noexcept
 
 // The shapes are part of the contract: a hook is one function pointer, the
 // report path is `noexcept`, and installing one cannot fail.
-static_assert(is_same_v<panic_hook, void (*)(StrView, SourceLocation) noexcept>,
+static_assert(is_same_v<panic_hook, Unit (*)(StrView, SourceLocation) noexcept>,
               "a hook is a noexcept function pointer and nothing more");
 static_assert(sizeof(panic_hook) == sizeof(void*), "installation is one store");
 static_assert(noexcept(panic(StrView{"x"})), "the report path cannot unwind");

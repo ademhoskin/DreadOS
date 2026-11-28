@@ -84,7 +84,7 @@ namespace dreadstd::core::platform
 {
 // noinline: the loop carries a local asm label, and inlining this function
 // would emit a second copy of that label in the same object.
-[[noreturn]] [[gnu::noinline]] auto halt() noexcept -> void
+[[noreturn]] [[gnu::noinline]] auto halt() noexcept -> Unit
 {
     /* One volatile asm statement, not a C++ loop: [intro.progress] permits an
      * implementation to assume a loop with no volatile access and no atomic

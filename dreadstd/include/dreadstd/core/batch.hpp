@@ -28,6 +28,7 @@
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/ring.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::core
@@ -103,7 +104,7 @@ public:
     /// never handed is a writer bug, not an input error. The bound is checked
     /// here because it is one compare per frame and a commit that overran would
     /// publish unrelated bytes.
-    auto commit(usize count) noexcept -> void
+    auto commit(usize count) noexcept -> Unit
     {
         if (count > m_offered)
         {
@@ -116,6 +117,7 @@ public:
         {
             (void)flush();
         }
+        return Unit{};
     }
 
     /// Publishes the staged bytes as one `RingBuffer::commit`.

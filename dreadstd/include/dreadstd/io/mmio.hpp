@@ -32,6 +32,7 @@
 
 #include <dreadstd/core/byte_cast.hpp>
 #include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/sync/atomic.hpp>
 
@@ -40,6 +41,7 @@ namespace dreadstd::io
 using dreadstd::core::Integer;
 using dreadstd::core::from_address;
 using dreadstd::core::usize;
+using dreadstd::core::Unit;
 using dreadstd::sync::Order;
 using dreadstd::sync::atomic_thread_fence;
 /// A scalar type `Mmio<T>` can access in one operation.
@@ -108,10 +110,11 @@ public:
     /// @note The fence is before the write, which is the position a release
     /// fence needs. An `Acquire` or `AcqRel` argument is accepted and orders as
     /// the corresponding fence does; it is not the useful choice for a store.
-    auto store(T value, Order order) noexcept -> void
+    auto store(T value, Order order) noexcept -> Unit
     {
         atomic_thread_fence(order);
         *m_address = value;
+        return Unit{};
     }
 
 private:
