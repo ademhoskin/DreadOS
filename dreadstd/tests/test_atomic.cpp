@@ -126,6 +126,18 @@ TEST_CASE("fetch_add returns the previous value and wraps at the width")
     CHECK(boundary.load(Order::Relaxed) == u8{0});
 }
 
+TEST_CASE("fetch_sub returns the previous value and wraps at the width")
+{
+    Atomic<u32> value{u32{10}};
+    CHECK(value.fetch_sub(u32{5}, Order::AcqRel) == u32{10});
+    CHECK(value.load(Order::Acquire) == u32{5});
+    CHECK(value.fetch_sub(u32{0}, Order::Relaxed) == u32{5});
+
+    Atomic<u8> boundary{u8{0}};
+    CHECK(boundary.fetch_sub(u8{1}, Order::SeqCst) == u8{0});
+    CHECK(boundary.load(Order::Relaxed) == u8{255});
+}
+
 // ---------------------------------------------------------------------------
 // Runtime: compare_exchange, both arms
 // ---------------------------------------------------------------------------

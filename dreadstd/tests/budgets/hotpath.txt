@@ -6,6 +6,7 @@ probe_atomic_exchange 4
 probe_atomic_exchange_acq_rel 4
 probe_atomic_fetch_add 4
 probe_atomic_fetch_add_acq_rel 4
+probe_atomic_fetch_sub 5
 probe_atomic_load 2
 probe_atomic_load_acquire 2
 probe_atomic_load_relaxed 2

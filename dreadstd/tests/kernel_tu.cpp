@@ -403,6 +403,11 @@ extern "C" auto probe_atomic_fetch_add(Atomic<u64>& value, u64 delta) -> u64
     return value.fetch_add(delta, Order::AcqRel);
 }
 
+extern "C" auto probe_atomic_fetch_sub(Atomic<u64>& value, u64 delta) -> u64
+{
+    return value.fetch_sub(delta, Order::AcqRel);
+}
+
 extern "C" auto probe_atomic_compare_exchange(Atomic<u64>& value, u64 expected, u64 desired) -> bool
 {
     return value.compare_exchange(expected, desired, Order::AcqRel, Order::Acquire);

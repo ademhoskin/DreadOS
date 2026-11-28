@@ -3,18 +3,11 @@
 /// @file atomic.hpp
 /// @brief Atomic operations over the compiler builtins, not `<atomic>`.
 ///
-/// `<atomic>` is hosted and absent under `-nostdinc++`; the builtins it wraps — `__atomic_load`,
-/// `__atomic_store`, `__atomic_exchange`, `__atomic_fetch_add`, compare-exchange — are freestanding
-/// and lower to instructions, not calls.
-///
-/// **Lock freedom is a compile-time requirement:** a type that is not always lock-free would make
-/// `__atomic_*` call into libatomic, which a kernel lacks, so `Atomic<T>` refuses to instantiate
-/// for one. **Context:** safe in interrupt and NMI context: no locks, no allocation, no calls.
-///
-/// **Ordering must be a compile-time constant for the zero-cost path.** A runtime variable yields a
-/// runtime ordering switch — measured, `-O0` — or the libatomic dispatcher where the type is not
-/// inline-able; the `*_relaxed`…`*_acq_rel` helpers are the datapath form, proven by
-/// `check-atomic-codegen`.
+/// The `__atomic_*` builtins are freestanding and lower to instructions, where `<atomic>` is
+/// hosted and its non-lock-free cases call `libatomic`. `Atomic<T>` therefore admits only
+/// always-lock-free types, and ordering must be a compile-time constant to stay one instruction;
+/// the `*_relaxed`…`*_acq_rel` helpers guarantee that. No locks, no allocation, no calls: usable
+/// in interrupt and NMI context.
 ///
 /// @unc Ordering *mistakes*: the type requires one, so the
 /// choice is explicit, and each operation's comment names the kinds it accepts
@@ -135,6 +128,14 @@ public:
         return __atomic_fetch_add(&m_value, value, detail::atomic_order(order));
     }
 
+    /// @param value the decrement
+    /// @param order the ordering; any read-modify-write ordering
+    /// @return the value before the subtraction
+    [[nodiscard]] auto fetch_sub(T value, Order order) noexcept -> T
+    {
+        return __atomic_fetch_sub(&m_value, value, detail::atomic_order(order));
+    }
+
     /// @param expected updated with the observed value when the exchange fails
     /// @param desired the value to write on success
     /// @param success the ordering on success; any read-modify-write ordering
@@ -150,9 +151,8 @@ public:
     }
 
     // --- constant-ordering helpers ------------------------------------------
-    //
-    // The zero-cost form: the order is a literal, so the builtin lowers to a
-    // single instruction. Prefer these on any path that is measured.
+    // The order is a literal, so the builtin lowers to a single instruction.
+    // Prefer these on any measured path.
 
     /// @return the current value, with no ordering
     [[nodiscard]] auto load_relaxed() const noexcept -> T
