@@ -39,12 +39,11 @@
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/platform.hpp>
+#include <dreadstd/core/str_view.hpp>
 #include <dreadstd/core/widths.hpp>
-#include <dreadstd/txt/str_view.hpp>
 
 namespace dreadstd::core
 {
-using dreadstd::txt::StrView;
 /// Where a value was produced or a failure was raised.
 ///
 /// Three compiler-supplied facts about one source line: the NUL-terminated file name, the line

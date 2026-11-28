@@ -15,8 +15,8 @@
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/panic.hpp>
 #include <dreadstd/core/platform.hpp>
+#include <dreadstd/core/str_view.hpp>
 #include <dreadstd/core/widths.hpp>
-#include <dreadstd/txt/str_view.hpp>
 
 #include <cstdlib>
 
@@ -46,7 +46,7 @@ using dreadstd::core::detail::is_same_v;
 using dreadstd::core::panic;
 using dreadstd::core::panic_hook;
 using dreadstd::core::set_panic_hook;
-using dreadstd::txt::StrView;
+using dreadstd::core::StrView;
 using dreadstd::core::usize;
 
 /// Room for the longest message below; a longer one is truncated, which no case

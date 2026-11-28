@@ -10,9 +10,9 @@
 // is data and nothing here reads it in a constraint.
 
 #include <dreadstd/core/contract.hpp>
+#include <dreadstd/core/str_view.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/txt/format.hpp>
-#include <dreadstd/txt/str_view.hpp>
 
 #include "death.hpp"
 #include <doctest/doctest.h>
@@ -27,8 +27,8 @@ using dreadstd::core::i8;
 using dreadstd::txt::NullSink;
 using dreadstd::txt::printk;
 using dreadstd::txt::Sink;
-using dreadstd::txt::String;
-using dreadstd::txt::StrView;
+using dreadstd::core::String;
+using dreadstd::core::StrView;
 using dreadstd::core::u16;
 using dreadstd::core::u32;
 using dreadstd::core::u64;

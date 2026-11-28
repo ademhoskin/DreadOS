@@ -9,7 +9,7 @@
 // Exactly one `CASE_*` macro is defined per test run, so each refusal is proven
 // on its own. Delete the check and this compiles; ctest then fails.
 
-#include <dreadstd/txt/str_view.hpp>
+#include <dreadstd/core/str_view.hpp>
 
 namespace
 {
@@ -20,7 +20,7 @@ constexpr char NOT_TERMINATED[3] = {'a', 'b', 'c'};
 
 auto main() -> int
 {
-    using dreadstd::txt::StrView;
+    using dreadstd::core::StrView;
 #if defined(CASE_STRVIEW_NON_TERMINATED_ARRAY)
     constexpr StrView view{NOT_TERMINATED};
     return static_cast<int>(view.size());

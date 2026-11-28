@@ -47,16 +47,8 @@
 #include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
-namespace dreadstd::txt
+namespace dreadstd::core
 {
-using dreadstd::core::Result;
-using dreadstd::core::Span;
-using dreadstd::core::Unit;
-using dreadstd::core::as_const_byte_span;
-using dreadstd::core::contract_violation;
-using dreadstd::core::isize;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 /// Why a `StrView` query had no answer.
 ///
 /// One enumerator, because a byte view has exactly one way to fail a search: the byte is not there.
@@ -454,4 +446,4 @@ private:
     char m_data[N]{};  ///< the bytes, then the terminator inside the spare byte
     usize m_size{};    ///< the number of stored bytes; always `<= k_capacity`
 };
-}  // namespace dreadstd::txt
+}  // namespace dreadstd::core

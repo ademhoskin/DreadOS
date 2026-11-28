@@ -1,10 +1,10 @@
 #include <dreadstd/core/nums.hpp>
+#include <dreadstd/core/str_view.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/txt/format.hpp>
-#include <dreadstd/txt/str_view.hpp>
 #include <limine.h>
 
-using dreadstd::txt::StrView;
+using dreadstd::core::StrView;
 using dreadstd::core::u32;
 using dreadstd::core::u64;
 

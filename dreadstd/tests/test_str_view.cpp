@@ -1,4 +1,4 @@
-// Tests for dreadstd::txt::StrView and dreadstd::txt::String -- a non-owning byte view and a
+// Tests for dreadstd::core::StrView and dreadstd::core::String -- a non-owning byte view and a
 // fixed-capacity string.
 //
 // Written from the headers' contracts, not from their implementations: every case
@@ -10,9 +10,9 @@
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/result.hpp>
+#include <dreadstd/core/str_view.hpp>
 #include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
-#include <dreadstd/txt/str_view.hpp>
 
 #include <utility>
 
@@ -24,10 +24,10 @@ using dreadstd::core::detail::is_same_v;
 using dreadstd::core::detail::is_trivially_copyable_v;
 using dreadstd::core::isize;
 using dreadstd::core::Result;
-using dreadstd::txt::String;
-using dreadstd::txt::StringError;
-using dreadstd::txt::StrView;
-using dreadstd::txt::StrViewError;
+using dreadstd::core::String;
+using dreadstd::core::StringError;
+using dreadstd::core::StrView;
+using dreadstd::core::StrViewError;
 using dreadstd::core::u8;
 using dreadstd::core::Unit;
 using dreadstd::core::usize;

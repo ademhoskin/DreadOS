@@ -38,13 +38,14 @@
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/span.hpp>
+#include <dreadstd/core/str_view.hpp>
 #include <dreadstd/core/widths.hpp>
-#include <dreadstd/txt/str_view.hpp>
 
 namespace dreadstd::txt
 {
 using dreadstd::core::Integer;
 using dreadstd::core::Span;
+using dreadstd::core::StrView;
 using dreadstd::core::bit_cast;
 using dreadstd::core::contract_violation;
 using dreadstd::core::detail::is_same_v;
