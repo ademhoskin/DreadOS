@@ -28,12 +28,16 @@
 /// `PageSource` exactly and corrupts memory silently. Freeing an address the source did not hand
 /// out, freeing the same pair twice, and freeing a count different from the one allocated are all
 /// unrepresentable here -- the calls are `PhysAddr` and `usize`, so nothing distinguishes a legal
-/// pair from a forged one. Nor does the concept say anything about concurrency: a source shared
-/// between two cores is a race unless the source synchronises itself, and no requirement here
-/// forces a source to be callable from interrupt context, so a caller that needs either reads the
-/// kernel's allocator and cannot rely on the concept alone. Finally, a `count` so large that
-/// `count * PAGE_SIZE` is not representable is only refused if the source checks it; the concept
-/// cannot, because `count` is an argument and not a type.
+/// pair from a forged one. A source that can cheaply tell a pair it has already freed from one
+/// it has not must trap rather than corrupt silently: a double-free does not just skew the books,
+/// it can hand out memory that is still in use. That is the same rule the class states above: a
+/// source traps on the invariant it cannot express rather than returning an error its caller cannot
+/// fix. A detected double-free is that case. Nor does the concept say anything about concurrency:
+/// a source shared between two cores is a race unless the source synchronises itself, and no
+/// requirement here forces a source to be callable from interrupt context, so a caller that needs
+/// either reads the kernel's allocator and cannot rely on the concept alone. Finally, a `count` so
+/// large that `count * PAGE_SIZE` is not representable is only refused if the source checks it;
+/// the concept cannot, because `count` is an argument and not a type.
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -70,8 +74,9 @@ enum class PageError : u8
 /// report that the caller could act on.
 ///
 /// Both are `noexcept`: allocation failure is the `Result`'s job, and a source that has to trap on
-/// an invariant it cannot express -- freeing an address it never handed out -- traps rather than
-/// leaves an error for a caller that cannot fix it.
+/// an invariant it cannot express -- freeing an address it never handed out, or a run it has
+/// already freed and can cheaply recognise -- traps rather than leaves an error for a caller that
+/// cannot fix it.
 ///
 /// @tparam P the candidate page source
 template<typename P>
