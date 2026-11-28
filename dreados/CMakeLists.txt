@@ -94,8 +94,12 @@ endif()
 
 if(DREAD_BUILD_HOST_TESTS)
     # The host tier: everything under kernel/ that must also compile hosted
-    # (design S10, D11). boot/, arch/ and entry.cpp are excluded by construction.
+    # (design S10, D11). boot/mm holds boot-only allocators with no arch
+    # dependency, so it is hosted-testable too; the rest of boot/, arch/ and
+    # entry.cpp are excluded by construction.
     file(GLOB_RECURSE DREAD_HOSTABLE_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/kernel/boot/mm/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/kernel/boot/mm/*.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/kernel/mm/*.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/kernel/mm/*.cc"
         "${CMAKE_CURRENT_SOURCE_DIR}/kernel/net/*.cpp"
@@ -129,6 +133,13 @@ if(DREAD_BUILD_HOST_TESTS)
             get_filename_component(test_name "${source}" NAME_WE)
             add_executable(${test_name} "${source}")
             target_compile_options(${test_name} PRIVATE ${DREAD_WARNINGS})
+            target_include_directories(${test_name} SYSTEM PRIVATE
+                "${CMAKE_SOURCE_DIR}/dreadstd/third_party"
+                "${CMAKE_SOURCE_DIR}/dreadstd/tests")
+            # The death tests fork; an inherited doctest handler would catch the
+            # child's trap and report it as a failure, so the child must die by
+            # signal for the parent's WIFSIGNALED check to mean anything.
+            target_compile_definitions(${test_name} PRIVATE DOCTEST_CONFIG_NO_POSIX_SIGNALS)
             if(TARGET dread_core_host)
                 target_link_libraries(${test_name} PRIVATE dread_core_host)
             endif()
