@@ -19,6 +19,7 @@
 // `tests` target, so they race for real, but a downgraded ordering would not be
 // reported by them on x86-64 (TSO).
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/sync/irq.hpp>
 #include <dreadstd/sync/spinlock.hpp>
@@ -34,6 +35,7 @@ using dreadstd::core::usize;
 
 namespace
 {
+using dreadstd::core::Array;
 using dreadstd::sync::IrqArch;
 
 // Non-copyable: two lock objects over one flag would each believe they own it.
@@ -47,24 +49,24 @@ static_assert(std::is_trivially_destructible_v<Spinlock>, "a lock owns nothing t
 /// The lock the fake architecture inspects. Set by the interrupt-order cases and
 /// cleared afterwards; `nullptr` means "do not inspect", which is what the
 /// concept queries below leave it as.
-Spinlock* g_observed_lock = nullptr;
+Spinlock* g_observed_lock{nullptr};
 
 /// The state the fake architecture hands back and expects to be given again.
-constexpr u64 SAVED_STATE = 0xFEED'0000'0000'0001ull;
+constexpr u64 SAVED_STATE{0xFEED'0000'0000'0001ull};
 
 /// The masking calls, in order: `'d'` for `disable`, `'r'` for `restore`.
-constexpr usize CALL_CAPACITY = 8;
-char g_calls[CALL_CAPACITY]   = {};
-usize g_call_count            = 0;
+constexpr usize CALL_CAPACITY{8};
+Array<char, CALL_CAPACITY> g_calls{};
+usize g_call_count{0};
 
 /// Whether the observed lock was free at the moment `disable` ran.
-bool g_free_at_disable = false;
+bool g_free_at_disable{false};
 
 /// Whether the observed lock was free at the moment `restore` ran.
-bool g_free_at_restore = false;
+bool g_free_at_restore{false};
 
 /// The state `restore` was handed.
-u64 g_restored_state = 0;
+u64 g_restored_state{0};
 
 auto reset_observations() -> void
 {
@@ -160,7 +162,7 @@ TEST_CASE("lock_irqsave masks before locking and unlock_irqsave restores after u
     reset_observations();
     g_observed_lock = &lock;
 
-    u64 const state = lock.lock_irqsave<FakeArch>();
+    u64 const state{lock.lock_irqsave<FakeArch>()};
     // The state is the one the architecture handed back, untouched.
     CHECK(state == SAVED_STATE);
     // The lock is held for the whole masked region.
@@ -192,7 +194,7 @@ TEST_CASE("try_lock from another thread fails while this one holds the lock")
     Spinlock lock{};
     lock.lock();
 
-    bool worker_acquired = true;
+    bool worker_acquired{true};
     std::thread worker([&lock, &worker_acquired] -> void { worker_acquired = lock.try_lock(); });
     worker.join();
 
@@ -204,21 +206,21 @@ TEST_CASE("try_lock from another thread fails while this one holds the lock")
 
 TEST_CASE("mutual exclusion: four threads increment one plain counter")
 {
-    constexpr usize THREAD_COUNT = 4;
-    constexpr u64 INCREMENTS     = 20'000;
+    constexpr usize THREAD_COUNT{4};
+    constexpr u64 INCREMENTS{20'000};
 
     Spinlock lock{};
-    u64 counter = 0;  // deliberately not atomic: the lock is the only ordering
+    u64 counter{0};  // deliberately not atomic: the lock is the only ordering
 
-    auto body = [&lock, &counter] -> void
-    {
-        for (u64 count = 0; count < INCREMENTS; ++count)
-        {
-            lock.lock();
-            ++counter;
-            lock.unlock();
-        }
-    };
+    auto body{[&lock, &counter] -> void
+              {
+                  for (u64 count{0}; count < INCREMENTS; ++count)
+                  {
+                      lock.lock();
+                      ++counter;
+                      lock.unlock();
+                  }
+              }};
 
     std::thread first(body);
     std::thread second(body);

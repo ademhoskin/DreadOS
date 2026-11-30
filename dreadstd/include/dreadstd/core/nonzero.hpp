@@ -29,12 +29,12 @@ template<Integer T> class NonZero
 {
 public:
     /// The value default construction produces: the smallest legal one.
-    static constexpr T k_default_value = static_cast<T>(1);
+    static constexpr T k_default_value{static_cast<T>(1)};
 
     /// Constructs the smallest legal value.
     ///
     /// @post `get() == k_default_value`
-    constexpr NonZero() noexcept : m_value(k_default_value)
+    constexpr NonZero() noexcept : m_value{k_default_value}
     {
     }
 
@@ -43,7 +43,7 @@ public:
     /// @note The precondition is enforced: a zero traps through `contract_violation`, because every
     /// downstream use of a `NonZero` may assume it is safe to divide by. Use `checked_nonzero` when
     /// the value comes from outside the program.
-    explicit constexpr NonZero(T value) noexcept : m_value(value)
+    explicit constexpr NonZero(T value) noexcept : m_value{value}
     {
         if (value == T{})
         {

@@ -8,6 +8,7 @@
 // is a `static_assert`. The trapping preconditions kill the process, so a forked
 // child reports those from outside with the shared death helper.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/result.hpp>
 #include <dreadstd/core/str_view.hpp>
@@ -19,6 +20,7 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
+using dreadstd::core::Array;
 using dreadstd::core::detail::is_default_constructible_v;
 using dreadstd::core::detail::is_same_v;
 using dreadstd::core::detail::is_trivially_copyable_v;
@@ -38,11 +40,11 @@ using std::declval;
 
 /// Three bytes with no terminator: a view is a pointer and a count, and the
 /// array's extra byte is not part of the view.
-constexpr char ABC[] = "abc";
+constexpr char ABC[]{"abc"};
 
 /// A byte sequence that ends in the middle of nothing: the NUL is a byte like any
 /// other, which is the whole point of "bytes, not characters".
-constexpr char WITH_EMBEDDED_NUL[] = {'a', '\0', 'b'};
+constexpr Array<char, 3> WITH_EMBEDDED_NUL{'a', '\0', 'b'};
 
 /// Detects whether `StrView` is constructible from a type, without naming a constructor.
 template<typename T>
@@ -51,8 +53,8 @@ concept Viewable = requires(T text) { StrView{text}; };
 /// The high bit set in a `char`, whose signedness this target chooses. Compared as
 /// a byte it is 0x80, which is greater than 0x01; compared as a signed `char` it
 /// would be negative and sort before.
-constexpr char HIGH_BYTE = static_cast<char>(0x80);
-constexpr char LOW_BYTE  = static_cast<char>(0x01);
+constexpr char HIGH_BYTE{static_cast<char>(0x80)};
+constexpr char LOW_BYTE{char{0x01}};
 
 constexpr StrView VIEW_ABC{ABC, usize{3}};
 
@@ -60,7 +62,7 @@ constexpr StrView VIEW_ABC{ABC, usize{3}};
 /// slicing surface is checked at compile time.
 constexpr auto slicing_works() -> bool
 {
-    StrView const view = VIEW_ABC;
+    StrView const view{VIEW_ABC};
     return view.substr(usize{1}, usize{2}) == StrView{"bc", usize{2}} &&
            view.first(usize{2}) == StrView{"ab", usize{2}} &&
            view.last(usize{2}) == StrView{"bc", usize{2}} &&
@@ -126,7 +128,7 @@ static_assert(is_same_v<decltype(declval<StrView const>()[usize{0}]), u8>,
 
 // An embedded NUL is a byte: it is counted, indexable, and found by `find`. Only
 // `c_str()` gives it a meaning.
-constexpr StrView WITH_NUL{WITH_EMBEDDED_NUL, usize{3}};
+constexpr StrView WITH_NUL{WITH_EMBEDDED_NUL.data(), usize{3}};
 static_assert(WITH_NUL.size() == usize{3}, "the NUL is one of the three bytes");
 static_assert(!WITH_NUL.empty());
 static_assert(WITH_NUL[usize{1}] == '\0');
@@ -155,7 +157,7 @@ static_assert(StrView{ABC}[usize{2}] == 'c');
 
 // A non-literal array is accepted when it is terminated exactly like a literal: the last byte is
 // the terminator, and it is not part of the view.
-constexpr char TERMINATED[4] = {'a', 'b', 'c', '\0'};
+constexpr char TERMINATED[4]{'a', 'b', 'c', '\0'};
 static_assert(StrView{TERMINATED}.size() == usize{3}, "a terminated array views its three bytes");
 static_assert(StrView{TERMINATED} == VIEW_ABC, "and holds the same bytes as the literal");
 
@@ -170,8 +172,8 @@ static_assert(StrView{}.begin() == StrView{}.end(), "an empty view begins where 
 
 constexpr auto range_for_works() -> bool
 {
-    usize count = 0;
-    u8 last     = 0;
+    usize count{0};
+    u8 last{0};
     for (u8 byte : VIEW_ABC)
     {
         last = byte;
@@ -197,9 +199,9 @@ static_assert(empty_range_for_works(), "range-for over an empty view runs no ite
 TEST_CASE("iterators from different views need not compare equal")
 {
     StrView full{"abcd"};
-    StrView tail = full.substr(usize{2}, usize{2});
-    auto it      = full.begin();
-    auto tail_it = tail.begin();
+    StrView tail{full.substr(usize{2}, usize{2})};
+    auto it{full.begin()};
+    auto tail_it{tail.begin()};
     ++it;
     ++it;
     CHECK(*it == u8{'c'});
@@ -300,8 +302,8 @@ static_assert(static_cast<u8>(HIGH_BYTE) == 0x80, "the byte really is 0x80");
 // `reinterpret_cast` -- so this half is a run-time test.
 TEST_CASE("operator[] and bytes() read a high-bit byte as 0xFF")
 {
-    char raw[2] = {static_cast<char>(0xFF), '\0'};
-    StrView const view{raw};
+    Array<char, 2> raw{static_cast<char>(0xFF), '\0'};
+    StrView const view{raw.data(), raw.size() - 1};
     CHECK(view.operator[](usize{0}) == u8{0xFF});
     CHECK(view.bytes().size() == view.size());
     CHECK(view.bytes()[usize{0}] == u8{0xFF});
@@ -311,10 +313,10 @@ TEST_CASE("operator[] and bytes() read a high-bit byte as 0xFF")
 // never -1 widened into a comparison.
 TEST_CASE("range-for reads a high-bit byte as 0xFF, not a negative char")
 {
-    char raw[2] = {static_cast<char>(0xFF), '\0'};
-    StrView const view{raw};
-    u8 last     = 0;
-    usize count = 0;
+    Array<char, 2> raw{static_cast<char>(0xFF), '\0'};
+    StrView const view{raw.data(), raw.size() - 1};
+    u8 last{0};
+    usize count{0};
     for (u8 byte : view)
     {
         last = byte;
@@ -344,7 +346,7 @@ constexpr auto string_overflow_works() -> bool
     {
         return false;
     }
-    Result<Unit, StringError> const refused = text.push_back('b');
+    Result<Unit, StringError> const refused{text.push_back('b')};
     return !refused.has_value() &&
            refused.error() == StringError::Full &&
            text.view() == StrView{"a", usize{1}};
@@ -359,7 +361,7 @@ constexpr auto string_append_boundary_works() -> bool
     {
         return false;
     }
-    Result<Unit, StringError> const refused = text.append(StrView{"d", usize{1}});
+    Result<Unit, StringError> const refused{text.append(StrView{"d", usize{1}})};
     return !refused.has_value() &&
            refused.error() == StringError::Full &&
            text.view() == StrView{"abc", usize{3}};
@@ -401,7 +403,7 @@ constexpr auto string_copy_is_independent() -> bool
     {
         return false;
     }
-    String<8> copy = original;
+    String<8> copy{original};
     if (!copy.push_back('b').has_value())
     {
         return false;
@@ -419,7 +421,7 @@ TEST_CASE("substr past the end traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            StrView const view = VIEW_ABC;
+            StrView const view{VIEW_ABC};
             (void)view.substr(usize{2}, usize{2});
         }));
 }
@@ -430,7 +432,7 @@ TEST_CASE("substr with a position past the end traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            StrView const view = VIEW_ABC;
+            StrView const view{VIEW_ABC};
             (void)view.substr(usize{4}, usize{0});
         }));
 }
@@ -440,14 +442,14 @@ TEST_CASE("first and last past the end trap")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            StrView const view = VIEW_ABC;
+            StrView const view{VIEW_ABC};
             (void)view.first(usize{4});
         }));
 
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            StrView const view = VIEW_ABC;
+            StrView const view{VIEW_ABC};
             (void)view.last(usize{4});
         }));
 }
@@ -457,7 +459,7 @@ TEST_CASE("slicing exactly to the boundary does not trap")
     CHECK_FALSE(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            StrView const view = VIEW_ABC;
+            StrView const view{VIEW_ABC};
             (void)view.substr(usize{3}, usize{0});
             (void)view.substr(usize{0}, usize{3});
             (void)view.first(usize{3});
@@ -471,7 +473,7 @@ TEST_CASE("slicing exactly to the boundary does not trap")
 
 TEST_CASE("a terminated runtime array is viewed without its terminator")
 {
-    char text[4] = {'a', 'b', 'c', '\0'};
+    char text[4]{'a', 'b', 'c', '\0'};
     StrView const view{text};
     CHECK(view.size() == usize{3});
     CHECK(view == StrView{"abc", usize{3}});
@@ -485,7 +487,7 @@ TEST_CASE("a non-terminated runtime array traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            char text[3] = {'a', 'b', 'c'};
+            char text[3]{'a', 'b', 'c'};
             StrView const view{text};
             (void)view;
         }));
@@ -496,7 +498,7 @@ TEST_CASE("a runtime array ending in a terminator does not trap")
     CHECK_FALSE(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            char text[2] = {'a', '\0'};
+            char text[2]{'a', '\0'};
             StrView const view{text};
             (void)view;
         }));

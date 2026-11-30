@@ -22,6 +22,7 @@
 /// line-separated only when its own address is line-aligned, and a `Padded<T>` outside an array
 /// does not move at all.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/widths.hpp>
 
@@ -31,7 +32,7 @@ namespace dreadstd::core
 ///
 /// @note 64 is the x86-64 line size; change it for another target. Nothing detects the mismatch,
 /// and a wrong value costs the false sharing these wrappers exist to remove, not a visible failure.
-inline constexpr usize CACHE_LINE = 64;
+inline constexpr usize CACHE_LINE{64};
 
 namespace detail
 {
@@ -42,7 +43,7 @@ namespace detail
 /// a `char[0]` member would be a GNU extension and `check-floor` uses `-pedantic-errors`.
 template<usize N> struct LinePadding
 {
-    char bytes[N];  ///< reserved storage; never read or written
+    Array<char, N> bytes;  ///< reserved storage; never read or written
 };
 
 /// The zero-byte case: an empty type, so `Padded<T>` for a whole-line `T` adds nothing.

@@ -34,15 +34,15 @@ using dreadstd::core::Unit;
 using dreadstd::core::usize;
 
 /// How many frames the fake starts with.
-constexpr usize FAKE_FRAMES = 8;
+constexpr usize FAKE_FRAMES{8};
 
 /// The first frame's address: a multiple of `PAGE_SIZE`, so a returned address
 /// that is aligned proves the fake did not invent the alignment.
-constexpr u64 FAKE_BASE = 0x20'0000;
+constexpr u64 FAKE_BASE{0x20'0000};
 
 /// The largest count whose size in bytes is still representable, which is the
 /// other half of `PageError::InvalidCount`.
-constexpr usize FAKE_MAX_COUNT = static_cast<usize>(~u64{} / PAGE_SIZE);
+constexpr usize FAKE_MAX_COUNT{static_cast<usize>(~u64{} / PAGE_SIZE)};
 
 /// A page source that hands frames out of a fixed run and records every call.
 ///
@@ -53,12 +53,12 @@ constexpr usize FAKE_MAX_COUNT = static_cast<usize>(~u64{} / PAGE_SIZE);
 /// is satisfiable.
 struct FakePageSource
 {
-    usize frames      = FAKE_FRAMES;  ///< how many frames are still free
-    u64 next          = FAKE_BASE;    ///< the next frame's address
-    usize allocs      = 0;            ///< how many times `alloc_pages` was called
-    usize frees       = 0;            ///< how many times `free_pages` was called
-    u64 freed_at      = 0;            ///< the address the last `free_pages` was given
-    usize freed_count = 0;            ///< the count the last `free_pages` was given
+    usize frames{FAKE_FRAMES};  ///< how many frames are still free
+    u64 next{FAKE_BASE};        ///< the next frame's address
+    usize allocs{0};            ///< how many times `alloc_pages` was called
+    usize frees{0};             ///< how many times `free_pages` was called
+    u64 freed_at{0};            ///< the address the last `free_pages` was given
+    usize freed_count{0};       ///< the count the last `free_pages` was given
 
     /// Hands out `count` contiguous frames, or says why not.
     ///
@@ -75,9 +75,9 @@ struct FakePageSource
         {
             return Result<PhysAddr, PageError>::err(PageError::OutOfMemory);
         }
-        u64 const address  = next;
-        frames            -= count;
-        next              += static_cast<u64>(count * PAGE_SIZE);
+        u64 const address{next};
+        frames -= count;
+        next   += static_cast<u64>(count * PAGE_SIZE);
         return Result<PhysAddr, PageError>::ok(PhysAddr::from_u64(address));
     }
 
@@ -225,13 +225,13 @@ TEST_CASE("a source satisfying the concept allocates page-aligned contiguous fra
 {
     FakePageSource source;
 
-    auto const first = take_one_frame(source);
+    auto const first{take_one_frame(source)};
     REQUIRE(first.has_value());
     CHECK(first->to_u64() == FAKE_BASE);
     CHECK(first->to_u64() % PAGE_SIZE == 0);
     CHECK(source.allocs == 1);
 
-    auto const run = source.alloc_pages(3);
+    auto const run{source.alloc_pages(3)};
     REQUIRE(run.has_value());
     CHECK(run->to_u64() == FAKE_BASE + PAGE_SIZE);
     CHECK(run->to_u64() % PAGE_SIZE == 0);
@@ -242,10 +242,10 @@ TEST_CASE("allocating more frames than the source has reports OutOfMemory")
 {
     FakePageSource source;
 
-    auto const everything = source.alloc_pages(FAKE_FRAMES);
+    auto const everything{source.alloc_pages(FAKE_FRAMES)};
     REQUIRE(everything.has_value());
 
-    auto const past_the_end = source.alloc_pages(1);
+    auto const past_the_end{source.alloc_pages(1)};
     REQUIRE_FALSE(past_the_end.has_value());
     CHECK(past_the_end.error() == PageError::OutOfMemory);
 }
@@ -254,11 +254,11 @@ TEST_CASE("a count of zero or one whose size is unrepresentable reports InvalidC
 {
     FakePageSource source;
 
-    auto const zero = source.alloc_pages(0);
+    auto const zero{source.alloc_pages(0)};
     REQUIRE_FALSE(zero.has_value());
     CHECK(zero.error() == PageError::InvalidCount);
 
-    auto const absurd = source.alloc_pages(FAKE_MAX_COUNT + 1);
+    auto const absurd{source.alloc_pages(FAKE_MAX_COUNT + 1)};
     REQUIRE_FALSE(absurd.has_value());
     CHECK(absurd.error() == PageError::InvalidCount);
 }
@@ -267,7 +267,7 @@ TEST_CASE("freeing returns the frames the allocation took")
 {
     FakePageSource source;
 
-    auto const run = source.alloc_pages(2);
+    auto const run{source.alloc_pages(2)};
     REQUIRE(run.has_value());
     CHECK(source.frames == FAKE_FRAMES - 2);
 
@@ -278,7 +278,7 @@ TEST_CASE("freeing returns the frames the allocation took")
     CHECK(source.frames == FAKE_FRAMES);
 
     // The frames are usable again: exhaustion is a count, not a lost run.
-    auto const again = source.alloc_pages(FAKE_FRAMES);
+    auto const again{source.alloc_pages(FAKE_FRAMES)};
     REQUIRE(again.has_value());
 }
 
@@ -286,7 +286,7 @@ TEST_CASE("the address a source returns is the one it is given back")
 {
     FakePageSource source;
 
-    auto const run = source.alloc_pages(1);
+    auto const run{source.alloc_pages(1)};
     REQUIRE(run.has_value());
     source.free_pages(*run, 1);
 

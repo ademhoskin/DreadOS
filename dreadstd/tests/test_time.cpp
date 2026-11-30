@@ -25,8 +25,8 @@ using dreadstd::core::Result;
 
 namespace
 {
-constexpr i64 I64_MAX = 0x7FFFFFFFFFFFFFFF;
-constexpr i64 I64_MIN = -I64_MAX - 1;
+constexpr i64 I64_MAX{0x7FFFFFFFFFFFFFFF};
+constexpr i64 I64_MIN{-I64_MAX - 1};
 
 /// A test clock: stateless, noexcept, returns an Instant. This is the shape the
 /// kernel supplies.
@@ -173,21 +173,21 @@ TEST_CASE("durations and instants behave the same on a run-time value")
 {
     using dreadstd::core::ArithmeticError;
 
-    i64 const millis = 1500;
+    i64 const millis{1500};
 
-    auto const duration = Duration::from_millis(millis);
+    auto const duration{Duration::from_millis(millis)};
     REQUIRE(duration.has_value());
     CHECK(duration.value().nanos() == 1'500'000'000);
 
-    auto const later = checked_add(Instant::from_nanos(1000), duration.value());
+    auto const later{checked_add(Instant::from_nanos(1000), duration.value())};
     REQUIRE(later.has_value());
     CHECK(later.value().nanos() == 1'500'001'000);
 
-    auto const elapsed = duration_between(Instant::from_nanos(1000), later.value());
+    auto const elapsed{duration_between(Instant::from_nanos(1000), later.value())};
     REQUIRE(elapsed.has_value());
     CHECK(elapsed.value().nanos() == 1'500'000'000);
 
-    auto const overflowed = checked_add(Duration{I64_MAX}, Duration{1});
+    auto const overflowed{checked_add(Duration{I64_MAX}, Duration{1})};
     CHECK_FALSE(overflowed.has_value());
     CHECK(overflowed.error() == ArithmeticError::Overflow);
 }

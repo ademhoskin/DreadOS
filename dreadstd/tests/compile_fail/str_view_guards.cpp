@@ -15,7 +15,7 @@ namespace
 {
 /// Three bytes of data and no terminator: the constructor must refuse it rather
 /// than silently drop the final byte.
-constexpr char NOT_TERMINATED[3] = {'a', 'b', 'c'};
+constexpr char NOT_TERMINATED[3]{'a', 'b', 'c'};
 }  // namespace
 
 auto main() -> int

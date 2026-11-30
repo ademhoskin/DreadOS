@@ -54,16 +54,16 @@ static_assert(NonZero<u32>{7}.get() == 7, "construction stores the value");
 static_assert(NonZero<u32>{1}.get() == 1, "1 is legal");
 static_assert(NonZero<u32>{0xFFFFFFFFu}.get() == 0xFFFFFFFFu, "so is the maximum");
 
-constexpr auto held = checked_nonzero(9);
+constexpr auto held{checked_nonzero(9)};
 static_assert(held.has_value(), "checked_nonzero accepts a nonzero value");
 static_assert(held.value().get() == 9, "checked_nonzero stores it");
 
-constexpr auto refused = checked_nonzero(0);
+constexpr auto refused{checked_nonzero(0)};
 static_assert(!refused.has_value(), "checked_nonzero refuses zero");
 static_assert(refused.error() == NonZeroError::Zero, "and says why");
 
 // A Result whose payload is NonZero: this is the reason the default exists.
-constexpr auto as_payload = checked_nonzero(u8{0});
+constexpr auto as_payload{checked_nonzero(u8{0})};
 static_assert(!as_payload.has_value(), "Result<NonZero<u8>, NonZeroError> instantiates");
 static_assert(
     std::is_same_v<std::remove_cv_t<decltype(as_payload)>, Result<NonZero<u8>, NonZeroError>>,
@@ -88,7 +88,7 @@ TEST_CASE("constructing a NonZero from zero traps")
 
 TEST_CASE("checked_nonzero returns the error arm instead of trapping")
 {
-    auto const result = checked_nonzero(0);
+    auto const result{checked_nonzero(0)};
     CHECK_FALSE(result.has_value());
     CHECK(result.error() == NonZeroError::Zero);
 }

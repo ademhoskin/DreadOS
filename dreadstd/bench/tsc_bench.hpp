@@ -34,11 +34,15 @@
 /// Neither measurement says anything about a different machine: a committed threshold is a bound
 /// on the hardware it was recorded on.
 
+#include <dreadstd/core/array.hpp>
+#include <dreadstd/core/narrow.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace tsc
 {
+using dreadstd::core::Array;
+using dreadstd::core::narrow_cast;
 using dreadstd::core::u32;
 using dreadstd::core::u64;
 using dreadstd::core::usize;
@@ -69,15 +73,15 @@ concept CycleClock = requires {
 template<CycleClock C, typename Op>
 [[nodiscard]] auto time_lines(Op&& op, u64 lines, u32 repeats) noexcept -> u64
 {
-    u64 best = static_cast<u64>(-1);
-    for (u32 run = 0; run < repeats; ++run)
+    u64 best{narrow_cast<u64>(-1)};
+    for (u32 run{0}; run < repeats; ++run)
     {
-        u64 const start = C::now();
-        for (u64 i = 0; i < lines; ++i)
+        u64 const start{C::now()};
+        for (u64 i{0}; i < lines; ++i)
         {
             op(i);
         }
-        u64 const elapsed = C::now() - start;
+        u64 const elapsed{C::now() - start};
         if (elapsed < best)
         {
             best = elapsed;
@@ -98,9 +102,9 @@ template<CycleClock C, typename Op>
 template<CycleClock C, typename Op>
 auto sample_cycles(Op&& op, u64* samples, usize count) noexcept -> void
 {
-    for (usize i = 0; i < count; ++i)
+    for (usize i{0}; i < count; ++i)
     {
-        u64 const start = C::now();
+        u64 const start{C::now()};
         op(i);
         samples[i] = C::now() - start;
     }
@@ -109,10 +113,10 @@ auto sample_cycles(Op&& op, u64* samples, usize count) noexcept -> void
 /// The shape of a latency distribution, in cycles.
 struct Latency
 {
-    u64 p50  = 0;  ///< the median sample
-    u64 p99  = 0;  ///< nearest rank above 99% of the distribution
-    u64 p999 = 0;  ///< nearest rank above 99.9%
-    u64 max  = 0;  ///< the slowest sample, interrupts and all
+    u64 p50{0};   ///< the median sample
+    u64 p99{0};   ///< nearest rank above 99% of the distribution
+    u64 p999{0};  ///< nearest rank above 99.9%
+    u64 max{0};   ///< the slowest sample, interrupts and all
 };
 
 /// Sorts `samples` in place, ascending.
@@ -126,10 +130,10 @@ struct Latency
 /// @param count how many there are
 inline auto sort_samples(u64* samples, usize count) noexcept -> void
 {
-    for (usize i = 1; i < count; ++i)
+    for (usize i{1}; i < count; ++i)
     {
-        u64 const value = samples[i];
-        usize j         = i;
+        u64 const value{samples[i]};
+        usize j{i};
         while (j > 0 && samples[j - 1] > value)
         {
             samples[j] = samples[j - 1];
@@ -153,7 +157,7 @@ inline auto sort_samples(u64* samples, usize count) noexcept -> void
     {
         return 0;
     }
-    usize const rank = (count * numer + denom - 1) / denom;  // ceil, so 99/100 of 100 is the 99th
+    usize const rank{(count * numer + denom - 1) / denom};  // ceil, so 99/100 of 100 is the 99th
     return sorted[rank == 0 ? 0 : rank - 1];
 }
 

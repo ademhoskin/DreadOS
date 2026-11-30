@@ -6,6 +6,7 @@
 // assert what it must *not* do -- write, publish, or move the counters on its own
 // -- rather than trying to observe a cache miss that no test can see.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/span.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/net/descriptor.hpp>
@@ -15,6 +16,7 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
+using dreadstd::core::Array;
 using dreadstd::net::DescriptorRing;
 using dreadstd::core::Span;
 using dreadstd::core::u16;
@@ -25,7 +27,7 @@ namespace
 {
 using dreadstd::core::u64;
 
-constexpr usize LAPS = 1000;
+constexpr usize LAPS{1000};
 
 /// A descriptor shaped like a device's: an address, a length, and an id a test
 /// can follow through the ring.
@@ -54,8 +56,10 @@ static_assert(!std::is_default_constructible_v<DescriptorRing<PacketDescriptor>>
 
 TEST_CASE("empty and full are the two boundaries")
 {
-    PacketDescriptor storage[4]{};
-    DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
+    Array<PacketDescriptor, 4> storage{};
+    DescriptorRing<PacketDescriptor> ring{
+        Span<PacketDescriptor>{storage.data(), storage.size()}
+    };
 
     CHECK(ring.capacity() == 4);
     CHECK(ring.empty());
@@ -93,12 +97,14 @@ TEST_CASE("empty and full are the two boundaries")
 
 TEST_CASE("a burst is invisible until its one publish")
 {
-    PacketDescriptor storage[8]{};
-    DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
+    Array<PacketDescriptor, 8> storage{};
+    DescriptorRing<PacketDescriptor> ring{
+        Span<PacketDescriptor>{storage.data(), storage.size()}
+    };
 
-    for (usize index = 0; index < 3; ++index)
+    for (usize index{0}; index < 3; ++index)
     {
-        PacketDescriptor* descriptor = ring.acquire();
+        PacketDescriptor* descriptor{ring.acquire()};
         REQUIRE(descriptor != nullptr);
         descriptor->id     = static_cast<u16>(index);
         descriptor->length = static_cast<u32>(index) * 64;
@@ -112,9 +118,9 @@ TEST_CASE("a burst is invisible until its one publish")
     CHECK(ring.filled() == 3);
     CHECK(ring.vacant() == 5);
 
-    for (usize index = 0; index < 3; ++index)
+    for (usize index{0}; index < 3; ++index)
     {
-        PacketDescriptor* descriptor = ring.ready();
+        PacketDescriptor* descriptor{ring.ready()};
         REQUIRE(descriptor != nullptr);
         CHECK(descriptor->id == static_cast<u16>(index));
         CHECK(descriptor->length == static_cast<u32>(index) * 64);
@@ -130,25 +136,27 @@ TEST_CASE("a burst is invisible until its one publish")
 
 TEST_CASE("many laps over the wrap preserve order")
 {
-    PacketDescriptor storage[8]{};
-    DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
+    Array<PacketDescriptor, 8> storage{};
+    DescriptorRing<PacketDescriptor> ring{
+        Span<PacketDescriptor>{storage.data(), storage.size()}
+    };
 
-    u32 sent     = 0;
-    u32 received = 0;
-    for (usize lap = 0; lap < LAPS; ++lap)
+    u32 sent{0};
+    u32 received{0};
+    for (usize lap{0}; lap < LAPS; ++lap)
     {
-        for (usize index = 0; index < ring.capacity(); ++index)
+        for (usize index{0}; index < ring.capacity(); ++index)
         {
-            PacketDescriptor* descriptor = ring.acquire();
+            PacketDescriptor* descriptor{ring.acquire()};
             REQUIRE(descriptor != nullptr);
             descriptor->id = static_cast<u16>(sent++);
             ring.publish(1);
         }
         CHECK(ring.full());
 
-        for (usize index = 0; index < ring.capacity(); ++index)
+        for (usize index{0}; index < ring.capacity(); ++index)
         {
-            PacketDescriptor* descriptor = ring.ready();
+            PacketDescriptor* descriptor{ring.ready()};
             REQUIRE(descriptor != nullptr);
             CHECK(descriptor->id == static_cast<u16>(received++));
             ring.consume(1);
@@ -163,11 +171,13 @@ TEST_CASE("many laps over the wrap preserve order")
 
 TEST_CASE("each call hands out one descriptor, contiguous up to the wrap")
 {
-    PacketDescriptor storage[8]{};
-    DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
+    Array<PacketDescriptor, 8> storage{};
+    DescriptorRing<PacketDescriptor> ring{
+        Span<PacketDescriptor>{storage.data(), storage.size()}
+    };
 
     // Move both counters to 3 without wrapping, so the free side starts at 3.
-    for (usize index = 0; index < 3; ++index)
+    for (usize index{0}; index < 3; ++index)
     {
         REQUIRE(ring.acquire() == &storage[index]);
     }
@@ -177,7 +187,7 @@ TEST_CASE("each call hands out one descriptor, contiguous up to the wrap")
 
     // The run to the end of the storage is one descriptor per call, and the
     // call after the wrap goes back to slot zero.
-    for (usize index = 3; index < 8; ++index)
+    for (usize index{3}; index < 8; ++index)
     {
         REQUIRE(ring.acquire() == &storage[index]);
     }
@@ -185,7 +195,7 @@ TEST_CASE("each call hands out one descriptor, contiguous up to the wrap")
     ring.publish(6);
     CHECK(ring.filled() == 6);
 
-    for (usize index = 3; index < 8; ++index)
+    for (usize index{3}; index < 8; ++index)
     {
         REQUIRE(ring.ready() == &storage[index]);
         ring.consume(1);
@@ -204,12 +214,20 @@ TEST_CASE("a prefetch does not change observable ordering")
 {
     // Eight slots, four published: the four on the free side are the ones the
     // prefetches aim at, and they must stay untouched.
-    PacketDescriptor storage[8]{};
-    DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
-    Span<PacketDescriptor> const published = Span<PacketDescriptor>{storage}.first(4);
-    Span<PacketDescriptor> const free_side = Span<PacketDescriptor>{storage}.subspan(4, 4);
+    Array<PacketDescriptor, 8> storage{};
+    DescriptorRing<PacketDescriptor> ring{
+        Span<PacketDescriptor>{storage.data(), storage.size()}
+    };
+    Span<PacketDescriptor> const published{
+        Span<PacketDescriptor>{storage.data(), storage.size()}
+        .first(4)
+    };
+    Span<PacketDescriptor> const free_side{
+        Span<PacketDescriptor>{storage.data(), storage.size()}
+        .subspan(4, 4)
+    };
 
-    u16 next_id = 0;
+    u16 next_id{0};
     for (PacketDescriptor& slot : published)
     {
         REQUIRE(ring.acquire() == &slot);
@@ -225,7 +243,7 @@ TEST_CASE("a prefetch does not change observable ordering")
     REQUIRE(ring.ready() == &storage[0]);
     REQUIRE(ring.ready() == &storage[0]);
     REQUIRE(ring.ready() == &storage[0]);
-    u16 expected = 0;
+    u16 expected{0};
     for (PacketDescriptor const& slot : published)
     {
         CHECK(slot.id == expected++);
@@ -249,7 +267,7 @@ TEST_CASE("a prefetch does not change observable ordering")
 
     // A freed slot is acquired again at the head, which is the slot after the
     // staged ones, and the prefetch there writes nothing either.
-    PacketDescriptor* rearmed = ring.acquire();
+    PacketDescriptor* rearmed{ring.acquire()};
     REQUIRE(rearmed == &free_side[0]);
     CHECK(rearmed->id == 0);
     CHECK(published[2].id == 2);
@@ -265,14 +283,18 @@ TEST_CASE("a non-power-of-two extent traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            PacketDescriptor storage[3]{};
-            DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
+            Array<PacketDescriptor, 3> storage{};
+            DescriptorRing<PacketDescriptor> ring{
+                Span<PacketDescriptor>{storage.data(), storage.size()}
+            };
         }));
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            PacketDescriptor storage[5]{};
-            DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
+            Array<PacketDescriptor, 5> storage{};
+            DescriptorRing<PacketDescriptor> ring{
+                Span<PacketDescriptor>{storage.data(), storage.size()}
+            };
         }));
 }
 
@@ -281,8 +303,8 @@ TEST_CASE("an empty extent traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            PacketDescriptor storage[1]{};
-            DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>(storage, usize{0})};
+            Array<PacketDescriptor, 1> storage{};
+            DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>(storage.data(), usize{0})};
         }));
 }
 
@@ -295,8 +317,10 @@ TEST_CASE("publishing more than was acquired traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            PacketDescriptor storage[4]{};
-            DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
+            Array<PacketDescriptor, 4> storage{};
+            DescriptorRing<PacketDescriptor> ring{
+                Span<PacketDescriptor>{storage.data(), storage.size()}
+            };
             (void)ring.acquire();
             ring.publish(2);
         }));
@@ -307,8 +331,10 @@ TEST_CASE("publishing a burst twice traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            PacketDescriptor storage[4]{};
-            DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
+            Array<PacketDescriptor, 4> storage{};
+            DescriptorRing<PacketDescriptor> ring{
+                Span<PacketDescriptor>{storage.data(), storage.size()}
+            };
             (void)ring.acquire();
             ring.publish(1);
             ring.publish(1);
@@ -320,8 +346,10 @@ TEST_CASE("consuming more than was filled traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            PacketDescriptor storage[4]{};
-            DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
+            Array<PacketDescriptor, 4> storage{};
+            DescriptorRing<PacketDescriptor> ring{
+                Span<PacketDescriptor>{storage.data(), storage.size()}
+            };
             ring.consume(1);
         }));
 }
@@ -331,8 +359,10 @@ TEST_CASE("consuming past the filled descriptors traps with the tail advanced")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            PacketDescriptor storage[4]{};
-            DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
+            Array<PacketDescriptor, 4> storage{};
+            DescriptorRing<PacketDescriptor> ring{
+                Span<PacketDescriptor>{storage.data(), storage.size()}
+            };
             (void)ring.acquire();
             ring.publish(1);
             ring.consume(1);
@@ -345,9 +375,11 @@ TEST_CASE("publish and consume exactly on the boundary do not trap")
     CHECK_FALSE(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            PacketDescriptor storage[4]{};
-            DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>{storage}};
-            for (usize index = 0; index < 4; ++index)
+            Array<PacketDescriptor, 4> storage{};
+            DescriptorRing<PacketDescriptor> ring{
+                Span<PacketDescriptor>{storage.data(), storage.size()}
+            };
+            for (usize index{0}; index < 4; ++index)
             {
                 (void)ring.acquire();
             }

@@ -42,7 +42,7 @@ template<typename T>
 /// @return the value `object` held before the call
 template<typename T, typename U = T> constexpr auto exchange(T& object, U&& new_value) noexcept -> T
 {
-    T old  = move(object);
+    T old{move(object)};
     object = forward<U>(new_value);
     return old;
 }
@@ -56,9 +56,9 @@ template<typename T, typename U = T> constexpr auto exchange(T& object, U&& new_
 /// throw; it is not a general-purpose swap.
 template<typename T> constexpr auto swap(T& a, T& b) noexcept -> Unit
 {
-    T temporary = move(a);
-    a           = move(b);
-    b           = move(temporary);
+    T temporary{move(a)};
+    a = move(b);
+    b = move(temporary);
     return Unit{};
 }
 }  // namespace dreadstd::core::detail

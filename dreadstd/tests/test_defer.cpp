@@ -49,7 +49,7 @@ struct ThrowingAction
 };
 
 /// Free functions are the other callable shape; a `noexcept` one is accepted.
-u32 g_runs = 0;
+u32 g_runs{0};
 
 auto free_action() noexcept -> void
 {
@@ -115,9 +115,9 @@ static_assert(alignof(ScopeExit<NoexceptAction>) == alignof(NoexceptAction),
 
 TEST_CASE("the action runs once when the scope exits")
 {
-    u32 runs = 0;
+    u32 runs{0};
     {
-        auto guard = defer([&runs]() noexcept -> void { ++runs; });
+        auto guard{defer([&runs]() noexcept -> void { ++runs; })};
         CHECK(runs == 0);
     }
     CHECK(runs == 1);
@@ -125,9 +125,9 @@ TEST_CASE("the action runs once when the scope exits")
 
 TEST_CASE("release runs the action early, and only once")
 {
-    u32 runs = 0;
+    u32 runs{0};
     {
-        auto guard = defer([&runs]() noexcept -> void { ++runs; });
+        auto guard{defer([&runs]() noexcept -> void { ++runs; })};
         guard.release();
         CHECK(runs == 1);
 
@@ -139,12 +139,12 @@ TEST_CASE("release runs the action early, and only once")
 
 TEST_CASE("a moved-from guard does not run the action a second time")
 {
-    u32 runs = 0;
+    u32 runs{0};
     {
-        auto first = defer([&runs]() noexcept -> void { ++runs; });
+        auto first{defer([&runs]() noexcept -> void { ++runs; })};
         CHECK(runs == 0);
 
-        auto second = static_cast<decltype(first)&&>(first);
+        auto second{static_cast<decltype(first)&&>(first)};
         CHECK(runs == 0);
     }
     CHECK(runs == 1);
@@ -152,10 +152,10 @@ TEST_CASE("a moved-from guard does not run the action a second time")
 
 TEST_CASE("the destination of a move owns the action")
 {
-    u32 runs = 0;
+    u32 runs{0};
     {
-        auto first  = defer([&runs]() noexcept -> void { ++runs; });
-        auto second = static_cast<decltype(first)&&>(first);
+        auto first{defer([&runs]() noexcept -> void { ++runs; })};
+        auto second{static_cast<decltype(first)&&>(first)};
         second.release();
         CHECK(runs == 1);
     }
@@ -164,16 +164,16 @@ TEST_CASE("the destination of a move owns the action")
 
 TEST_CASE("an early return still runs the action")
 {
-    u32 runs  = 0;
-    auto body = [&runs](bool leave_early) noexcept -> u32
-    {
-        auto guard = defer([&runs]() noexcept -> void { ++runs; });
-        if (leave_early)
-        {
-            return 7;
-        }
-        return 9;
-    };
+    u32 runs{0};
+    auto body{[&runs](bool leave_early) noexcept -> u32
+              {
+                  auto guard{defer([&runs]() noexcept -> void { ++runs; })};
+                  if (leave_early)
+                  {
+                      return 7;
+                  }
+                  return 9;
+              }};
 
     CHECK(body(true) == 7);
     CHECK(runs == 1);
@@ -186,7 +186,7 @@ TEST_CASE("a function pointer is a callable")
 {
     g_runs = 0;
     {
-        auto guard = defer(&free_action);
+        auto guard{defer(&free_action)};
         CHECK(g_runs == 0);
     }
     CHECK(g_runs == 1);
@@ -194,10 +194,10 @@ TEST_CASE("a function pointer is a callable")
 
 TEST_CASE("an lvalue callable is copied into the guard")
 {
-    u32 runs = 0;
+    u32 runs{0};
     NoexceptAction action{&runs};
     {
-        auto guard = defer(action);
+        auto guard{defer(action)};
         CHECK(runs == 0);
     }
     CHECK(runs == 1);
@@ -205,7 +205,7 @@ TEST_CASE("an lvalue callable is copied into the guard")
 
 TEST_CASE("CTAD names the callable type")
 {
-    u32 runs = 0;
+    u32 runs{0};
     {
         ScopeExit guard{[&runs]() noexcept -> void { ++runs; }};
         CHECK(runs == 0);

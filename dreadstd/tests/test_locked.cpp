@@ -54,7 +54,8 @@ TEST_CASE("a guard writes the value and releases it at scope exit")
 {
     Locked<u32> locked{41};
     {
-        auto guard = locked.lock();
+        // the thread-safety analysis does not track a capability through braced init
+        auto guard(locked.lock());
         REQUIRE(static_cast<bool>(guard));
         CHECK(*guard == 41);
         *guard = 42;
@@ -63,7 +64,7 @@ TEST_CASE("a guard writes the value and releases it at scope exit")
     }
 
     // The next guard sees the previous guard's writes.
-    auto guard = locked.lock();
+    auto guard(locked.lock());
     CHECK(*guard == 43);
 }
 
@@ -71,14 +72,14 @@ TEST_CASE("try_lock on a free lock owns it and on a held lock is empty")
 {
     Locked<u32> locked{5};
     {
-        auto guard = locked.lock();
+        auto guard(locked.lock());
 
-        auto second = locked.try_lock();
+        auto second(locked.try_lock());
         CHECK_FALSE(static_cast<bool>(second));
         CHECK(second.get() == nullptr);
     }
 
-    auto third = locked.try_lock();
+    auto third(locked.try_lock());
     REQUIRE(static_cast<bool>(third));
     CHECK(*third == 5);
     *third = 6;
@@ -87,13 +88,13 @@ TEST_CASE("try_lock on a free lock owns it and on a held lock is empty")
 TEST_CASE("try_lock from another thread fails while this one holds it")
 {
     Locked<u32> locked{7};
-    auto guard = locked.lock();
+    auto guard(locked.lock());
 
-    bool second_acquired = true;
+    bool second_acquired{true};
     std::thread worker(
         [&locked, &second_acquired]() -> void
         {
-            auto second     = locked.try_lock();
+            auto second(locked.try_lock());
             second_acquired = static_cast<bool>(second);
         });
     worker.join();
@@ -106,19 +107,19 @@ TEST_CASE("mutual exclusion: four threads increment one guarded counter")
 {
     using dreadstd::core::u64;
     using dreadstd::core::usize;
-    constexpr usize THREAD_COUNT = 4;
-    constexpr u64 INCREMENTS     = 20'000;
+    constexpr usize THREAD_COUNT{4};
+    constexpr u64 INCREMENTS{20'000};
 
     Locked<u64> locked{0};
 
-    auto body = [&locked]() -> void
-    {
-        for (u64 count = 0; count < INCREMENTS; ++count)
-        {
-            auto guard = locked.lock();
-            ++*guard;
-        }
-    };
+    auto body{[&locked]() -> void
+              {
+                  for (u64 count{0}; count < INCREMENTS; ++count)
+                  {
+                      auto guard(locked.lock());
+                      ++*guard;
+                  }
+              }};
 
     std::thread first(body);
     std::thread second(body);
@@ -129,6 +130,6 @@ TEST_CASE("mutual exclusion: four threads increment one guarded counter")
     third.join();
     fourth.join();
 
-    auto guard = locked.lock();
+    auto guard(locked.lock());
     CHECK(*guard == THREAD_COUNT * INCREMENTS);
 }

@@ -17,30 +17,30 @@ struct Port
 };
 
 /// COM1 base address and register offsets, from the 16550 datasheet.
-constexpr u16 COM1_BASE_ADDRESS = 0x3f8;
-constexpr u16 REG_THR_DLL = 0; // transmitter holding / divisor latch low
-constexpr u16 REG_IER_DLM = 1; // interrupt enable / divisor latch high
-constexpr u16 REG_FCR = 2;     // FIFO control
-constexpr u16 REG_LCR = 3;     // line control
-constexpr u16 REG_MCR = 4;     // modem control
-constexpr u16 REG_LSR = 5;     // line status
+constexpr u16 COM1_BASE_ADDRESS{0x3f8};
+constexpr u16 REG_THR_DLL{0}; // transmitter holding / divisor latch low
+constexpr u16 REG_IER_DLM{1}; // interrupt enable / divisor latch high
+constexpr u16 REG_FCR{2};     // FIFO control
+constexpr u16 REG_LCR{3};     // line control
+constexpr u16 REG_MCR{4};     // modem control
+constexpr u16 REG_LSR{5};     // line status
 
 /// Values written by serial_init: 38400 baud, 8N1, FIFOs on, DTR/RTS asserted.
-constexpr u8 IER_INTERRUPTS_OFF = 0x00;
-constexpr u8 LCR_DLAB = 0x80;
-constexpr u8 LCR_8N1 = 0x03;
-constexpr u8 DIVISOR_LOW_38400 = 0x03;
-constexpr u8 DIVISOR_HIGH = 0x00;
-constexpr u8 FCR_ENABLE_CLEAR = 0xc7;
-constexpr u8 MCR_DTR_RTS_OUT2 = 0x0b;
-constexpr u8 LSR_THR_EMPTY = 0x20;
+constexpr u8 IER_INTERRUPTS_OFF{0x00};
+constexpr u8 LCR_DLAB{0x80};
+constexpr u8 LCR_8N1{0x03};
+constexpr u8 DIVISOR_LOW_38400{0x03};
+constexpr u8 DIVISOR_HIGH{0x00};
+constexpr u8 FCR_ENABLE_CLEAR{0xc7};
+constexpr u8 MCR_DTR_RTS_OUT2{0x0b};
+constexpr u8 LSR_THR_EMPTY{0x20};
 
 /// QEMU isa-debug-exit: a write of code here exits with status (code << 1) | 1.
-constexpr u16 DEBUG_EXIT_PORT = 0xf4;
+constexpr u16 DEBUG_EXIT_PORT{0xf4};
 
 constexpr auto com1(u16 offset) -> Port
 {
-    return Port{static_cast<u16>(COM1_BASE_ADDRESS + offset)};
+    return Port{.address = static_cast<u16>(COM1_BASE_ADDRESS + offset)};
 }
 
 inline void outb(Port port, u8 value)
@@ -102,6 +102,6 @@ extern "C" [[noreturn]] void early_exit(u32 code)
 {
     using dreadstd::core::platform::halt;
 
-    outl(Port{DEBUG_EXIT_PORT}, code);
+    outl(Port{.address = DEBUG_EXIT_PORT}, code);
     halt();
 }

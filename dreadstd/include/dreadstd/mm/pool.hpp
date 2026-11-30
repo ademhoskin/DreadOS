@@ -28,6 +28,7 @@
 /// slot is not reset for the next borrower. And because there are no atomics,
 /// concurrent access from two cores is a data race, not a rejected operation.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/detail/utility.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -38,6 +39,7 @@
 
 namespace dreadstd::mm
 {
+using dreadstd::core::Array;
 using dreadstd::core::Result;
 using dreadstd::core::Span;
 using dreadstd::core::detail::exchange;
@@ -89,9 +91,9 @@ public:
 protected:
     PoolBase() noexcept = default;
 
-    T* m_items          = nullptr;  ///< the derived pool's inline `T[N]`
-    usize* m_free_slots = nullptr;  ///< the derived pool's free-index stack
-    usize m_free_count  = 0;        ///< how many entries the stack holds
+    T* m_items{nullptr};           ///< the derived pool's inline `T[N]`
+    usize* m_free_slots{nullptr};  ///< the derived pool's free-index stack
+    usize m_free_count{0};         ///< how many entries the stack holds
 };
 }  // namespace detail
 
@@ -112,7 +114,7 @@ public:
     /// Takes the slot from `other`, which stops owning it.
     ///
     /// @param other the owner to move from
-    Pooled(Pooled&& other) noexcept : m_pool(other.m_pool), m_item(exchange(other.m_item, nullptr))
+    Pooled(Pooled&& other) noexcept : m_pool{other.m_pool}, m_item{exchange(other.m_item, nullptr)}
     {
         other.m_pool = nullptr;
     }
@@ -178,7 +180,7 @@ private:
 
     /// @param base the pool the slot belongs to
     /// @param item the acquired slot
-    Pooled(detail::PoolBase<T>* base, T* item) noexcept : m_pool(base), m_item(item)
+    Pooled(detail::PoolBase<T>* base, T* item) noexcept : m_pool{base}, m_item{item}
     {
     }
 
@@ -192,8 +194,8 @@ private:
         }
     }
 
-    detail::PoolBase<T>* m_pool = nullptr;  ///< where the slot returns
-    T* m_item                   = nullptr;  ///< the owned slot, or null
+    detail::PoolBase<T>* m_pool{nullptr};  ///< where the slot returns
+    T* m_item{nullptr};                    ///< the owned slot, or null
 };
 
 /// A fixed free list over `N` inline objects of type `T`.
@@ -220,10 +222,10 @@ public:
     /// @post `try_acquire()` returns the first slot
     constexpr Pool() noexcept
     {
-        this->m_items      = m_storage;
-        this->m_free_slots = m_free_stack;
+        this->m_items      = m_storage.data();
+        this->m_free_slots = m_free_stack.data();
         this->m_free_count = N;
-        for (usize index = 0; index < N; ++index)
+        for (usize index{0}; index < N; ++index)
         {
             free_stack()[index] = N - 1 - index;
         }
@@ -256,7 +258,7 @@ public:
     /// automatically.
     [[nodiscard]] auto acquire() noexcept -> Result<T*, PoolError>
     {
-        T* const item = try_acquire();
+        T* const item{try_acquire()};
         if (item == nullptr)
         {
             return Result<T*, PoolError>::err(PoolError::Exhausted);
@@ -291,10 +293,10 @@ private:
     /// @return a view over the free-index stack, so indexing happens in `Span`
     [[nodiscard]] constexpr auto free_stack() noexcept -> Span<usize>
     {
-        return Span<usize>(m_free_stack, N);
+        return Span<usize>{m_free_stack.data(), N};
     }
 
-    T m_storage[N]{};         ///< the slots, constructed with the pool
-    usize m_free_stack[N]{};  ///< the free-index stack; entries above the count are stale
+    Array<T, N> m_storage{};         ///< the slots, constructed with the pool
+    Array<usize, N> m_free_stack{};  ///< the free-index stack; entries above the count are stale
 };
 }  // namespace dreadstd::mm

@@ -50,13 +50,13 @@ class Duration
 {
 public:
     /// Nanoseconds in one second.
-    static constexpr i64 k_nanos_per_second = 1'000'000'000;
+    static constexpr i64 k_nanos_per_second{1'000'000'000};
 
     /// Nanoseconds in one millisecond.
-    static constexpr i64 k_nanos_per_millisecond = 1'000'000;
+    static constexpr i64 k_nanos_per_millisecond{1'000'000};
 
     /// Nanoseconds in one microsecond.
-    static constexpr i64 k_nanos_per_microsecond = 1000;
+    static constexpr i64 k_nanos_per_microsecond{1000};
 
     /// A zero duration.
     constexpr Duration() noexcept = default;
@@ -64,7 +64,7 @@ public:
     /// Adopts a nanosecond count.
     ///
     /// @param nanos the count; negative is a duration before the reference point
-    explicit constexpr Duration(i64 nanos) noexcept : m_nanos(nanos)
+    explicit constexpr Duration(i64 nanos) noexcept : m_nanos{nanos}
     {
     }
 

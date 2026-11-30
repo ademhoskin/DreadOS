@@ -59,7 +59,7 @@ public:
     ///
     /// @post interrupts are masked, and the value `A::disable()` returned is
     /// held for the destructor
-    IrqGuard() noexcept : m_state(A::disable())
+    IrqGuard() noexcept : m_state{A::disable()}
     {
     }
 

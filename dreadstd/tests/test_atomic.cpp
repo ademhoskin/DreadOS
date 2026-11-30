@@ -80,7 +80,7 @@ TEST_CASE("load reads the initial value and store publishes a new one")
     CHECK(value.load(Order::Acquire) == u32{42});
 
     // `load` is const, so a const reference must be able to read the value.
-    Atomic<u32> const& read_only = value;
+    Atomic<u32> const& read_only{value};
     CHECK(read_only.load(Order::SeqCst) == u32{42});
 }
 
@@ -145,7 +145,7 @@ TEST_CASE("fetch_sub returns the previous value and wraps at the width")
 TEST_CASE("compare_exchange succeeds and leaves expected alone")
 {
     Atomic<u32> value{u32{1}};
-    u32 expected = 1;
+    u32 expected{1};
     CHECK(value.compare_exchange(expected, u32{2}, Order::AcqRel, Order::Acquire));
     CHECK(expected == u32{1});
     CHECK(value.load(Order::Acquire) == u32{2});
@@ -154,7 +154,7 @@ TEST_CASE("compare_exchange succeeds and leaves expected alone")
 TEST_CASE("compare_exchange fails and updates expected with the observed value")
 {
     Atomic<u32> value{u32{3}};
-    u32 expected = 1;
+    u32 expected{1};
     CHECK(!value.compare_exchange(expected, u32{2}, Order::AcqRel, Order::Acquire));
     CHECK(expected == u32{3});
     CHECK(value.load(Order::Acquire) == u32{3});
@@ -162,10 +162,10 @@ TEST_CASE("compare_exchange fails and updates expected with the observed value")
 
 TEST_CASE("compare_exchange works on a pointer")
 {
-    int target = 0;
+    int target{0};
     Atomic<int*> value{nullptr};
 
-    int* expected = nullptr;
+    int* expected{nullptr};
     CHECK(value.compare_exchange(expected, &target, Order::AcqRel, Order::Acquire));
     CHECK(expected == nullptr);
     CHECK(value.load(Order::Acquire) == &target);

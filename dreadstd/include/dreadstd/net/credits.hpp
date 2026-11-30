@@ -77,7 +77,7 @@ public:
     /// exchange, so it retries at most once per competing operation.
     [[nodiscard]] auto try_acquire(usize count) noexcept -> bool
     {
-        usize current = m_available.load_relaxed();
+        usize current{m_available.load_relaxed()};
         while (current >= count)
         {
             if (m_available.compare_exchange(current, current - count, Order::Relaxed,
@@ -132,7 +132,7 @@ public:
     /// Every credit available.
     ///
     /// @post `available() == N`
-    constexpr Credits() noexcept : detail::CreditCounter(N)
+    constexpr Credits() noexcept : detail::CreditCounter{N}
     {
     }
 

@@ -130,8 +130,8 @@ TEST_CASE("from_address builds a handle from the integer address")
 {
     using dreadstd::core::usize;
     u32 storage{0x5A5A5A5A};
-    auto const address = reinterpret_cast<usize>(&storage);
-    Mmio<u32> reg      = Mmio<u32>::from_address(address);
+    auto const address{reinterpret_cast<usize>(&storage)};
+    Mmio<u32> reg{Mmio<u32>::from_address(address)};
 
     CHECK(reg.load(Order::Relaxed) == u32{0x5A5A5A5A});
     reg.store(u32{0xA5A5A5A5}, Order::Release);

@@ -40,7 +40,7 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto popcount(T value) noexc
 /// the answer this header documents.
 template<UnsignedInteger T> [[nodiscard]] constexpr auto clz(T value) noexcept -> T
 {
-    constexpr T WIDTH = static_cast<T>(sizeof(T) * 8);
+    constexpr T WIDTH{static_cast<T>(sizeof(T) * 8)};
     return value == T{} ? WIDTH : static_cast<T>(__builtin_clzg(value));
 }
 
@@ -49,7 +49,7 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto clz(T value) noexcept -
 /// @note The zero case is branched around the builtin for the same reason as `clz`.
 template<UnsignedInteger T> [[nodiscard]] constexpr auto ctz(T value) noexcept -> T
 {
-    constexpr T WIDTH = static_cast<T>(sizeof(T) * 8);
+    constexpr T WIDTH{static_cast<T>(sizeof(T) * 8)};
     return value == T{} ? WIDTH : static_cast<T>(__builtin_ctzg(value));
 }
 
@@ -63,8 +63,8 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto ctz(T value) noexcept -
 /// otherwise be by the full width, which is undefined for a 32- or 64-bit word.
 template<UnsignedInteger T> [[nodiscard]] constexpr auto rotl(T value, T count) noexcept -> T
 {
-    constexpr T WIDTH = static_cast<T>(sizeof(T) * 8);
-    T const shift     = static_cast<T>(count % WIDTH);
+    constexpr T WIDTH{static_cast<T>(sizeof(T) * 8)};
+    T const shift{static_cast<T>(count % WIDTH)};
     if (shift == T{})
     {
         return value;
@@ -83,8 +83,8 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto rotl(T value, T count) 
 /// the right definition of an out-of-range count.
 template<UnsignedInteger T> [[nodiscard]] constexpr auto rotr(T value, T count) noexcept -> T
 {
-    constexpr T WIDTH = static_cast<T>(sizeof(T) * 8);
-    T const shift     = static_cast<T>(count % WIDTH);
+    constexpr T WIDTH{static_cast<T>(sizeof(T) * 8)};
+    T const shift{static_cast<T>(count % WIDTH)};
     if (shift == T{})
     {
         return value;

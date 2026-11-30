@@ -13,6 +13,7 @@
 //
 // Standalone: its own main, no doctest.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/sync/atomic.hpp>
@@ -28,8 +29,8 @@ using dreadstd::sync::Atomic;
 using dreadstd::core::u32;
 using dreadstd::core::usize;
 
-constexpr u32 UPDATES        = 200'000;
-constexpr usize THREAD_COUNT = 8;
+constexpr u32 UPDATES{200'000};
+constexpr usize THREAD_COUNT{8};
 
 struct Payload
 {
@@ -39,8 +40,8 @@ struct Payload
 
 auto sample(Payload& payload) noexcept -> u32
 {
-    u32 const first  = payload.first.load_acquire();
-    u32 const second = payload.second.load_acquire();
+    u32 const first{payload.first.load_acquire()};
+    u32 const second{payload.second.load_acquire()};
     if (first != second)
     {
         return 0xFFFF'FFFFu;
@@ -64,8 +65,8 @@ auto seqlock_case() -> bool
         {
             for (;;)
             {
-                u32 const value =
-                    lock.read([&payload]() noexcept -> u32 { return sample(payload); });
+                u32 const value{
+                    lock.read([&payload]() noexcept -> u32 { return sample(payload); })};
                 if (value == 0xFFFF'FFFFu)
                 {
                     std::fprintf(stderr, "seqlock: accepted a mismatched pair\n");
@@ -81,7 +82,7 @@ auto seqlock_case() -> bool
     std::thread writer(
         [&lock, &payload, &writer_done]() -> void
         {
-            for (u32 version = 1; version <= UPDATES; ++version)
+            for (u32 version{1}; version <= UPDATES; ++version)
             {
                 lock.begin_write();
                 payload.first.store_release(version);
@@ -98,21 +99,22 @@ auto seqlock_case() -> bool
 
 auto once_case() -> bool
 {
+    using dreadstd::core::Array;
     using dreadstd::sync::Once;
 
     Once flag{};
     Atomic<u32> runs{};
     Atomic<bool> start{};
 
-    auto body = [&flag, &runs, &start]() -> void
-    {
-        while (!start.load_acquire())
-        {
-        }
-        flag.call_once([&runs]() noexcept -> void { (void)runs.fetch_add_acq_rel(1); });
-    };
+    auto body{[&flag, &runs, &start]() -> void
+              {
+                  while (!start.load_acquire())
+                  {
+                  }
+                  flag.call_once([&runs]() noexcept -> void { (void)runs.fetch_add_acq_rel(1); });
+              }};
 
-    std::thread threads[THREAD_COUNT];
+    Array<std::thread, THREAD_COUNT> threads{};
     for (auto& thread : threads)
     {
         thread = std::thread(body);

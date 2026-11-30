@@ -52,7 +52,7 @@ public:
     /// comes from outside the program.
     /// @note Implicit conversion is not offered: a `T*` becomes a `NonNull` only by naming the type
     /// or the factory, so a null that slipped through cannot reach a `NonNull` parameter unnoticed.
-    explicit constexpr NonNull(T* pointer) noexcept : m_pointer(pointer)
+    explicit constexpr NonNull(T* pointer) noexcept : m_pointer{pointer}
     {
         if (pointer == nullptr)
         {

@@ -102,7 +102,7 @@ public:
     /// rather than per send is why `send` has one error and not two.
     template<usize N>
     Endpoint(RingBuffer& outbound, RingBuffer& inbound, Credits<N>& credit) noexcept
-        : m_outbound(outbound), m_inbound(inbound), m_credits(credit)
+        : m_outbound{outbound}, m_inbound{inbound}, m_credits{credit}
     {
         if (inbound.capacity() < sizeof(I) || outbound.capacity() / sizeof(O) < N)
         {
@@ -132,7 +132,7 @@ public:
         // the room. A short push means a credit was handed out for space that
         // does not exist, which is the misconfiguration the constructor checks
         // for on the capacity it can see.
-        usize const copied = m_outbound.push(as_const_byte_span(message));
+        usize const copied{m_outbound.push(as_const_byte_span(message))};
         if (copied != sizeof(O))
         {
             contract_violation();
@@ -154,7 +154,7 @@ public:
         }
 
         I message{};
-        usize const copied = m_inbound.pop(as_byte_span(message));
+        usize const copied{m_inbound.pop(as_byte_span(message))};
         if (copied != sizeof(I))
         {
             contract_violation();

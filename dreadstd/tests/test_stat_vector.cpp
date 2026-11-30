@@ -42,7 +42,7 @@ constexpr StatVector<u32, 4> EMPTY{};
 /// reference to const, so it exercises `begin() const` / `end() const`.
 constexpr auto sum(StatVector<u32, 4> const& values) -> u32
 {
-    u32 total = 0;
+    u32 total{0};
     for (u32 const value : values)
     {
         total += value;
@@ -53,8 +53,8 @@ constexpr auto sum(StatVector<u32, 4> const& values) -> u32
 /// @return how many of `count` pushes succeeded
 constexpr auto push_counted(StatVector<u32, 4>& values, u32 count) -> usize
 {
-    usize stored = 0;
-    for (u32 i = 0; i < count; ++i)
+    usize stored{0};
+    for (u32 i{0}; i < count; ++i)
     {
         if (!values.push(i).has_value())
         {
@@ -73,7 +73,7 @@ constexpr auto make_two() -> StatVector<u32, 4>
     return values;
 }
 
-constexpr StatVector<u32, 4> TWO = make_two();
+constexpr StatVector<u32, 4> TWO{make_two()};
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -121,7 +121,7 @@ static_assert(TWO.data() + TWO.size() == TWO.end(), "end() is data() + size()");
 constexpr auto push_to_capacity_works() -> bool
 {
     StatVector<u32, 4> values;
-    usize const stored = push_counted(values, 4);
+    usize const stored{push_counted(values, 4)};
     return stored == 4 && values.size() == 4 && values.full() && values[3] == 3;
 }
 static_assert(push_to_capacity_works(), "push on the last free slot succeeds");
@@ -130,7 +130,7 @@ constexpr auto push_past_capacity_fails() -> bool
 {
     StatVector<u32, 4> values;
     (void)push_counted(values, 4);
-    auto const rejected = values.push(99);
+    auto const rejected{values.push(99)};
     return !rejected.has_value() &&
            rejected.error() == VectorError::Full &&
            values.size() == 4 &&
@@ -152,8 +152,8 @@ static_assert(push_accepted_returns_value_arm(), "a push that fits reports succe
 
 constexpr auto pop_returns_last_and_shrinks() -> bool
 {
-    StatVector<u32, 4> values = make_two();
-    auto const last           = values.pop_back();
+    StatVector<u32, 4> values{make_two()};
+    auto const last{values.pop_back()};
     return last == 20 && values.size() == 1 && values[0] == 10 && !values.full();
 }
 static_assert(pop_returns_last_and_shrinks(), "pop_back returns the last live element");
@@ -162,7 +162,7 @@ constexpr auto pop_all_the_way_down() -> bool
 {
     StatVector<u32, 1> values;
     (void)values.push(7);
-    auto const only = values.pop_back();
+    auto const only{values.pop_back()};
     return only == 7 && values.empty() && values.begin() == values.end();
 }
 static_assert(pop_all_the_way_down(), "popping the last element leaves an empty vector");
@@ -184,9 +184,9 @@ static_assert(pop_then_push_reuses_the_slot(), "a freed slot is writable again")
 
 constexpr auto clear_makes_empty() -> bool
 {
-    StatVector<u32, 4> values = make_two();
+    StatVector<u32, 4> values{make_two()};
     values.clear();
-    bool const emptied = values.empty() && values.begin() == values.end() && !values.full();
+    bool const emptied{values.empty() && values.begin() == values.end() && !values.full()};
     (void)values.push(8);
     return emptied && values.size() == 1 && values[0] == 8;
 }
@@ -226,8 +226,8 @@ static_assert(overload_types(), "the const overloads hand out pointers and refer
 
 constexpr auto copies_are_independent() -> bool
 {
-    StatVector<u32, 4> original = make_two();
-    StatVector<u32, 4> copy     = original;
+    StatVector<u32, 4> original{make_two()};
+    StatVector<u32, 4> copy{original};
     (void)copy.push(30);
     (void)original.pop_back();
     return original.size() == 1 && copy.size() == 3 && copy[2] == 30;
@@ -254,7 +254,7 @@ TEST_CASE("a stat_vector of aggregates stores and returns whole elements")
     CHECK(packets.push(Packet{.id = 2, .flags = 0x20u}).has_value());
     CHECK(packets.full());
 
-    auto const rejected = packets.push(Packet{.id = 3, .flags = 0x30u});
+    auto const rejected{packets.push(Packet{.id = 3, .flags = 0x30u})};
     REQUIRE_FALSE(rejected.has_value());
     CHECK(rejected.error() == VectorError::Full);
 
@@ -262,7 +262,7 @@ TEST_CASE("a stat_vector of aggregates stores and returns whole elements")
     CHECK(packets[0].id == 1);
     CHECK(packets[1].flags == 0x20u);
 
-    auto const last = packets.pop_back();
+    auto const last{packets.pop_back()};
     CHECK(last.id == 2);
     CHECK(last.flags == 0x20u);
     CHECK(packets.size() == 1);
@@ -271,13 +271,13 @@ TEST_CASE("a stat_vector of aggregates stores and returns whole elements")
 TEST_CASE("push and pop over a full cycle leave the vector empty")
 {
     StatVector<u8, 8> bytes;
-    for (u8 i = 0; i < 8; ++i)
+    for (u8 i{0}; i < 8; ++i)
     {
         CHECK(bytes.push(i).has_value());
     }
     CHECK(bytes.full());
 
-    for (u8 i = 8; i > 0; --i)
+    for (u8 i{8}; i > 0; --i)
     {
         CHECK(bytes.pop_back() == static_cast<u8>(i - 1));
     }

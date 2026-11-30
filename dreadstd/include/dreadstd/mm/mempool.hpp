@@ -42,6 +42,7 @@
 /// buffer. Finally, a `Backing` that hands the same object to two mempools satisfies
 /// `MempoolBacking` exactly.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -52,6 +53,7 @@
 
 namespace dreadstd::mm
 {
+using dreadstd::core::Array;
 using dreadstd::core::Result;
 using dreadstd::core::Span;
 using dreadstd::core::contract_violation;
@@ -100,10 +102,10 @@ template<typename T, typename Backing> class Mempool final
 
 public:
     /// Objects in one bulk operation, and the watermark: below this the cache cannot serve a bulk.
-    static constexpr usize k_bulk = 32;
+    static constexpr usize k_bulk{32};
 
     /// Objects the cache holds. Two bulks, so a refill answers a bulk and leaves one in reserve.
-    static constexpr usize k_cache_capacity = 2 * k_bulk;
+    static constexpr usize k_cache_capacity{2 * k_bulk};
 
     /// Takes the cache in front of `backing`.
     ///
@@ -112,7 +114,7 @@ public:
     ///
     /// @param backing the free list this mempool draws from and gives back to; it must outlive the
     /// mempool
-    constexpr explicit Mempool(Backing& backing) noexcept : m_backing(backing)
+    constexpr explicit Mempool(Backing& backing) noexcept : m_backing{backing}
     {
     }
 
@@ -145,8 +147,8 @@ public:
         {
             return Result<usize, MempoolError>::err(MempoolError::Exhausted);
         }
-        usize const count = m_count < k_bulk ? m_count : k_bulk;
-        for (usize index = 0; index < count; ++index)
+        usize const count{m_count < k_bulk ? m_count : k_bulk};
+        for (usize index{0}; index < count; ++index)
         {
             out[index] = cache()[--m_count];
         }
@@ -180,7 +182,7 @@ public:
         {
             flush();
         }
-        for (usize index = 0; index < in.size(); ++index)
+        for (usize index{0}; index < in.size(); ++index)
         {
             cache()[m_count++] = in[index];
         }
@@ -198,7 +200,7 @@ private:
     {
         while (m_count < k_cache_capacity)
         {
-            T* const item = m_backing.try_acquire();
+            T* const item{m_backing.try_acquire()};
             if (item == nullptr)
             {
                 return;
@@ -215,7 +217,7 @@ private:
     /// @post `m_count` is `k_bulk` lower
     auto flush() noexcept -> void
     {
-        for (usize index = 0; index < k_bulk; ++index)
+        for (usize index{0}; index < k_bulk; ++index)
         {
             m_backing.release(cache()[--m_count]);
         }
@@ -226,16 +228,16 @@ private:
     /// @return a view over the cache, so indexing happens in `Span`
     [[nodiscard]] auto cache() noexcept -> Span<T*>
     {
-        return Span<T*>(m_cache, k_cache_capacity);
+        return Span<T*>{m_cache.data(), k_cache_capacity};
     }
 
     /// @return a view over the cache, so indexing happens in `Span`
     [[nodiscard]] auto cache() const noexcept -> Span<T* const>
     {
-        return Span<T* const>(m_cache, k_cache_capacity);
+        return Span<T* const>{m_cache.data(), k_cache_capacity};
     }
 
-    T* m_cache[k_cache_capacity]{};  ///< the per-core cache, a stack: newest on top
-    usize m_count = 0;               ///< how many entries of the cache are live
+    Array<T*, k_cache_capacity> m_cache{};  ///< the per-core cache, a stack: newest on top
+    usize m_count{0};                       ///< how many entries of the cache are live
 };
 }  // namespace dreadstd::mm

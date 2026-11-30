@@ -18,6 +18,7 @@
 // Run with `just bench`. Not part of `just check`: a benchmark that runs on
 // every commit is a benchmark people stop reading.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/widths.hpp>
 
@@ -29,25 +30,26 @@ using dreadstd::core::u64;
 
 namespace
 {
+using dreadstd::core::Array;
 using dreadstd::core::u8;
 using dreadstd::core::usize;
 
 /// Written by every loop and read once, so the optimizer cannot delete the work.
-u64 volatile g_sink = 0;
+u64 volatile g_sink{0};
 
-inline constexpr usize ARMS     = 8;
-inline constexpr u32 ITERATIONS = 4'000'000;
+inline constexpr usize ARMS{8};
+inline constexpr u32 ITERATIONS{4'000'000};
 
 /// The tag stream is precomputed so the distribution is a property of the data
 /// the loop reads, not a branch inside the timed region. Generating it inline
 /// would charge every row for the generator's own branch, which is how a
 /// benchmark "shows" that skew hurts dispatch.
-inline constexpr u32 TAGS = 4096;
-u8 g_tags[TAGS]           = {};
+inline constexpr u32 TAGS{4096};
+Array<u8, TAGS> g_tags{};
 
 auto fill_tags(bool skewed) -> void
 {
-    for (u32 i = 0; i < TAGS; ++i)
+    for (u32 i{0}; i < TAGS; ++i)
     {
         g_tags[i] = static_cast<u8>(skewed ? ((i % 10) < 8 ? 0 : (i % ARMS)) : (i % ARMS));
     }
@@ -65,8 +67,8 @@ template<typename F> auto time_ns(F&& body) -> double
     clock_gettime(CLOCK_MONOTONIC_RAW, &start);
     body();
     clock_gettime(CLOCK_MONOTONIC_RAW, &end);
-    auto const ns = static_cast<double>(end.tv_sec - start.tv_sec) * 1e9 +
-                    static_cast<double>(end.tv_nsec - start.tv_nsec);
+    auto const ns{static_cast<double>(end.tv_sec - start.tv_sec) * 1e9 +
+                  static_cast<double>(end.tv_nsec - start.tv_nsec)};
     return ns / static_cast<double>(ITERATIONS);
 }
 
@@ -127,9 +129,9 @@ auto dispatch_tagged2(Tagged2 const& v) -> u32
 {
     if (v.tag == 0)
     {
-        return run_arm(A0{v.payload});
+        return run_arm(A0{.x = v.payload});
     }
-    return run_arm(A1{v.payload});
+    return run_arm(A1{.x = v.payload});
 }
 
 // ---------------------------------------------------------------------------
@@ -148,9 +150,9 @@ template<typename F> auto visit_proto2(ProtoVariant2 const& v, F&& f) -> u32
     switch (v.tag)
     {
     case 0:
-        return f(A0{v.a0});
+        return f(A0{.x = v.a0});
     default:
-        return f(A1{v.a1});
+        return f(A1{.x = v.a1});
     }
 }
 
@@ -174,21 +176,21 @@ auto dispatch_switch8(Tagged8 const& v) -> u32
     switch (v.tag)
     {
     case 0:
-        return run_arm(A0{v.payload});
+        return run_arm(A0{.x = v.payload});
     case 1:
-        return run_arm(A1{v.payload});
+        return run_arm(A1{.x = v.payload});
     case 2:
-        return run_arm(A2{v.payload});
+        return run_arm(A2{.x = v.payload});
     case 3:
-        return run_arm(A3{v.payload});
+        return run_arm(A3{.x = v.payload});
     case 4:
-        return run_arm(A4{v.payload});
+        return run_arm(A4{.x = v.payload});
     case 5:
-        return run_arm(A5{v.payload});
+        return run_arm(A5{.x = v.payload});
     case 6:
-        return run_arm(A6{v.payload});
+        return run_arm(A6{.x = v.payload});
     default:
-        return run_arm(A7{v.payload});
+        return run_arm(A7{.x = v.payload});
     }
 }
 
@@ -199,7 +201,7 @@ auto dispatch_switch8(Tagged8 const& v) -> u32
 struct ProtoVariant8
 {
     u32 tag;
-    u32 arms[ARMS];
+    Array<u32, ARMS> arms{};
 };
 
 template<typename F> auto visit_proto8(ProtoVariant8 const& v, F&& f) -> u32
@@ -207,21 +209,21 @@ template<typename F> auto visit_proto8(ProtoVariant8 const& v, F&& f) -> u32
     switch (v.tag)
     {
     case 0:
-        return f(A0{v.arms[0]});
+        return f(A0{.x = v.arms[0]});
     case 1:
-        return f(A1{v.arms[1]});
+        return f(A1{.x = v.arms[1]});
     case 2:
-        return f(A2{v.arms[2]});
+        return f(A2{.x = v.arms[2]});
     case 3:
-        return f(A3{v.arms[3]});
+        return f(A3{.x = v.arms[3]});
     case 4:
-        return f(A4{v.arms[4]});
+        return f(A4{.x = v.arms[4]});
     case 5:
-        return f(A5{v.arms[5]});
+        return f(A5{.x = v.arms[5]});
     case 6:
-        return f(A6{v.arms[6]});
+        return f(A6{.x = v.arms[6]});
     default:
-        return f(A7{v.arms[7]});
+        return f(A7{.x = v.arms[7]});
     }
 }
 
@@ -249,7 +251,7 @@ template<usize I> struct Derived : Base
     u32 x;
     auto run() const -> u32 override
     {
-        return run_arm(A0{x});
+        return run_arm(A0{.x = x});
     }
 };
 
@@ -276,29 +278,29 @@ auto main() -> int
     Derived<7> d7{7};
     Base const* virtuals[ARMS] = {&d0, &d1, &d2, &d3, &d4, &d5, &d6, &d7};
 
-    for (u32 mode = 0; mode < 2; ++mode)
+    for (u32 mode{0}; mode < 2; ++mode)
     {
         fill_tags(mode != 0);
         std::printf("\n%s distribution\n", mode == 0 ? "uniform" : "skewed (80% arm 0)");
 
-        auto const t_tagged2 = time_ns(
+        auto const t_tagged2{time_ns(
             [&] -> void
             {
-                u64 sum = 0;
-                for (u32 i = 0; i < ITERATIONS; ++i)
+                u64 sum{0};
+                for (u32 i{0}; i < ITERATIONS; ++i)
                 {
                     tagged2.tag      = tag_at(i) == 0 ? 0u : 1u;
                     tagged2.payload  = i;
                     sum             += dispatch_tagged2(tagged2);
                 }
                 g_sink = sum;
-            });
+            })};
 
-        auto const t_variant2 = time_ns(
+        auto const t_variant2{time_ns(
             [&] -> void
             {
-                u64 sum = 0;
-                for (u32 i = 0; i < ITERATIONS; ++i)
+                u64 sum{0};
+                for (u32 i{0}; i < ITERATIONS; ++i)
                 {
                     variant2.tag  = tag_at(i) == 0 ? 0u : 1u;
                     variant2.a0   = i;
@@ -306,48 +308,48 @@ auto main() -> int
                     sum          += dispatch_variant2(variant2);
                 }
                 g_sink = sum;
-            });
+            })};
 
-        auto const t_switch8 = time_ns(
+        auto const t_switch8{time_ns(
             [&] -> void
             {
-                u64 sum = 0;
-                for (u32 i = 0; i < ITERATIONS; ++i)
+                u64 sum{0};
+                for (u32 i{0}; i < ITERATIONS; ++i)
                 {
                     tagged8.tag      = tag_at(i);
                     tagged8.payload  = i;
                     sum             += dispatch_switch8(tagged8);
                 }
                 g_sink = sum;
-            });
+            })};
 
-        auto const t_variant8 = time_ns(
+        auto const t_variant8{time_ns(
             [&] -> void
             {
-                u64 sum = 0;
-                for (u32 i = 0; i < ITERATIONS; ++i)
+                u64 sum{0};
+                for (u32 i{0}; i < ITERATIONS; ++i)
                 {
                     // Only the live arm is written: an all-arms-live layout
                     // costs its size in cache, not a store to every arm on
                     // every construction.
-                    auto const arm      = tag_at(i);
+                    auto const arm{tag_at(i)};
                     variant8.tag        = arm;
                     variant8.arms[arm]  = i;
                     sum                += dispatch_variant8(variant8);
                 }
                 g_sink = sum;
-            });
+            })};
 
-        auto const t_virtual8 = time_ns(
+        auto const t_virtual8{time_ns(
             [&] -> void
             {
-                u64 sum = 0;
-                for (u32 i = 0; i < ITERATIONS; ++i)
+                u64 sum{0};
+                for (u32 i{0}; i < ITERATIONS; ++i)
                 {
                     sum += dispatch_virtual8(virtuals[tag_at(i)]);
                 }
                 g_sink = sum;
-            });
+            })};
 
         std::printf("  two arms   tag+if      %6.2f ns/op\n", t_tagged2);
         std::printf("  two arms   variant     %6.2f ns/op\n", t_variant2);

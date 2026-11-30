@@ -72,9 +72,9 @@ namespace detail
 /// alignment does.
 template<typename T, typename E> constexpr auto result_size() noexcept -> __SIZE_TYPE__
 {
-    constexpr __SIZE_TYPE__ error_offset = (sizeof(T) + alignof(E) - 1) / alignof(E) * alignof(E);
-    constexpr __SIZE_TYPE__ payload      = error_offset + sizeof(E) + 1;
-    constexpr __SIZE_TYPE__ strictest    = alignof(T) > alignof(E) ? alignof(T) : alignof(E);
+    constexpr __SIZE_TYPE__ error_offset{(sizeof(T) + alignof(E) - 1) / alignof(E) * alignof(E)};
+    constexpr __SIZE_TYPE__ payload{error_offset + sizeof(E) + 1};
+    constexpr __SIZE_TYPE__ strictest{alignof(T) > alignof(E) ? alignof(T) : alignof(E)};
     return (payload + strictest - 1) / strictest * strictest;
 }
 }  // namespace detail
@@ -245,9 +245,9 @@ private:
     /// and a complete type, so the size assertion below can sit at class scope.
     struct Stored
     {
-        T value{};                             ///< the success value; live when `state` is `Ok`
-        E error{};                             ///< the error value; live when `state` is `Err`
-        ResultState state = ResultState::Err;  ///< invariant: names the live arm
+        T value{};                            ///< the success value; live when `state` is `Ok`
+        E error{};                            ///< the error value; live when `state` is `Err`
+        ResultState state{ResultState::Err};  ///< invariant: names the live arm
     };
 
     // Class scope, so the check runs for every instantiation, including one that only ever builds
@@ -286,13 +286,13 @@ private:
 /// @note What is not caught: the enclosing function must return the same `Result<T, E>` type, and a
 /// mismatch is diagnosed at the `return` rather than where the macro is written. Inside a lambda it
 /// returns from the lambda, not from the caller of the lambda.
-#define DREADSTD_TRY(expression)                                                    \
-    ({                                                                          \
-        auto dreadstd_try_result = (expression);                                    \
-        if (!dreadstd_try_result.has_value())                                       \
-        {                                                                       \
-            return decltype(dreadstd_try_result)::err(dreadstd_try_result.error());     \
-        }                                                                       \
-        dreadstd_try_result.value();                                                \
+#define DREADSTD_TRY(expression)                                                     \
+    ({                                                                               \
+        auto dreadstd_try_result{(expression)};                                      \
+        if (!dreadstd_try_result.has_value())                                        \
+        {                                                                            \
+            return decltype(dreadstd_try_result)::err(dreadstd_try_result.error());  \
+        }                                                                            \
+        dreadstd_try_result.value();                                                 \
     })
 // clang-format on

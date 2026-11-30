@@ -27,7 +27,7 @@ namespace
 {
 /// Bumped by the argument of a compiled-out assert. If the macro evaluated its
 /// argument -- or hoisted it into a discarded branch -- this stops being zero.
-int evaluations = 0;
+int evaluations{0};
 
 /// Side-effecting and false: either property alone would hide a bug, so the
 /// argument has both.

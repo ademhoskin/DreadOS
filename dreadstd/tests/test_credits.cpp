@@ -122,15 +122,15 @@ TEST_CASE("two threads never take more than the capacity")
     Credits<1000> pool{};
     std::atomic<usize> taken{0};
 
-    auto const drain = [&pool, &taken] -> void
-    {
-        usize local = 0;
-        while (pool.try_acquire(1))
-        {
-            ++local;
-        }
-        taken.fetch_add(local);
-    };
+    auto const drain{[&pool, &taken] -> void
+                     {
+                         usize local{0};
+                         while (pool.try_acquire(1))
+                         {
+                             ++local;
+                         }
+                         taken.fetch_add(local);
+                     }};
 
     std::thread first{drain};
     std::thread second{drain};

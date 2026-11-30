@@ -31,7 +31,7 @@ namespace
 using dreadstd::core::detail::is_same_v;
 
 /// The host order as the compiler reports it, independent of the header.
-constexpr bool HOST_IS_LITTLE_ENDIAN = __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__;
+constexpr bool HOST_IS_LITTLE_ENDIAN{__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__};
 
 /// Unconditional byte reversal, straight from the compiler builtins.
 template<typename T> constexpr auto reversed(T value) -> T
@@ -71,7 +71,7 @@ template<typename T> constexpr auto endpoints_hold() -> bool
 {
     constexpr T zero{0};
     constexpr T one{1};
-    constexpr T max = static_cast<T>(~T{0});
+    constexpr T max{static_cast<T>(~T{0})};
     return to_le(zero) == le_expected(zero) &&
            to_le(one) == le_expected(one) &&
            to_le(max) == le_expected(max) &&
@@ -88,10 +88,10 @@ template<typename T> constexpr auto endpoints_hold() -> bool
 
 /// Every function returns its argument's own type, with no widening.
 template<typename T>
-inline constexpr bool returns_same_type_v = is_same_v<decltype(to_le(T{})), T> &&
-                                            is_same_v<decltype(from_le(T{})), T> &&
-                                            is_same_v<decltype(to_be(T{})), T> &&
-                                            is_same_v<decltype(from_be(T{})), T>;
+inline constexpr bool returns_same_type_v{is_same_v<decltype(to_le(T{})), T> &&
+                                          is_same_v<decltype(from_le(T{})), T> &&
+                                          is_same_v<decltype(to_be(T{})), T> &&
+                                          is_same_v<decltype(from_be(T{})), T>};
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -150,10 +150,10 @@ static_assert(from_be(u16{0xFFFF}) == be_expected(u16{0xFFFF}));
 // that fails with concrete arguments is a hard error in clang, while the same
 // call through a template parameter is the substitution failure a
 // `requires`-expression turns into `false`.
-template<typename T> inline constexpr bool accepts_to_le   = requires { to_le(T{}); };
-template<typename T> inline constexpr bool accepts_from_le = requires { from_le(T{}); };
-template<typename T> inline constexpr bool accepts_to_be   = requires { to_be(T{}); };
-template<typename T> inline constexpr bool accepts_from_be = requires { from_be(T{}); };
+template<typename T> inline constexpr bool accepts_to_le{requires { to_le(T{}); }};
+template<typename T> inline constexpr bool accepts_from_le{requires { from_le(T{}); }};
+template<typename T> inline constexpr bool accepts_to_be{requires { to_be(T{}); }};
+template<typename T> inline constexpr bool accepts_from_be{requires { from_be(T{}); }};
 
 static_assert(accepts_to_le<u8> && accepts_to_le<u16> && accepts_to_le<u32> && accepts_to_le<u64>);
 static_assert(accepts_from_le<u8> &&
@@ -185,10 +185,10 @@ static_assert(returns_same_type_v<u8> &&
 
 TEST_CASE("every u16 converts as the compiler's reversal says")
 {
-    u32 failures = 0;
-    for (u32 raw = 0; raw <= 0xFFFFu; ++raw)
+    u32 failures{0};
+    for (u32 raw{0}; raw <= 0xFFFFu; ++raw)
     {
-        auto const value = static_cast<u16>(raw);
+        auto const value{static_cast<u16>(raw)};
         if (to_le(value) != le_expected(value) ||
             from_le(value) != le_expected(value) ||
             to_be(value) != be_expected(value) ||

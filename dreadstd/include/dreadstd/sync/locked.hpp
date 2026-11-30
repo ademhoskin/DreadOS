@@ -133,7 +133,7 @@ public:
         /// @param owner the locked value
         /// @post the inner lock is held
         explicit Guard(Locked& owner) noexcept __attribute__((acquire_capability(owner)))
-            : m_owner(&owner)
+            : m_owner{&owner}
         {
             m_owner->m_lock.lock();
         }
@@ -146,7 +146,7 @@ public:
         /// @note The unnamed `AdoptTag` disambiguates this from the locking
         /// constructor.
         Guard(Locked& owner, AdoptTag) noexcept __attribute__((acquire_capability(owner)))
-            : m_owner(&owner)
+            : m_owner{&owner}
         {
         }
 
@@ -161,7 +161,7 @@ public:
             return Unit{};
         }
 
-        Locked* m_owner = nullptr;  ///< the owner while held, `nullptr` when empty
+        Locked* m_owner{nullptr};  ///< the owner while held, `nullptr` when empty
     };
 
     /// A `Locked` holding a default-constructed `T`.
@@ -178,7 +178,7 @@ public:
     ///
     /// @param value the initial value, moved in
     /// @post the value equals the argument and the lock is free
-    explicit constexpr Locked(T value) noexcept : m_lock{}, m_value(move(value))
+    explicit constexpr Locked(T value) noexcept : m_lock{}, m_value{move(value)}
     {
     }
 

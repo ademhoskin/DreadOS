@@ -13,6 +13,7 @@
 // violated precondition kills the process and an in-process check could only
 // observe the surviving path.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/ring.hpp>
 #include <dreadstd/core/span.hpp>
 #include <dreadstd/core/widths.hpp>
@@ -24,6 +25,7 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
+using dreadstd::core::Array;
 using dreadstd::net::Credits;
 using dreadstd::net::Endpoint;
 using dreadstd::net::EndpointError;
@@ -46,15 +48,15 @@ struct Message
 struct Link
 {
     Link() noexcept
-        : to_peer{Span<u8>(storage_to_peer, sizeof(storage_to_peer))},
-          to_host{Span<u8>(storage_to_host, sizeof(storage_to_host))}
+        : to_peer{Span<u8>(storage_to_peer.data(), sizeof(storage_to_peer))},
+          to_host{Span<u8>(storage_to_host.data(), sizeof(storage_to_host))}
     {
     }
 
-    u8 storage_to_peer[64]{};  ///< declared before the rings: they wrap it
-    u8 storage_to_host[64]{};  ///< and the other direction
-    RingBuffer to_peer;        ///< host writes, peer reads
-    RingBuffer to_host;        ///< peer writes, host reads
+    Array<u8, 64> storage_to_peer{};  ///< declared before the rings: they wrap it
+    Array<u8, 64> storage_to_host{};  ///< and the other direction
+    RingBuffer to_peer;               ///< host writes, peer reads
+    RingBuffer to_host;               ///< peer writes, host reads
 };
 }  // namespace
 
@@ -85,7 +87,7 @@ TEST_CASE("a loopback pair round-trips integers in order")
     {
         CHECK(host.send(0xAAAA'5555u).has_value());
         CHECK(host_credits.available() == 7);
-        auto const got = peer.recv();
+        auto const got{peer.recv()};
         REQUIRE(got.has_value());
         CHECK(*got == 0xAAAA'5555u);
         CHECK(peer_credits.available() == 8);
@@ -94,20 +96,20 @@ TEST_CASE("a loopback pair round-trips integers in order")
     SUBCASE("peer to host")
     {
         CHECK(peer.send(0x1234'5678u).has_value());
-        auto const got = host.recv();
+        auto const got{host.recv()};
         REQUIRE(got.has_value());
         CHECK(*got == 0x1234'5678u);
     }
 
     SUBCASE("several messages keep their order")
     {
-        for (u32 value = 0; value < 8; ++value)
+        for (u32 value{0}; value < 8; ++value)
         {
             CHECK(host.send(value).has_value());
         }
-        for (u32 value = 0; value < 8; ++value)
+        for (u32 value{0}; value < 8; ++value)
         {
-            auto const got = peer.recv();
+            auto const got{peer.recv()};
             REQUIRE(got.has_value());
             CHECK(*got == value);
         }
@@ -123,8 +125,8 @@ TEST_CASE("a struct message round-trips byte for byte")
     Endpoint<Message, Message> host{link.to_peer, link.to_host, host_credits};
     Endpoint<Message, Message> peer{link.to_host, link.to_peer, peer_credits};
 
-    CHECK(host.send(Message{7, 0xDEAD'BEEFu}).has_value());
-    auto const got = peer.recv();
+    CHECK(host.send(Message{.sequence = 7, .payload = 0xDEAD'BEEFu}).has_value());
+    auto const got{peer.recv()};
     REQUIRE(got.has_value());
     CHECK(got->sequence == 7);
     CHECK(got->payload == 0xDEAD'BEEFu);
@@ -146,16 +148,16 @@ TEST_CASE("credits exhaustion refuses the send and keeps the queued messages")
     CHECK(host.send(2u).has_value());
     CHECK(host_credits.available() == 0);
 
-    auto const refused = host.send(3u);
+    auto const refused{host.send(3u)};
     REQUIRE_FALSE(refused.has_value());
     CHECK(refused.error() == EndpointError::NoCredits);
     CHECK(host_credits.available() == 0);
 
     // Neither queued message moved: the refusal wrote nothing.
-    auto const first = peer.recv();
+    auto const first{peer.recv()};
     REQUIRE(first.has_value());
     CHECK(*first == 1u);
-    auto const second = peer.recv();
+    auto const second{peer.recv()};
     REQUIRE(second.has_value());
     CHECK(*second == 2u);
     CHECK_FALSE(peer.recv().has_value());
@@ -166,7 +168,7 @@ TEST_CASE("credits exhaustion refuses the send and keeps the queued messages")
         CHECK(host_credits.available() == 1);
         CHECK(host.send(3u).has_value());
         CHECK_FALSE(host.send(4u).has_value());
-        auto const third = peer.recv();
+        auto const third{peer.recv()};
         REQUIRE(third.has_value());
         CHECK(*third == 3u);
     }
@@ -180,13 +182,13 @@ TEST_CASE("a pump loop loses no message as credits recycle")
     Endpoint<u32, u32> host{link.to_peer, link.to_host, host_credits};
     Endpoint<u32, u32> peer{link.to_host, link.to_peer, peer_credits};
 
-    u32 expected = 0;
-    for (u32 value = 0; value < 200; ++value)
+    u32 expected{0};
+    for (u32 value{0}; value < 200; ++value)
     {
         // Drain first, returning each credit the transport has finished with.
         for (;;)
         {
-            auto const got = peer.recv();
+            auto const got{peer.recv()};
             if (!got.has_value())
             {
                 break;
@@ -202,7 +204,7 @@ TEST_CASE("a pump loop loses no message as credits recycle")
     // Drain the tail so every message is accounted for.
     for (;;)
     {
-        auto const got = peer.recv();
+        auto const got{peer.recv()};
         if (!got.has_value())
         {
             break;
@@ -228,16 +230,16 @@ TEST_CASE("recv on a silent peer returns Empty and consumes nothing")
     Endpoint<u32, u32> host{link.to_peer, link.to_host, host_credits};
     Endpoint<u32, u32> peer{link.to_host, link.to_peer, peer_credits};
 
-    for (usize attempt = 0; attempt < 8; ++attempt)
+    for (usize attempt{0}; attempt < 8; ++attempt)
     {
-        auto const got = host.recv();
+        auto const got{host.recv()};
         REQUIRE_FALSE(got.has_value());
         CHECK(got.error() == EndpointError::Empty);
     }
 
     // The peer wakes up late; nothing was consumed by the polls above.
     CHECK(peer.send(0xFEEDu).has_value());
-    auto const got = host.recv();
+    auto const got{host.recv()};
     REQUIRE(got.has_value());
     CHECK(*got == 0xFEEDu);
 }
@@ -259,7 +261,7 @@ TEST_CASE("recv waits for a whole message and never takes a partial one")
     CHECK_FALSE(host.recv().has_value());
 
     CHECK(peer.send(u16{0x2222}).has_value());
-    auto const got = host.recv();
+    auto const got{host.recv()};
     REQUIRE(got.has_value());
     CHECK(*got == 0x2222'1111u);
 }
@@ -271,10 +273,10 @@ TEST_CASE("recv waits for a whole message and never takes a partial one")
 TEST_CASE("a ring too small for one message traps")
 {
     using dreadstd::core::u64;
-    u8 inbound_storage[4]{};
-    u8 outbound_storage[64]{};
-    RingBuffer inbound{Span<u8>(inbound_storage, sizeof(inbound_storage))};
-    RingBuffer outbound{Span<u8>(outbound_storage, sizeof(outbound_storage))};
+    Array<u8, 4> inbound_storage{};
+    Array<u8, 64> outbound_storage{};
+    RingBuffer inbound{Span<u8>(inbound_storage.data(), sizeof(inbound_storage))};
+    RingBuffer outbound{Span<u8>(outbound_storage.data(), sizeof(outbound_storage))};
     Credits<1> credit{};
 
     CHECK(dreadstd_test::dies_by_signal(
@@ -287,10 +289,10 @@ TEST_CASE("a ring too small for one message traps")
 
 TEST_CASE("credits that do not fit the outbound ring trap")
 {
-    u8 inbound_storage[64]{};
-    u8 outbound_storage[16]{};
-    RingBuffer inbound{Span<u8>(inbound_storage, sizeof(inbound_storage))};
-    RingBuffer outbound{Span<u8>(outbound_storage, sizeof(outbound_storage))};
+    Array<u8, 64> inbound_storage{};
+    Array<u8, 16> outbound_storage{};
+    RingBuffer inbound{Span<u8>(inbound_storage.data(), sizeof(inbound_storage))};
+    RingBuffer outbound{Span<u8>(outbound_storage.data(), sizeof(outbound_storage))};
     Credits<8> credit{};
 
     CHECK(dreadstd_test::dies_by_signal(

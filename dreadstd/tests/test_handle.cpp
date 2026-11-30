@@ -31,8 +31,8 @@ struct Resource
 // A disposer must be usable as a non-type template argument, so it is a free
 // function, not a lambda. The counter is namespace-scope because Dispose takes
 // only the resource: there is nowhere to thread test context through.
-int releases            = 0;
-Resource* last_released = nullptr;
+int releases{0};
+Resource* last_released{nullptr};
 
 void dispose(Resource* p) noexcept
 {
@@ -50,8 +50,8 @@ void dispose_and_reset(Resource* p) noexcept;
 
 using self_handle = Handle<Resource, dispose_and_reset>;
 
-self_handle* self_target = nullptr;
-int self_disposals       = 0;
+self_handle* self_target{nullptr};
+int self_disposals{0};
 Resource pool_slot{11};
 
 void dispose_and_reset(Resource* p) noexcept
@@ -90,7 +90,7 @@ TEST_CASE("the destructor releases a Handle that was never transferred")
     reset();
     Resource r{1};
     {
-        auto h = res_handle::acquire(&r);
+        auto h{res_handle::acquire(&r)};
         CHECK(h.get() == &r);
     }
     CHECK(releases == 1);
@@ -102,8 +102,8 @@ TEST_CASE("assigning an empty Handle disposes the old resource once")
     reset();
     Resource r{2};
     {
-        auto h = res_handle::acquire(&r);
-        h      = res_handle{};
+        auto h{res_handle::acquire(&r)};
+        h = res_handle{};
         CHECK(releases == 1);
         CHECK_FALSE(static_cast<bool>(h));
     }
@@ -115,8 +115,8 @@ TEST_CASE("release() gives ownership away and the destructor does nothing")
     reset();
     Resource r{3};
     {
-        auto h              = res_handle::acquire(&r);
-        Resource* const raw = h.release();
+        auto h{res_handle::acquire(&r)};
+        Resource* const raw{h.release()};
         CHECK(raw == &r);
         CHECK_FALSE(static_cast<bool>(h));
         CHECK(releases == 0);
@@ -133,8 +133,8 @@ TEST_CASE("a move transfers ownership and the source releases nothing")
     reset();
     Resource r{4};
     {
-        auto a = res_handle::acquire(&r);
-        auto b = std::move(a);
+        auto a{res_handle::acquire(&r)};
+        auto b{std::move(a)};
         CHECK(b.get() == &r);
         CHECK(static_cast<bool>(b));
     }
@@ -148,9 +148,9 @@ TEST_CASE("move assignment releases the target before adopting")
     Resource r1{5};
     Resource r2{6};
     {
-        auto a = res_handle::acquire(&r1);
-        auto b = res_handle::acquire(&r2);
-        a      = std::move(b);
+        auto a{res_handle::acquire(&r1)};
+        auto b{res_handle::acquire(&r2)};
+        a = std::move(b);
         CHECK(a.get() == &r2);
         CHECK(releases == 1);
         CHECK(last_released == &r1);
@@ -163,9 +163,9 @@ TEST_CASE("self-move-assignment releases nothing")
 {
     reset();
     Resource r{7};
-    auto h      = res_handle::acquire(&r);
-    auto& alias = h;
-    h           = std::move(alias);
+    auto h{res_handle::acquire(&r)};
+    auto& alias{h};
+    h = std::move(alias);
     CHECK(h.get() == &r);
     CHECK(releases == 0);
 }
@@ -175,8 +175,8 @@ TEST_CASE("swap exchanges ownership without releasing")
     reset();
     Resource r1{8};
     Resource r2{9};
-    auto a = res_handle::acquire(&r1);
-    auto b = res_handle::acquire(&r2);
+    auto a{res_handle::acquire(&r1)};
+    auto b{res_handle::acquire(&r2)};
     swap(a, b);
     CHECK(a.get() == &r2);
     CHECK(b.get() == &r1);
@@ -203,7 +203,7 @@ TEST_CASE("operator-> reaches the owned resource")
 {
     reset();
     Resource r{10};
-    auto h = res_handle::acquire(&r);
+    auto h{res_handle::acquire(&r)};
     CHECK(h->id == 10);
 }
 
@@ -222,14 +222,14 @@ TEST_CASE("a disposer that resets the Handle it is disposing does not re-enter i
     // Forked because the property is about the process surviving, and because
     // the failing case is a crash rather than a wrong value: an in-process
     // assertion would take the suite down with it.
-    pid_t const pid = fork();
+    pid_t const pid{fork()};
     REQUIRE(pid >= 0);
 
     if (pid == 0)
     {
         self_disposals = 0;
         {
-            auto h      = self_handle::acquire(&pool_slot);
+            auto h{self_handle::acquire(&pool_slot)};
             self_target = &h;
             h           = self_handle{};
             if (self_disposals != 1)
@@ -240,7 +240,7 @@ TEST_CASE("a disposer that resets the Handle it is disposing does not re-enter i
         std::_Exit(0);
     }
 
-    int status = 0;
+    int status{0};
     waitpid(pid, &status, 0);
     CHECK(WIFEXITED(status));
     CHECK(WEXITSTATUS(status) == 0);

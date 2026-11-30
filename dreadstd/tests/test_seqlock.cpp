@@ -75,13 +75,13 @@ TEST_CASE("a read with no writer samples once and returns the value")
     payload.second.store_release(7);
 
     Seqlock lock{};
-    usize calls          = 0;
-    Snapshot const value = lock.read(
+    usize calls{0};
+    Snapshot const value{lock.read(
         [&payload, &calls]() noexcept -> Snapshot
         {
             ++calls;
             return sample(payload);
-        });
+        })};
 
     CHECK(calls == 1);
     CHECK(value.first == 7);
@@ -98,7 +98,7 @@ TEST_CASE("the writer's pair of increments leaves the sequence usable")
     payload.second.store_release(11);
     lock.end_write();
 
-    Snapshot const value = lock.read([&payload]() noexcept -> Snapshot { return sample(payload); });
+    Snapshot const value{lock.read([&payload]() noexcept -> Snapshot { return sample(payload); })};
     CHECK(value.first == 11);
     CHECK(value.second == 11);
 
@@ -109,7 +109,7 @@ TEST_CASE("the writer's pair of increments leaves the sequence usable")
     payload.second.store_release(12);
     lock.end_write();
 
-    Snapshot const next = lock.read([&payload]() noexcept -> Snapshot { return sample(payload); });
+    Snapshot const next{lock.read([&payload]() noexcept -> Snapshot { return sample(payload); })};
     CHECK(next.first == 12);
     CHECK(next.second == 12);
 }
@@ -121,12 +121,12 @@ TEST_CASE("a concurrent reader never accepts a mismatched pair")
     payload.first.store_release(0);
     payload.second.store_release(0);
 
-    constexpr u32 UPDATES = 20'000;
+    constexpr u32 UPDATES{20'000};
 
     std::thread writer(
         [&payload, &lock]() -> void
         {
-            for (u32 version = 1; version <= UPDATES; ++version)
+            for (u32 version{1}; version <= UPDATES; ++version)
             {
                 lock.begin_write();
                 payload.first.store_release(version);
@@ -137,11 +137,11 @@ TEST_CASE("a concurrent reader never accepts a mismatched pair")
 
     // Read until the writer has finished, checking every accepted snapshot. A
     // broken protocol shows up as first != second, which is the torn read.
-    u32 observed = 0;
+    u32 observed{0};
     while (observed < UPDATES)
     {
-        Snapshot const value =
-            lock.read([&payload]() noexcept -> Snapshot { return sample(payload); });
+        Snapshot const value{
+            lock.read([&payload]() noexcept -> Snapshot { return sample(payload); })};
         REQUIRE(value.first == value.second);
         observed = value.first;
     }

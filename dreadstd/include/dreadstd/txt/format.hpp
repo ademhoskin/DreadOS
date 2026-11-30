@@ -33,6 +33,7 @@
 /// its array bound. A `String<N>` is not accepted either: pass `string.view()`, so the conversion
 /// is written where it happens.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/byte_cast.hpp>
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/detail/traits.hpp>
@@ -44,6 +45,7 @@
 
 namespace dreadstd::txt
 {
+using dreadstd::core::Array;
 using dreadstd::core::Integer;
 using dreadstd::core::Span;
 using dreadstd::core::StrView;
@@ -85,7 +87,7 @@ namespace detail
 /// 24 bytes: twenty decimal digits for the widest `u64` and one more for a sign, or `0x` and
 /// sixteen hex digits, with room to spare. One buffer per value, on the stack, and no path in this
 /// header allocates.
-inline constexpr usize ARGUMENT_BUFFER_SIZE = 24;
+inline constexpr usize ARGUMENT_BUFFER_SIZE{24};
 
 /// A pointer with no other reading, so a hex address is the only thing it can mean.
 ///
@@ -106,9 +108,10 @@ concept AddressPointer = __is_pointer(T) && !is_same_v<T, char*> && !is_same_v<T
 /// @note The magnitude is accumulated in `u64`, so the most negative value of a signed type — whose
 /// negation does not fit in `T` — needs no special case, and no intermediate overflows.
 template<Integer T>
-constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, T value) noexcept -> void
+constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length, T value) noexcept
+    -> void
 {
-    bool negative = false;
+    bool negative{false};
     u64 magnitude{};
     if constexpr (is_unsigned_v<T>)
     {
@@ -122,19 +125,19 @@ constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, T valu
 
     // The digits come out of the division back to front, so they are collected here and then
     // appended in the order they are read.
-    char digits[20]{};
-    Span<char> const digits_view{digits, static_cast<usize>(sizeof(digits))};
-    Span<char> const out{buffer, ARGUMENT_BUFFER_SIZE};
-    usize count = 0;
+    Array<char, 20> digits{};
+    Span<char> const digits_view{digits.data(), digits.size()};
+    Span<char> const out{buffer.data(), ARGUMENT_BUFFER_SIZE};
+    usize count{0};
     do
     {
-        usize const digit  = static_cast<usize>(magnitude % 10u);
+        usize const digit{static_cast<usize>(magnitude % 10u)};
         digits_view[count] = static_cast<char>(static_cast<usize>('0') + digit);
         ++count;
         magnitude /= 10u;
     } while (magnitude != 0);
 
-    usize position = static_cast<usize>(length);
+    usize position{static_cast<usize>(length)};
     if (negative)
     {
         out[position] = '-';
@@ -160,10 +163,11 @@ constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, T valu
 /// every arithmetic type, so `Formattable` would answer true for values nothing here can render.
 template<typename T>
     requires is_same_v<T, char>
-constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, T value) noexcept -> void
+constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length, T value) noexcept
+    -> void
 {
-    usize const position = static_cast<usize>(length);
-    Span<char> const out{buffer, ARGUMENT_BUFFER_SIZE};
+    usize const position{static_cast<usize>(length)};
+    Span<char> const out{buffer.data(), ARGUMENT_BUFFER_SIZE};
     out[position] = value;
     length        = static_cast<char>(position + 1);
 }
@@ -176,12 +180,16 @@ constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, T valu
 /// @param value the flag to render; a numeric rendering of a flag is a defect the reader decodes
 template<typename T>
     requires is_same_v<T, bool>
-constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, T value) noexcept -> void
+constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length, T value) noexcept
+    -> void
 {
-    StrView const word   = value ? StrView{"true", usize{4}} : StrView{"false", usize{5}};
-    usize const position = static_cast<usize>(length);
-    Span<char> const out{buffer, ARGUMENT_BUFFER_SIZE};
-    for (usize i = 0; i < word.size(); ++i)
+    StrView const word{
+        value ? StrView{ "true", usize{4}}
+          : StrView{"false", usize{5}}
+    };
+    usize const position{static_cast<usize>(length)};
+    Span<char> const out{buffer.data(), ARGUMENT_BUFFER_SIZE};
+    for (usize i{0}; i < word.size(); ++i)
     {
         out[position + i] = static_cast<char>(word[i]);
     }
@@ -197,16 +205,16 @@ constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, T valu
 /// @note Traps when it does not fit: a scratch buffer that silently truncates is the defect the
 /// precondition refuses. `format_to` writes a view straight to the sink and never reaches this
 /// overload; it exists so every accepted value type has one spelling in `Formattable`.
-constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, StrView text) noexcept
-    -> void
+constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
+                      StrView text) noexcept -> void
 {
-    usize const position = static_cast<usize>(length);
+    usize const position{static_cast<usize>(length)};
     if (text.size() > ARGUMENT_BUFFER_SIZE - position)
     {
         contract_violation();
     }
-    Span<char> const out{buffer, ARGUMENT_BUFFER_SIZE};
-    for (usize i = 0; i < text.size(); ++i)
+    Span<char> const out{buffer.data(), ARGUMENT_BUFFER_SIZE};
+    for (usize i{0}; i < text.size(); ++i)
     {
         out[position + i] = static_cast<char>(text[i]);
     }
@@ -223,26 +231,27 @@ constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, StrVie
 /// significant nibbles, so the rendering says nothing about the target's address width. The bits
 /// are read through `bit_cast`, not a `reinterpret_cast`.
 template<AddressPointer T>
-constexpr auto append(char (&buffer)[ARGUMENT_BUFFER_SIZE], char& length, T value) noexcept -> void
+constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length, T value) noexcept
+    -> void
 {
-    usize address = bit_cast<usize>(value);
+    usize address{bit_cast<usize>(value)};
 
-    char digits[sizeof(usize) * 2]{};
-    Span<char> const digits_view{digits, static_cast<usize>(sizeof(digits))};
-    Span<char> const out{buffer, ARGUMENT_BUFFER_SIZE};
-    usize count = 0;
+    Array<char, sizeof(usize) * 2> digits{};
+    Span<char> const digits_view{digits.data(), digits.size()};
+    Span<char> const out{buffer.data(), ARGUMENT_BUFFER_SIZE};
+    usize count{0};
     do
     {
-        usize const nibble = address & 0xFu;
-        usize const offset = nibble < 10 ? nibble : nibble - 10;
-        char const lead    = nibble < 10 ? '0' : 'a';
+        usize const nibble{address & 0xFu};
+        usize const offset{nibble < 10 ? nibble : nibble - 10};
+        char const lead{nibble < 10 ? '0' : 'a'};
         digits_view[count] = static_cast<char>(static_cast<usize>(lead) + offset);
         ++count;
         address >>= 4u;
     } while (address != 0);
 
-    usize position = static_cast<usize>(length);
-    out[position]  = '0';
+    usize position{static_cast<usize>(length)};
+    out[position] = '0';
     ++position;
     out[position] = 'x';
     ++position;
@@ -276,10 +285,12 @@ template<Sink S, typename T> constexpr auto write_one(S& sink, T const& value) n
     }
     else
     {
-        char buffer[ARGUMENT_BUFFER_SIZE]{};
-        char length = 0;
+        Array<char, ARGUMENT_BUFFER_SIZE> buffer{};
+        char length{0};
         append(buffer, length, value);
-        sink.write(StrView{buffer, static_cast<usize>(length)});
+        sink.write(StrView{
+            Span<char const>{buffer.data(), static_cast<usize>(length)}
+        });
     }
     return Unit{};
 }
@@ -334,7 +345,7 @@ constexpr auto write_indexed(S& sink, usize index, T const& value, Rest const&..
 ///
 /// @tparam T the candidate type
 template<typename T>
-concept Formattable = requires(char (&buffer)[detail::ARGUMENT_BUFFER_SIZE], char& length,
+concept Formattable = requires(Array<char, detail::ARGUMENT_BUFFER_SIZE>& buffer, char& length,
                                T const& value) { detail::append(buffer, length, value); };
 
 /// Formats `args` into `sink`.
@@ -353,11 +364,11 @@ template<typename S, typename... Args>
     requires Sink<S> && (Formattable<Args> && ...)
 constexpr auto format_to(S& sink, StrView format, Args const&... args) noexcept -> Unit
 {
-    usize next          = 0;
-    usize literal_start = 0;
-    for (usize i = 0; i < format.size(); ++i)
+    usize next{0};
+    usize literal_start{0};
+    for (usize i{0}; i < format.size(); ++i)
     {
-        u8 const byte = format[i];
+        u8 const byte{format[i]};
         if (byte == '{')
         {
             if (i + 1 >= format.size() || format[i + 1] != '}')

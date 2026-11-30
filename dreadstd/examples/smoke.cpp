@@ -8,6 +8,7 @@
 /// read (`just cc` symlinks it to the repo root).
 
 #include <dreadstd/core/handle.hpp>
+#include <dreadstd/core/array.hpp>
 
 namespace
 {
@@ -31,7 +32,7 @@ auto main() -> int
     using dreadstd::core::Handle;
 
     Frame buffer{.len = 64};
-    auto owned = Handle<Frame, release>::acquire(&buffer);
+    auto owned{Handle<Frame, release>::acquire(&buffer)};
 
     // The destructor releases it, so there is no close() on the success path.
     return (owned && owned->len == 64) ? 0 : 1;

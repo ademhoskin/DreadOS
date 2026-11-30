@@ -5,6 +5,7 @@
 // is not full is invisible to the consumer until it is flushed. The trap paths
 // use the fork helper because "the process dies" cannot be asserted in-process.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/batch.hpp>
 #include <dreadstd/core/ring.hpp>
 #include <dreadstd/core/span.hpp>
@@ -15,6 +16,7 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
+using dreadstd::core::Array;
 using dreadstd::core::Batch;
 using dreadstd::core::RingBuffer;
 using dreadstd::core::Span;
@@ -37,14 +39,16 @@ static_assert(!std::is_default_constructible_v<Batch<32>>,
 
 TEST_CASE("the Nth frame of a burst publishes the whole burst")
 {
-    u8 storage[64]{};
-    RingBuffer ring{Span<u8>{storage}};
+    Array<u8, 64> storage{};
+    RingBuffer ring{
+        Span<u8>{storage.data(), storage.size()}
+    };
     Batch<4> tx{ring};
 
-    u8 value = 0;
-    for (usize frame = 0; frame < 4; ++frame)
+    u8 value{0};
+    for (usize frame{0}; frame < 4; ++frame)
     {
-        Span<u8> run = tx.next(4);
+        Span<u8> run{tx.next(4)};
         REQUIRE(run.size() == 4);
         for (u8& byte : run)
         {
@@ -64,9 +68,9 @@ TEST_CASE("the Nth frame of a burst publishes the whole burst")
     CHECK(tx.pending() == 0);
     CHECK(tx.frames() == 0);
 
-    u8 output[16]{};
-    CHECK(ring.pop(Span<u8>{output}) == 16);
-    for (usize index = 0; index < 16; ++index)
+    Array<u8, 16> output{};
+    CHECK(ring.pop(Span<u8>{output.data(), output.size()}) == 16);
+    for (usize index{0}; index < 16; ++index)
     {
         CHECK(output[index] == static_cast<u8>(index));
     }
@@ -74,13 +78,15 @@ TEST_CASE("the Nth frame of a burst publishes the whole burst")
 
 TEST_CASE("a partial burst is invisible until it is flushed")
 {
-    u8 storage[64]{};
-    RingBuffer ring{Span<u8>{storage}};
+    Array<u8, 64> storage{};
+    RingBuffer ring{
+        Span<u8>{storage.data(), storage.size()}
+    };
     Batch<4> tx{ring};
 
-    for (usize frame = 0; frame < 2; ++frame)
+    for (usize frame{0}; frame < 2; ++frame)
     {
-        Span<u8> run = tx.next(4);
+        Span<u8> run{tx.next(4)};
         REQUIRE(run.size() == 4);
         for (u8& byte : run)
         {
@@ -103,22 +109,24 @@ TEST_CASE("a partial burst is invisible until it is flushed")
 
 TEST_CASE("commit publishes exactly k, not the n it was asked for")
 {
-    u8 storage[64]{};
-    RingBuffer ring{Span<u8>{storage}};
+    Array<u8, 64> storage{};
+    RingBuffer ring{
+        Span<u8>{storage.data(), storage.size()}
+    };
     Batch<2> tx{ring};
 
-    Span<u8> first = tx.next(16);
+    Span<u8> first{tx.next(16)};
     REQUIRE(first.size() == 16);
-    for (usize index = 0; index < 3; ++index)
+    for (usize index{0}; index < 3; ++index)
     {
         first[index] = static_cast<u8>(index);
     }
     tx.commit(3);
 
-    Span<u8> second = tx.next(16);
+    Span<u8> second{tx.next(16)};
     REQUIRE(second.size() == 16);
     CHECK(&second[0] == &first[3]);
-    for (usize index = 0; index < 5; ++index)
+    for (usize index{0}; index < 5; ++index)
     {
         second[index] = static_cast<u8>(3 + index);
     }
@@ -126,9 +134,9 @@ TEST_CASE("commit publishes exactly k, not the n it was asked for")
 
     CHECK(ring.readable() == 8);
 
-    u8 output[8]{};
-    CHECK(ring.pop(Span<u8>{output}) == 8);
-    for (usize index = 0; index < 8; ++index)
+    Array<u8, 8> output{};
+    CHECK(ring.pop(Span<u8>{output.data(), output.size()}) == 8);
+    for (usize index{0}; index < 8; ++index)
     {
         CHECK(output[index] == static_cast<u8>(index));
     }
@@ -140,8 +148,10 @@ TEST_CASE("commit publishes exactly k, not the n it was asked for")
 
 TEST_CASE("next offers at most the limit, then at most the contiguous run")
 {
-    u8 storage[16]{};
-    RingBuffer ring{Span<u8>{storage}};
+    Array<u8, 16> storage{};
+    RingBuffer ring{
+        Span<u8>{storage.data(), storage.size()}
+    };
     Batch<2> tx{ring};
 
     CHECK(tx.next(100).size() == 16);
@@ -153,7 +163,7 @@ TEST_CASE("next offers at most the limit, then at most the contiguous run")
     CHECK(tx.next(100).size() == 0);
     CHECK(ring.readable() == 16);
 
-    Span<u8> readable = ring.readable_span();
+    Span<u8> readable{ring.readable_span()};
     REQUIRE(readable.size() == 16);
     ring.release(8);
 
@@ -167,8 +177,10 @@ TEST_CASE("next offers at most the limit, then at most the contiguous run")
 
 TEST_CASE("a commit without a preceding next traps")
 {
-    u8 storage[16]{};
-    RingBuffer ring{Span<u8>{storage}};
+    Array<u8, 16> storage{};
+    RingBuffer ring{
+        Span<u8>{storage.data(), storage.size()}
+    };
     CHECK(dreadstd_test::dies_by_signal(
         [&ring]() -> void
         {
@@ -179,8 +191,10 @@ TEST_CASE("a commit without a preceding next traps")
 
 TEST_CASE("a commit past the view next returned traps")
 {
-    u8 storage[16]{};
-    RingBuffer ring{Span<u8>{storage}};
+    Array<u8, 16> storage{};
+    RingBuffer ring{
+        Span<u8>{storage.data(), storage.size()}
+    };
     CHECK(dreadstd_test::dies_by_signal(
         [&ring]() -> void
         {
@@ -192,8 +206,10 @@ TEST_CASE("a commit past the view next returned traps")
 
 TEST_CASE("a commit exactly the size of the view does not trap, spending it does")
 {
-    u8 storage[16]{};
-    RingBuffer ring{Span<u8>{storage}};
+    Array<u8, 16> storage{};
+    RingBuffer ring{
+        Span<u8>{storage.data(), storage.size()}
+    };
     CHECK_FALSE(dreadstd_test::dies_by_signal(
         [&ring]() -> void
         {

@@ -67,7 +67,7 @@ namespace detail
 ///
 /// Below this many elements the partition's bookkeeping costs more than the shifts it replaces,
 /// and the depth the recursion never reaches is the depth this saves.
-inline constexpr usize INSERTION_SORT_THRESHOLD = 16;
+inline constexpr usize INSERTION_SORT_THRESHOLD{16};
 
 /// Sorts `range` by shifting each element left past the larger ones.
 ///
@@ -77,9 +77,9 @@ inline constexpr usize INSERTION_SORT_THRESHOLD = 16;
 /// ordered input costs one comparison per element.
 template<typename T> constexpr auto insertion_sort(Span<T> range) noexcept -> Unit
 {
-    for (usize current = 1; current < range.size(); ++current)
+    for (usize current{1}; current < range.size(); ++current)
     {
-        for (usize hole = current; hole > 0 && range[hole] < range[hole - 1]; --hole)
+        for (usize hole{current}; hole > 0 && range[hole] < range[hole - 1]; --hole)
         {
             swap(range[hole], range[hole - 1]);
         }
@@ -96,10 +96,10 @@ template<typename T> constexpr auto insertion_sort(Span<T> range) noexcept -> Un
 template<typename T>
 constexpr auto sift_down(Span<T> range, usize root, usize count) noexcept -> Unit
 {
-    usize current = root;
+    usize current{root};
     while (true)
     {
-        usize child = current * 2 + 1;
+        usize child{current * 2 + 1};
         if (child >= count)
         {
             return Unit{};
@@ -126,12 +126,12 @@ constexpr auto sift_down(Span<T> range, usize root, usize count) noexcept -> Uni
 /// not, which is the property the depth budget buys.
 template<typename T> constexpr auto heap_sort(Span<T> range) noexcept -> Unit
 {
-    usize const count = range.size();
-    for (usize root = count / 2; root > 0; --root)
+    usize const count{range.size()};
+    for (usize root{count / 2}; root > 0; --root)
     {
         sift_down(range, root - 1, count);
     }
-    for (usize remaining = count; remaining > 1; --remaining)
+    for (usize remaining{count}; remaining > 1; --remaining)
     {
         swap(range[0], range[remaining - 1]);
         sift_down(range, 0, remaining - 1);
@@ -150,8 +150,8 @@ template<typename T> constexpr auto heap_sort(Span<T> range) noexcept -> Unit
 /// off per level, which is the case the depth budget exists for.
 template<typename T> constexpr auto partition(Span<T> range) noexcept -> usize
 {
-    usize const last   = range.size();
-    usize const middle = last / 2;
+    usize const last{range.size()};
+    usize const middle{last / 2};
     if (range[middle] < range[0])
     {
         swap(range[middle], range[0]);
@@ -166,8 +166,8 @@ template<typename T> constexpr auto partition(Span<T> range) noexcept -> usize
     }
     swap(range[middle], range[0]);
 
-    usize split = 0;
-    for (usize current = 1; current < last; ++current)
+    usize split{0};
+    for (usize current{1}; current < last; ++current)
     {
         if (range[current] < range[0])
         {
@@ -188,8 +188,8 @@ template<typename T> constexpr auto partition(Span<T> range) noexcept -> usize
 /// quicksort handles in O(n log n).
 [[nodiscard]] constexpr auto sort_depth(usize count) noexcept -> usize
 {
-    usize depth = 0;
-    for (usize remaining = count; remaining > 1; remaining /= 2)
+    usize depth{0};
+    for (usize remaining{count}; remaining > 1; remaining /= 2)
     {
         ++depth;
     }
@@ -208,7 +208,7 @@ template<typename T> constexpr auto intro_sort(Span<T> range, usize depth) noexc
 {
     while (true)
     {
-        usize const count = range.size();
+        usize const count{range.size()};
         if (count <= INSERTION_SORT_THRESHOLD)
         {
             insertion_sort(range);
@@ -221,9 +221,9 @@ template<typename T> constexpr auto intro_sort(Span<T> range, usize depth) noexc
         }
         --depth;
 
-        usize const split = partition(range);
-        usize const left  = split;
-        usize const right = count - left - 1;
+        usize const split{partition(range)};
+        usize const left{split};
+        usize const right{count - left - 1};
         if (left < right)
         {
             intro_sort(range.first(split), depth);
@@ -269,12 +269,12 @@ template<Sortable T> constexpr auto sort(Span<T> view) noexcept -> Unit
 template<Ordered T>
 [[nodiscard]] constexpr auto lower_bound(Span<T const> view, T const& value) noexcept -> usize
 {
-    usize first = 0;
-    usize count = view.size();
+    usize first{0};
+    usize count{view.size()};
     while (count != 0)
     {
-        usize const step   = count / 2;
-        usize const middle = first + step;
+        usize const step{count / 2};
+        usize const middle{first + step};
         if (view[middle] < value)
         {
             first  = middle + 1;
@@ -301,7 +301,7 @@ template<Equatable T>
 [[nodiscard]] constexpr auto find(Span<T const> view, T const& value) noexcept
     -> Result<usize, SearchError>
 {
-    for (usize index = 0; index < view.size(); ++index)
+    for (usize index{0}; index < view.size(); ++index)
     {
         if (view[index] == value)
         {

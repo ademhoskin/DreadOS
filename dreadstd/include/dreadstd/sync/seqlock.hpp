@@ -106,13 +106,13 @@ public:
     {
         for (;;)
         {
-            usize const before = m_sequence.load_acquire();
+            usize const before{m_sequence.load_acquire()};
             if ((before & 1) != 0)
             {
                 continue;
             }
 
-            auto value = sampler();
+            auto value{sampler()};
             // The fence orders the sampler's loads before the second sample: an
             // acquire load alone would let them move after it.
             atomic_thread_fence(Order::Acquire);

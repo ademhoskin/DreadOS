@@ -30,7 +30,7 @@ TEST_CASE("a false debug assert TRAPS")
 
 TEST_CASE("the argument is evaluated in a debug build, exactly once")
 {
-    int evaluations = 0;
+    int evaluations{0};
     DREADSTD_DEBUG_ASSERT(++evaluations == 1);
     CHECK(evaluations == 1);
 }
@@ -39,7 +39,7 @@ TEST_CASE("a runtime condition is what traps, not just a literal")
 {
     // A `false` literal can be diagnosed at compile time, so the trap is also
     // reached through a value the compiler cannot fold into a constant.
-    int value = 0;
+    int value{0};
     CHECK(dreadstd_test::dies_by_signal([value]() -> void { DREADSTD_DEBUG_ASSERT(value != 0); }));
 }
 
@@ -47,7 +47,7 @@ TEST_CASE("the expansion is a statement, so it needs no braces")
 {
     // The whole expansion is one parenthesised expression statement, which is what
     // lets it be used where a statement goes without a `do { } while (0)` wrapper.
-    bool checked = false;
+    bool checked{false};
     if (true)
     {
         DREADSTD_DEBUG_ASSERT(true);

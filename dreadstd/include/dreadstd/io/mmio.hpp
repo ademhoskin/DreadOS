@@ -71,7 +71,7 @@ public:
     /// @param address the register; must be non-null and aligned to `alignof(T)`
     /// @pre `address` is a valid mapping for one `T` access
     /// @note The precondition is not checked. See the `@file` block for why.
-    explicit constexpr Mmio(T* address) noexcept : m_address(address)
+    explicit constexpr Mmio(T* address) noexcept : m_address{address}
     {
     }
 
@@ -98,7 +98,7 @@ public:
     /// the corresponding fence does; it is not the useful choice for a load.
     [[nodiscard]] auto load(Order order) const noexcept -> T
     {
-        T const value = *m_address;
+        T const value{*m_address};
         atomic_thread_fence(order);
         return value;
     }

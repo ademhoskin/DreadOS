@@ -31,6 +31,7 @@
 /// reading a stale value, which no check here detects. A data race: one core mutating while another
 /// reads is undefined and the type carries no atomic to report it.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -75,13 +76,13 @@ public:
     /// element at an index below `size()` is overwritten once it is popped and pushed again.
     [[nodiscard]] constexpr auto data() noexcept -> T*
     {
-        return m_storage;
+        return m_storage.data();
     }
 
     /// @return the storage, as the first element's address; never null
     [[nodiscard]] constexpr auto data() const noexcept -> T const*
     {
-        return m_storage;
+        return m_storage.data();
     }
 
     /// @return the number of live elements
@@ -132,7 +133,7 @@ public:
     /// @return an iterator to the first live element, for range-`for`
     [[nodiscard]] constexpr auto begin() noexcept -> T*
     {
-        return m_storage;
+        return m_storage.data();
     }
 
     /// @return an iterator one past the last live element, for range-`for`
@@ -144,7 +145,7 @@ public:
     /// @return an iterator to the first live element, for range-`for`
     [[nodiscard]] constexpr auto begin() const noexcept -> T const*
     {
-        return m_storage;
+        return m_storage.data();
     }
 
     /// @return an iterator one past the last live element, for range-`for`
@@ -205,16 +206,16 @@ private:
     /// @return a view over the capacity, so indexing happens in `Span`
     [[nodiscard]] constexpr auto storage() noexcept -> Span<T>
     {
-        return Span<T>(m_storage, N);
+        return Span<T>{m_storage.data(), N};
     }
 
     /// @return a view over the capacity, so indexing happens in `Span`
     [[nodiscard]] constexpr auto storage() const noexcept -> Span<T const>
     {
-        return Span<T const>(m_storage, N);
+        return Span<T const>{m_storage.data(), N};
     }
 
-    T m_storage[N]{};  ///< capacity slots; only `[0, m_length)` are live
-    usize m_length{};  ///< invariant: `<= N`, the number of live elements
+    Array<T, N> m_storage{};  ///< capacity slots; only `[0, m_length)` are live
+    usize m_length{};         ///< invariant: `<= N`, the number of live elements
 };
 }  // namespace dreadstd::core

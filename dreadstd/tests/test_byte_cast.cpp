@@ -12,6 +12,7 @@
 // not accept an expression, which is the strongest statement a passing test can
 // make about code that must not compile.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/byte_cast.hpp>
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/span.hpp>
@@ -21,6 +22,7 @@
 
 #include <doctest/doctest.h>
 
+using dreadstd::core::Array;
 using dreadstd::core::as_byte_span;
 using dreadstd::core::as_const_byte_span;
 using dreadstd::core::bit_cast;
@@ -47,7 +49,7 @@ struct Word
 /// A byte array of the same size as `Word`, so the two sides of a `bit_cast` match.
 struct Quad
 {
-    u8 bytes[4];
+    Array<u8, 4> bytes{};
 };
 
 /// A user-provided copy constructor is what stops a type being trivially
@@ -168,7 +170,7 @@ static_assert(bit_cast<u64>(u64{0}) == u64{0});
 
 // Signedness is only a reading of the same bits, which is the whole point.
 static_assert(bit_cast<i32>(u32{0xFFFFFFFF}) == -1);
-static_assert(bit_cast<u8>(static_cast<i8>(-1)) == u8{0xFF});
+static_assert(bit_cast<u8>(i8{-1}) == u8{0xFF});
 
 // IEEE-754 single precision: 1.0f and -2.0f, from the compiler's own representation.
 static_assert(bit_cast<u32>(1.0f) == u32{0x3F800000});
@@ -185,7 +187,7 @@ constexpr Quad k_nonzero_bytes{
 static_assert(bit_cast<u32>(k_nonzero_bytes) != u32{0}, "four nonzero bytes are a nonzero word");
 
 // bit_cast is a value copy, so the source is untouched and may be a temporary.
-constexpr u32 k_pattern = 0xA5A5A5A5;
+constexpr u32 k_pattern{0xA5A5A5A5};
 static_assert(bit_cast<u32>(k_pattern) == k_pattern);
 static_assert(k_pattern == 0xA5A5A5A5, "the source of a bit_cast is not modified");
 
@@ -195,12 +197,12 @@ static_assert(k_pattern == 0xA5A5A5A5, "the source of a bit_cast is not modified
 
 TEST_CASE("a writable view aliases the object it was built from")
 {
-    u8 raw[4]     = {1, 2, 3, 4};
-    Span<u8> view = as_byte_span(raw);
+    Array<u8, 4> raw{1, 2, 3, 4};
+    Span<u8> view{as_byte_span(raw)};
 
     CHECK(view.size() == sizeof(raw));
     CHECK(view.size_bytes() == sizeof(raw));
-    CHECK(static_cast<void*>(view.data()) == static_cast<void*>(raw));
+    CHECK(static_cast<void*>(view.data()) == static_cast<void*>(raw.data()));
 
     view[1] = 9;
     CHECK(raw[1] == 9);
@@ -210,14 +212,14 @@ TEST_CASE("a writable view aliases the object it was built from")
 
 TEST_CASE("a read-only view reads the same bytes and cannot write them")
 {
-    u8 const bytes[3]   = {7, 8, 9};
-    Span<u8 const> view = as_const_byte_span(bytes);
+    Array<u8, 3> const bytes{7, 8, 9};
+    Span<u8 const> view{as_const_byte_span(bytes)};
 
     CHECK(view.size() == sizeof(bytes));
     CHECK(view[0] == 7);
     CHECK(view[1] == 8);
     CHECK(view[2] == 9);
-    CHECK(static_cast<void const*>(view.data()) == static_cast<void const*>(bytes));
+    CHECK(static_cast<void const*>(view.data()) == static_cast<void const*>(bytes.data()));
 
     // The element type is const-qualified: this would not compile.
     static_assert(is_same_v<decltype(view[0]), u8 const&>);
@@ -227,12 +229,12 @@ TEST_CASE("the two views describe one object's bytes")
 {
     using dreadstd::core::usize;
     Word word{0x11223344u};
-    Span<u8> writable       = as_byte_span(word);
-    Span<u8 const> readable = as_const_byte_span(word);
+    Span<u8> writable{as_byte_span(word)};
+    Span<u8 const> readable{as_const_byte_span(word)};
 
     REQUIRE(writable.size() == sizeof(Word));
     REQUIRE(writable.size() == readable.size());
-    for (usize index = 0; index < writable.size(); ++index)
+    for (usize index{0}; index < writable.size(); ++index)
     {
         CHECK(writable[index] == readable[index]);
     }
@@ -245,7 +247,9 @@ TEST_CASE("the two views describe one object's bytes")
 
 TEST_CASE("the view covers a whole object, not a member of it")
 {
-    Word words[2] = {{1}, {2}};
+    Array<Word, 2> words{
+        .values = {{.value = 1}, {.value = 2}}
+    };
 
     CHECK(as_byte_span(words[0]).size() == sizeof(Word));
     CHECK(as_byte_span(words).size() == sizeof(words));
@@ -254,8 +258,8 @@ TEST_CASE("the view covers a whole object, not a member of it")
 
 TEST_CASE("bit_cast round-trips a pointer at run time")
 {
-    u32 value          = 0x01020304u;
-    u32* const address = &value;
+    u32 value{0x01020304u};
+    u32* const address{&value};
 
     CHECK(bit_cast<u32*>(address) == address);
     CHECK(*bit_cast<u32*>(address) == value);

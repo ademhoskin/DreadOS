@@ -58,19 +58,19 @@ using dreadstd::core::u64;
 using dreadstd::core::u8;
 using dreadstd::core::usize;
 /// The four bytes every frame starts with, little-endian: `56 53 44 54`, or "VSDT".
-inline constexpr u32 WIRE_MAGIC = 0x54445356u;
+inline constexpr u32 WIRE_MAGIC{0x54445356u};
 
 /// The bytes a frame header occupies: the magic and the version byte.
 ///
 /// `write_header` emits exactly this many bytes, and `read_header` consumes
 /// exactly this many on success.
-inline constexpr usize WIRE_HEADER_SIZE = sizeof(u32) + sizeof(u8);
+inline constexpr usize WIRE_HEADER_SIZE{sizeof(u32) + sizeof(u8)};
 
 /// The frame format this header writes and accepts.
 ///
 /// Bumped when an encoding changes in a way an older reader would misread. A
 /// frame carrying any other value is `WireError::BadVersion`.
-inline constexpr u8 WIRE_VERSION = 1;
+inline constexpr u8 WIRE_VERSION{1};
 
 /// Why an encode or decode moved nothing.
 enum class WireError : u8
@@ -103,7 +103,7 @@ class WireWriter
 {
 public:
     /// @param buffer the storage to write into
-    explicit constexpr WireWriter(Span<u8> buffer) noexcept : m_buffer(buffer)
+    explicit constexpr WireWriter(Span<u8> buffer) noexcept : m_buffer{buffer}
     {
     }
 
@@ -123,9 +123,9 @@ public:
         // The low `sizeof(T)` bytes of the widened value. Sign extension makes the
         // low bytes the two's complement pattern for a signed value too, which is
         // what the decoder reconstructs.
-        u64 const bits    = static_cast<u64>(value);
-        usize const start = m_used;
-        for (usize index = 0; index < sizeof(T); ++index)
+        u64 const bits{static_cast<u64>(value)};
+        usize const start{m_used};
+        for (usize index{0}; index < sizeof(T); ++index)
         {
             m_buffer[start + index] = static_cast<u8>(bits >> (index * 8));
         }
@@ -143,20 +143,20 @@ public:
     [[nodiscard]] constexpr auto put_string(Span<char const> text) noexcept
         -> Result<Unit, WireError>
     {
-        if (text.size() > static_cast<usize>(0xFFFF'FFFFu) ||
+        if (text.size() > usize{0xFFFF'FFFFu} ||
             remaining() < sizeof(u32) + text.size())
         {
             return Result<Unit, WireError>::err(WireError::TooLong);
         }
 
-        auto const prefix = put(static_cast<u32>(text.size()));
+        auto const prefix{put(static_cast<u32>(text.size()))};
         if (!prefix.has_value())
         {
             return prefix;
         }
 
-        usize const start = m_used;
-        for (usize index = 0; index < text.size(); ++index)
+        usize const start{m_used};
+        for (usize index{0}; index < text.size(); ++index)
         {
             m_buffer[start + index] = static_cast<u8>(text[index]);
         }
@@ -191,7 +191,7 @@ class WireReader
 {
 public:
     /// @param buffer the encoded bytes
-    explicit constexpr WireReader(Span<u8 const> buffer) noexcept : m_buffer(buffer)
+    explicit constexpr WireReader(Span<u8 const> buffer) noexcept : m_buffer{buffer}
     {
     }
 
@@ -206,9 +206,9 @@ public:
             return Result<T, WireError>::err(WireError::Truncated);
         }
 
-        u64 bits          = 0;
-        usize const start = m_used;
-        for (usize index = 0; index < sizeof(T); ++index)
+        u64 bits{0};
+        usize const start{m_used};
+        for (usize index{0}; index < sizeof(T); ++index)
         {
             bits |= static_cast<u64>(m_buffer[start + index]) << (index * 8);
         }
@@ -231,13 +231,13 @@ public:
     [[nodiscard]] constexpr auto get_string(Span<char> destination) noexcept
         -> Result<usize, WireError>
     {
-        auto const length = get<u32>();
+        auto const length{get<u32>()};
         if (!length.has_value())
         {
             return Result<usize, WireError>::err(length.error());
         }
 
-        usize const count = static_cast<usize>(*length);
+        usize const count{static_cast<usize>(*length)};
         if (remaining() < count)
         {
             return Result<usize, WireError>::err(WireError::Truncated);
@@ -247,8 +247,8 @@ public:
             return Result<usize, WireError>::err(WireError::TooLong);
         }
 
-        usize const start = m_used;
-        for (usize index = 0; index < count; ++index)
+        usize const start{m_used};
+        for (usize index{0}; index < count; ++index)
         {
             destination[index] = static_cast<char>(m_buffer[start + index]);
         }
@@ -281,13 +281,13 @@ private:
 /// does not start here is reading something that is not a frame.
 [[nodiscard]] constexpr auto write_header(WireWriter& writer) noexcept -> Result<Unit, WireError>
 {
-    auto const magic = writer.put<u32>(WIRE_MAGIC);
+    auto const magic{writer.put<u32>(WIRE_MAGIC)};
     if (!magic.has_value())
     {
         return magic;
     }
 
-    auto const version = writer.put<u8>(WIRE_VERSION);
+    auto const version{writer.put<u8>(WIRE_VERSION)};
     if (!version.has_value())
     {
         return version;
@@ -305,7 +305,7 @@ private:
 /// protocol is distinguishable from a peer of another version.
 [[nodiscard]] constexpr auto read_header(WireReader& reader) noexcept -> Result<Unit, WireError>
 {
-    auto const magic = reader.get<u32>();
+    auto const magic{reader.get<u32>()};
     if (!magic.has_value())
     {
         return Result<Unit, WireError>::err(magic.error());
@@ -315,7 +315,7 @@ private:
         return Result<Unit, WireError>::err(WireError::BadMagic);
     }
 
-    auto const version = reader.get<u8>();
+    auto const version{reader.get<u8>()};
     if (!version.has_value())
     {
         return Result<Unit, WireError>::err(version.error());

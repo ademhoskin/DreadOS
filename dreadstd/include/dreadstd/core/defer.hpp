@@ -68,7 +68,7 @@ public:
         requires is_same_v<remove_cv_t<remove_reference_t<G>>, F> && requires(G&& source) {
             { F(static_cast<G&&>(source)) } noexcept;
         }
-    explicit constexpr ScopeExit(G&& callable) noexcept : m_callable(forward<G>(callable))
+    explicit constexpr ScopeExit(G&& callable) noexcept : m_callable{forward<G>(callable)}
     {
     }
 
@@ -77,7 +77,7 @@ public:
     /// @param other the guard to move from
     /// @post `other` is inactive and its destructor runs nothing
     constexpr ScopeExit(ScopeExit&& other) noexcept
-        : m_callable(move(other.m_callable)), m_active(exchange(other.m_active, false))
+        : m_callable{move(other.m_callable)}, m_active{exchange(other.m_active, false)}
     {
     }
 
@@ -110,8 +110,8 @@ private:
         return Unit{};
     }
 
-    F m_callable;          ///< the action, stored inline
-    bool m_active = true;  ///< false after a move or a run
+    F m_callable;         ///< the action, stored inline
+    bool m_active{true};  ///< false after a move or a run
 };
 
 /// Builds a `ScopeExit` for `callable`.

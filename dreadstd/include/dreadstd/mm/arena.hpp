@@ -68,7 +68,7 @@ public:
     ///
     /// @param storage the bytes to hand out; the arena keeps the view, not the memory
     /// @post `used() == 0`, `capacity() == storage.size()`, `remaining() == capacity()`
-    constexpr explicit Arena(Span<u8> storage) noexcept : m_storage(storage)
+    constexpr explicit Arena(Span<u8> storage) noexcept : m_storage{storage}
     {
     }
 
@@ -97,15 +97,15 @@ public:
         {
             return Result<Span<u8>, ArenaError>::ok(Span<u8>{});
         }
-        usize const mask    = align - 1;
-        usize const padding = (align - (m_used & mask)) & mask;
-        usize const left    = m_storage.size() - m_used;
+        usize const mask{align - 1};
+        usize const padding{(align - (m_used & mask)) & mask};
+        usize const left{m_storage.size() - m_used};
         if (padding > left || size > left - padding)
         {
             return Result<Span<u8>, ArenaError>::err(ArenaError::Exhausted);
         }
-        u8* const start  = &m_storage[m_used + padding];
-        m_used          += padding + size;
+        u8* const start{&m_storage[m_used + padding]};
+        m_used += padding + size;
         return Result<Span<u8>, ArenaError>::ok(Span<u8>(start, size));
     }
 
@@ -140,6 +140,6 @@ public:
 
 private:
     Span<u8> m_storage;  ///< the bytes to hand out; the arena neither owns nor extends it
-    usize m_used = 0;    ///< how far the cursor has moved, padding included
+    usize m_used{0};     ///< how far the cursor has moved, padding included
 };
 }  // namespace dreadstd::mm

@@ -14,10 +14,10 @@ namespace dreadstd::core::detail
 ///
 /// @tparam A the first type
 /// @tparam B the second type
-template<typename A, typename B> inline constexpr bool is_same_v = false;
+template<typename A, typename B> inline constexpr bool is_same_v{false};
 
 /// @tparam A the type compared with itself
-template<typename A> inline constexpr bool is_same_v<A, A> = true;
+template<typename A> inline constexpr bool is_same_v<A, A>{true};
 
 /// Removes top-level const and volatile.
 ///
@@ -78,24 +78,24 @@ template<typename T> using remove_reference_t = typename RemoveReference<T>::typ
 /// (see `Integer` in `nums.hpp`).
 ///
 /// @tparam T a type with no top-level const or volatile
-template<typename T> inline constexpr bool is_integral_base_v = false;
+template<typename T> inline constexpr bool is_integral_base_v{false};
 
-template<> inline constexpr bool is_integral_base_v<bool>               = true;
-template<> inline constexpr bool is_integral_base_v<char>               = true;
-template<> inline constexpr bool is_integral_base_v<signed char>        = true;
-template<> inline constexpr bool is_integral_base_v<unsigned char>      = true;
-template<> inline constexpr bool is_integral_base_v<wchar_t>            = true;
-template<> inline constexpr bool is_integral_base_v<char8_t>            = true;
-template<> inline constexpr bool is_integral_base_v<char16_t>           = true;
-template<> inline constexpr bool is_integral_base_v<char32_t>           = true;
-template<> inline constexpr bool is_integral_base_v<short>              = true;
-template<> inline constexpr bool is_integral_base_v<unsigned short>     = true;
-template<> inline constexpr bool is_integral_base_v<int>                = true;
-template<> inline constexpr bool is_integral_base_v<unsigned int>       = true;
-template<> inline constexpr bool is_integral_base_v<long>               = true;
-template<> inline constexpr bool is_integral_base_v<unsigned long>      = true;
-template<> inline constexpr bool is_integral_base_v<long long>          = true;
-template<> inline constexpr bool is_integral_base_v<unsigned long long> = true;
+template<> inline constexpr bool is_integral_base_v<bool>{true};
+template<> inline constexpr bool is_integral_base_v<char>{true};
+template<> inline constexpr bool is_integral_base_v<signed char>{true};
+template<> inline constexpr bool is_integral_base_v<unsigned char>{true};
+template<> inline constexpr bool is_integral_base_v<wchar_t>{true};
+template<> inline constexpr bool is_integral_base_v<char8_t>{true};
+template<> inline constexpr bool is_integral_base_v<char16_t>{true};
+template<> inline constexpr bool is_integral_base_v<char32_t>{true};
+template<> inline constexpr bool is_integral_base_v<short>{true};
+template<> inline constexpr bool is_integral_base_v<unsigned short>{true};
+template<> inline constexpr bool is_integral_base_v<int>{true};
+template<> inline constexpr bool is_integral_base_v<unsigned int>{true};
+template<> inline constexpr bool is_integral_base_v<long>{true};
+template<> inline constexpr bool is_integral_base_v<unsigned long>{true};
+template<> inline constexpr bool is_integral_base_v<long long>{true};
+template<> inline constexpr bool is_integral_base_v<unsigned long long>{true};
 
 /// `T` is a built-in integral type.
 ///
@@ -104,7 +104,7 @@ template<> inline constexpr bool is_integral_base_v<unsigned long long> = true;
 /// still an int being asked about.
 ///
 /// @tparam T the candidate type
-template<typename T> inline constexpr bool is_integral_v = is_integral_base_v<remove_cv_t<T>>;
+template<typename T> inline constexpr bool is_integral_v{is_integral_base_v<remove_cv_t<T>>};
 
 /// The signedness of an integral type, and `false` for everything else.
 ///
@@ -116,7 +116,7 @@ template<typename T> inline constexpr bool is_integral_v = is_integral_base_v<re
 template<typename T, bool IsIntegral> struct IsUnsignedOf
 {
     /// `T` is not an integer, so it is not unsigned.
-    static constexpr bool value = false;
+    static constexpr bool value{false};
 };
 
 /// @tparam T a built-in integral type
@@ -124,7 +124,7 @@ template<typename T> struct IsUnsignedOf<T, true>
 {
     /// `-1` converts to the maximum value in an unsigned type (modular
     /// arithmetic) and stays negative in a signed type.
-    static constexpr bool value = (static_cast<T>(-1) > T{0});
+    static constexpr bool value{static_cast<T>(-1) > T{0}};
 };
 
 /// The underlying type of an enumeration, and nothing for anything else.
@@ -153,17 +153,17 @@ template<typename T> struct UnderlyingTypeOf<T, true>
 ///
 /// @tparam T the candidate type
 template<typename T>
-inline constexpr bool is_unsigned_v = IsUnsignedOf<remove_cv_t<T>, is_integral_v<T>>::value;
+inline constexpr bool is_unsigned_v{IsUnsignedOf<remove_cv_t<T>, is_integral_v<T>>::value};
 
 /// `T` can be copied byte for byte, with no hidden state and no destructor.
 ///
 /// @tparam T the candidate type
-template<typename T> inline constexpr bool is_trivially_copyable_v = __is_trivially_copyable(T);
+template<typename T> inline constexpr bool is_trivially_copyable_v{__is_trivially_copyable(T)};
 
 /// `T` can be default constructed.
 ///
 /// @tparam T the candidate type
-template<typename T> inline constexpr bool is_default_constructible_v = requires { T{}; };
+template<typename T> inline constexpr bool is_default_constructible_v{requires { T{}; }};
 
 /// `T` is an enumeration type.
 ///
@@ -171,7 +171,7 @@ template<typename T> inline constexpr bool is_default_constructible_v = requires
 /// `remove_cv_t` is needed here.
 ///
 /// @tparam T the candidate type
-template<typename T> inline constexpr bool is_enum_v = __is_enum(T);
+template<typename T> inline constexpr bool is_enum_v{__is_enum(T)};
 
 /// The integer type an enumeration is represented as.
 ///

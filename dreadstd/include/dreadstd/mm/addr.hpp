@@ -97,7 +97,7 @@ public:
     }
 
 private:
-    explicit constexpr BasicAddr(u64 value) noexcept : m_value(value)
+    explicit constexpr BasicAddr(u64 value) noexcept : m_value{value}
     {
     }
 

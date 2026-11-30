@@ -52,7 +52,7 @@ public:
     ///
     /// @param ring the ring this cursor writes; it must outlive the cursor
     /// @pre the caller is the ring's one producer
-    explicit Batch(RingBuffer& ring) noexcept : m_ring(&ring)
+    explicit Batch(RingBuffer& ring) noexcept : m_ring{&ring}
     {
     }
 
@@ -85,9 +85,9 @@ public:
             (void)flush();
             m_run = m_ring->writable_span();
         }
-        usize const available = m_run.size() - m_used;
-        usize const count     = limit < available ? limit : available;
-        m_offered             = count;
+        usize const available{m_run.size() - m_used};
+        usize const count{limit < available ? limit : available};
+        m_offered = count;
         return m_run.subspan(m_used, count);
     }
 
@@ -130,7 +130,7 @@ public:
     /// @post `pending()` and `frames()` are `0`
     [[nodiscard]] auto flush() noexcept -> usize
     {
-        usize const published = m_used;
+        usize const published{m_used};
         if (published != 0)
         {
             m_ring->commit(published);

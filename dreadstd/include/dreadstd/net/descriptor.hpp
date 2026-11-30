@@ -110,7 +110,7 @@ public:
     /// not by `static_assert` because the extent is a runtime value, which is
     /// what lets the device's ring size be configured before the ring is built.
     explicit DescriptorRing(Span<D> storage) noexcept
-        : m_slots(storage), m_capacity(storage.size()), m_mask(storage.size() - 1)
+        : m_slots{storage}, m_capacity{storage.size()}, m_mask{storage.size() - 1}
     {
         if (!is_power_of_two(m_capacity))
         {
@@ -170,7 +170,7 @@ public:
         {
             return nullptr;
         }
-        usize const slot = m_head + m_staged;
+        usize const slot{m_head + m_staged};
         // The slot the next call hands out, so its miss overlaps this packet's
         // work. Read-for-ownership: the producer is about to write it, and the
         // masked index keeps the address inside the caller's storage.

@@ -43,7 +43,7 @@ using dreadstd::core::Array;
 template<usize N> constexpr auto bytes_of(char const (&text)[N]) -> Array<u8, N - 1>
 {
     Array<u8, N - 1> bytes{};
-    for (usize index = 0; index < N - 1; ++index)
+    for (usize index{0}; index < N - 1; ++index)
     {
         bytes[index] = static_cast<u8>(text[index]);
     }
@@ -58,11 +58,11 @@ template<usize N> constexpr auto span_of(Array<u8, N> const& bytes) -> Span<u8 c
     return Span<u8 const>{bytes.data(), bytes.size()};
 }
 
-constexpr auto A_TEXT    = bytes_of("a");
-constexpr auto ABC_TEXT  = bytes_of("abc");
-constexpr auto DIGITS    = bytes_of("123456789");
-constexpr auto FOX       = bytes_of("The quick brown fox jumps over the lazy dog");
-constexpr auto LONG_TEXT = bytes_of("0123456789abcdefghijklmnopqrstuvwxyzABCD");
+constexpr auto A_TEXT{bytes_of("a")};
+constexpr auto ABC_TEXT{bytes_of("abc")};
+constexpr auto DIGITS{bytes_of("123456789")};
+constexpr auto FOX{bytes_of("The quick brown fox jumps over the lazy dog")};
+constexpr auto LONG_TEXT{bytes_of("0123456789abcdefghijklmnopqrstuvwxyzABCD")};
 
 static_assert(A_TEXT.size() == 1);
 static_assert(ABC_TEXT.size() == 3);
@@ -132,13 +132,13 @@ static_assert(crc32(span_of(DIGITS)) != crc32c(span_of(DIGITS)),
 
 TEST_CASE("a run-time buffer hashes to the pinned vectors")
 {
-    char const* const text = "0123456789abcdefghijklmnopqrstuvwxyzABCD";
-    u8 buffer[40]{};
-    for (usize index = 0; index < 40; ++index)
+    char const* const text{"0123456789abcdefghijklmnopqrstuvwxyzABCD"};
+    Array<u8, 40> buffer{};
+    for (usize index{0}; index < 40; ++index)
     {
         buffer[index] = static_cast<u8>(text[index]);
     }
-    Span<u8 const> const view{buffer, 40};
+    Span<u8 const> const view{buffer.data(), 40};
 
     CHECK(fnv1a_32(view) == 0xE7CE0421u);
     CHECK(fnv1a_64(view) == 0x03B00B9209069CA1ull);

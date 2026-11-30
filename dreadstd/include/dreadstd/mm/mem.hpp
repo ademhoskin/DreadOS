@@ -55,7 +55,7 @@ using dreadstd::core::Unit;
 /// in storage that was already alive.
 [[nodiscard]] constexpr auto copy(Span<u8> dst, Span<u8 const> src) noexcept -> usize
 {
-    usize const count = dst.size() < src.size() ? dst.size() : src.size();
+    usize const count{dst.size() < src.size() ? dst.size() : src.size()};
     if (count != 0)
     {
         __builtin_memcpy(dst.data(), src.data(), count);
@@ -69,7 +69,7 @@ using dreadstd::core::Unit;
 /// @param value the byte to write
 constexpr auto fill(Span<u8> dst, u8 value) noexcept -> Unit
 {
-    for (usize index = 0; index < dst.size(); ++index)
+    for (usize index{0}; index < dst.size(); ++index)
     {
         dst[index] = value;
     }
@@ -86,10 +86,10 @@ constexpr auto fill(Span<u8> dst, u8 value) noexcept -> Unit
 /// prefix of the other, the shorter sorts first.
 [[nodiscard]] constexpr auto compare(Span<u8 const> lhs, Span<u8 const> rhs) noexcept -> isize
 {
-    usize const count = lhs.size() < rhs.size() ? lhs.size() : rhs.size();
+    usize const count{lhs.size() < rhs.size() ? lhs.size() : rhs.size()};
     if (count != 0)
     {
-        int const order = __builtin_memcmp(lhs.data(), rhs.data(), count);
+        int const order{__builtin_memcmp(lhs.data(), rhs.data(), count)};
         if (order != 0)
         {
             return static_cast<isize>(order);

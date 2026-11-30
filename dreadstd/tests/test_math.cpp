@@ -1,4 +1,4 @@
-// Tests for dreadstd::core::math -- div_ceil, gcd, isqrt and Q1616 fixed point.
+// Tests for dreadstd::core::math -- min/max, div_ceil, gcd, isqrt and Q1616 fixed point.
 //
 // The compile-time half is the specification: every boundary in the header's
 // contract is a `static_assert`, including the one-value-past cases that make
@@ -18,6 +18,8 @@
 using dreadstd::core::div_ceil;
 using dreadstd::core::gcd;
 using dreadstd::core::isqrt;
+using dreadstd::core::max;
+using dreadstd::core::min;
 using dreadstd::core::Q1616;
 using dreadstd::core::u32;
 using dreadstd::core::u64;
@@ -28,10 +30,55 @@ namespace
 {
 using dreadstd::core::i32;
 
-constexpr i32 I32_MAX = 0x7FFFFFFF;
-constexpr i32 I32_MIN = -I32_MAX - 1;
-constexpr u64 U64_MAX = 0xFFFFFFFFFFFFFFFFull;
+constexpr i32 I32_MAX{0x7FFFFFFF};
+constexpr i32 I32_MIN{-I32_MAX - 1};
+constexpr u32 U32_MAX{0xFFFFFFFFu};
+constexpr u64 U64_MAX{0xFFFFFFFFFFFFFFFFull};
 }  // namespace
+
+// ---------------------------------------------------------------------------
+// min / max: pure selection, exact at every extreme, integers only
+// ---------------------------------------------------------------------------
+
+static_assert(min(5, 5) == 5, "a tie returns the first argument");
+static_assert(max(5, 5) == 5, "a tie returns the first argument");
+
+static_assert(min(-3, 4) == -3);
+static_assert(min(4, -3) == -3);
+static_assert(max(-3, 4) == 4);
+static_assert(max(4, -3) == 4);
+
+static_assert(min(I32_MIN, I32_MAX) == I32_MIN, "the signed extremes select exactly");
+static_assert(max(I32_MIN, I32_MAX) == I32_MAX);
+static_assert(min(I32_MAX, I32_MIN) == I32_MIN);
+static_assert(max(I32_MAX, I32_MIN) == I32_MAX);
+
+static_assert(min(-1'000'000, 1'000'000) == -1'000'000, "magnitude does not matter, the sign does");
+static_assert(max(-1'000'000, 1'000'000) == 1'000'000);
+
+static_assert(min(u32{0}, U32_MAX) == u32{0}, "the unsigned extremes select without wrapping");
+static_assert(max(u32{0}, U32_MAX) == U32_MAX);
+static_assert(min(U32_MAX, u32{0}) == u32{0});
+static_assert(max(U32_MAX, u32{0}) == U32_MAX);
+
+static_assert(min(u64{0}, U64_MAX) == u64{0});
+static_assert(max(u64{0}, U64_MAX) == U64_MAX);
+
+// Deduction refuses mixed types and non-`Integer` types.
+template<typename A, typename B>
+concept MinCallable = requires(A a, B b) { min(a, b); };
+
+template<typename A, typename B>
+concept MaxCallable = requires(A a, B b) { max(a, b); };
+
+static_assert(MinCallable<i32, i32>, "matching integer types are accepted");
+static_assert(MaxCallable<i32, i32>);
+static_assert(!MinCallable<i32, u32>, "mixed signedness fails deduction");
+static_assert(!MaxCallable<i32, u32>);
+static_assert(!MinCallable<bool, bool>, "bool is not an Integer");
+static_assert(!MaxCallable<bool, bool>);
+static_assert(!MinCallable<char, char>, "the character types are not Integer");
+static_assert(!MaxCallable<char, char>);
 
 // ---------------------------------------------------------------------------
 // div_ceil: a nonzero remainder rounds the quotient up, never `a + b - 1`
@@ -172,11 +219,31 @@ static_assert(Q1616::from_int(-1).value() < Q1616::from_int(0).value());
 // The run-time half
 // ---------------------------------------------------------------------------
 
+TEST_CASE("min and max agree with the boundary table on run-time values")
+{
+    i32 const low{I32_MIN};
+    i32 const high{I32_MAX};
+
+    CHECK(min(low, high) == low);
+    CHECK(max(low, high) == high);
+    CHECK(min(high, low) == low);
+    CHECK(max(high, low) == high);
+
+    u64 const top{U64_MAX};
+    CHECK(min(u64{0}, top) == u64{0});
+    CHECK(max(u64{0}, top) == top);
+
+    i32 const minus{-7};
+    i32 const plus{7};
+    CHECK(min(minus, plus) == minus);
+    CHECK(max(minus, plus) == plus);
+}
+
 TEST_CASE("isqrt satisfies its defining inequality")
 {
-    for (usize value = 0; value < 1000; ++value)
+    for (usize value{0}; value < 1000; ++value)
     {
-        usize const root = isqrt(value);
+        usize const root{isqrt(value)};
         CHECK(root * root <= value);
         CHECK((root + 1) * (root + 1) > value);
     }
@@ -184,7 +251,7 @@ TEST_CASE("isqrt satisfies its defining inequality")
 
 TEST_CASE("div_ceil and gcd agree with the boundary table on run-time values")
 {
-    usize const dividend = 1001;
+    usize const dividend{1001};
 
     CHECK(div_ceil<usize>(dividend, 10) == 101);
     CHECK(div_ceil<usize>(dividend + 9, 10) == 101);
@@ -195,14 +262,14 @@ TEST_CASE("div_ceil and gcd agree with the boundary table on run-time values")
 TEST_CASE("fixed-point arithmetic on a run-time value")
 {
     using dreadstd::core::ArithmeticError;
-    auto const half = Q1616::from_int(1).value().checked_div(Q1616::from_int(2).value());
+    auto const half{Q1616::from_int(1).value().checked_div(Q1616::from_int(2).value())};
     REQUIRE(half.has_value());
 
-    auto const quarter = half.value().checked_mul(half.value());
+    auto const quarter{half.value().checked_mul(half.value())};
     REQUIRE(quarter.has_value());
     CHECK(quarter.value().raw() == 16'384);
 
-    auto const overflowed = Q1616::from_raw(I32_MAX).checked_add(Q1616::from_raw(1));
+    auto const overflowed{Q1616::from_raw(I32_MAX).checked_add(Q1616::from_raw(1))};
     CHECK_FALSE(overflowed.has_value());
     CHECK(overflowed.error() == ArithmeticError::Overflow);
 }

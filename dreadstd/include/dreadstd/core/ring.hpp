@@ -85,8 +85,8 @@ public:
     /// `static_assert` because the size is a runtime value: the storage is caller-provided, so
     /// there is no compile-time capacity to assert against.
     explicit RingBuffer(Span<u8> buffer) noexcept
-        : m_buffer(buffer), m_capacity(buffer.size()), m_mask(buffer.size() - 1), m_head(0),
-          m_tail(0)
+        : m_buffer{buffer}, m_capacity{buffer.size()}, m_mask{buffer.size() - 1}, m_head{0},
+          m_tail{0}
     {
         if (!is_power_of_two(m_capacity))
         {
@@ -112,18 +112,18 @@ public:
     /// @return the number of bytes accepted, from `0` to `input.size()`
     [[nodiscard]] auto push(Span<u8 const> input) noexcept -> usize
     {
-        usize const head  = m_head.load(Order::Relaxed);  // producer owns the write index
-        usize const tail  = m_tail.load(Order::Acquire);  // observe freed space
-        usize const space = m_capacity - detail::saturating_sub(head, tail);
-        usize const count = input.size() < space ? input.size() : space;
+        usize const head{m_head.load(Order::Relaxed)};  // producer owns the write index
+        usize const tail{m_tail.load(Order::Acquire)};  // observe freed space
+        usize const space{m_capacity - detail::saturating_sub(head, tail)};
+        usize const count{input.size() < space ? input.size() : space};
         if (count == 0)
         {
             return 0;
         }
 
-        usize const start = head & m_mask;
-        usize const first = m_capacity - start;
-        usize const chunk = count < first ? count : first;
+        usize const start{head & m_mask};
+        usize const first{m_capacity - start};
+        usize const chunk{count < first ? count : first};
         copy_bytes(m_buffer.data() + start, input.data(), chunk);
         if (count > chunk)
         {
@@ -139,18 +139,18 @@ public:
     /// @return the number of bytes read, from `0` to `output.size()`
     [[nodiscard]] auto pop(Span<u8> output) noexcept -> usize
     {
-        usize const tail      = m_tail.load(Order::Relaxed);  // consumer owns the read index
-        usize const head      = m_head.load(Order::Acquire);  // observe published bytes
-        usize const available = detail::saturating_sub(head, tail);
-        usize const count     = output.size() < available ? output.size() : available;
+        usize const tail{m_tail.load(Order::Relaxed)};  // consumer owns the read index
+        usize const head{m_head.load(Order::Acquire)};  // observe published bytes
+        usize const available{detail::saturating_sub(head, tail)};
+        usize const count{output.size() < available ? output.size() : available};
         if (count == 0)
         {
             return 0;
         }
 
-        usize const start = tail & m_mask;
-        usize const first = m_capacity - start;
-        usize const chunk = count < first ? count : first;
+        usize const start{tail & m_mask};
+        usize const first{m_capacity - start};
+        usize const chunk{count < first ? count : first};
         copy_bytes(output.data(), m_buffer.data() + start, chunk);
         if (count > chunk)
         {
@@ -167,8 +167,8 @@ public:
     /// touching storage.
     [[nodiscard]] auto readable() const noexcept -> usize
     {
-        usize const head = m_head.load(Order::Relaxed);
-        usize const tail = m_tail.load(Order::Relaxed);
+        usize const head{m_head.load(Order::Relaxed)};
+        usize const tail{m_tail.load(Order::Relaxed)};
         return detail::saturating_sub(head, tail);
     }
 
@@ -176,8 +176,8 @@ public:
     /// @note Same argument as `readable`: advisory, and staleness is conservative for a bound.
     [[nodiscard]] auto writable() const noexcept -> usize
     {
-        usize const head = m_head.load(Order::Relaxed);
-        usize const tail = m_tail.load(Order::Relaxed);
+        usize const head{m_head.load(Order::Relaxed)};
+        usize const tail{m_tail.load(Order::Relaxed)};
         return detail::saturating_sub(m_capacity, detail::saturating_sub(head, tail));
     }
 
@@ -202,12 +202,12 @@ public:
     /// @pre caller is the producer
     [[nodiscard]] auto writable_span() noexcept -> Span<u8>
     {
-        usize const head  = m_head.load(Order::Relaxed);
-        usize const tail  = m_tail.load(Order::Acquire);
-        usize const space = m_capacity - detail::saturating_sub(head, tail);
-        usize const start = head & m_mask;
-        usize const first = m_capacity - start;
-        usize const count = space < first ? space : first;
+        usize const head{m_head.load(Order::Relaxed)};
+        usize const tail{m_tail.load(Order::Acquire)};
+        usize const space{m_capacity - detail::saturating_sub(head, tail)};
+        usize const start{head & m_mask};
+        usize const first{m_capacity - start};
+        usize const count{space < first ? space : first};
         return Span<u8>(m_buffer.data() + start, count);
     }
 
@@ -223,8 +223,8 @@ public:
         // The bound check only needs a bound: a stale (smaller) tail makes the free space look
         // smaller, so the check stays conservative. The release store below is the publication
         // edge.
-        usize const head = m_head.load(Order::Relaxed);
-        usize const tail = m_tail.load(Order::Relaxed);
+        usize const head{m_head.load(Order::Relaxed)};
+        usize const tail{m_tail.load(Order::Relaxed)};
         if (count > m_capacity - detail::saturating_sub(head, tail))
         {
             contract_violation();
@@ -243,12 +243,12 @@ public:
     /// @pre caller is the consumer
     [[nodiscard]] auto readable_span() noexcept -> Span<u8>
     {
-        usize const tail      = m_tail.load(Order::Relaxed);
-        usize const head      = m_head.load(Order::Acquire);
-        usize const available = detail::saturating_sub(head, tail);
-        usize const start     = tail & m_mask;
-        usize const first     = m_capacity - start;
-        usize const count     = available < first ? available : first;
+        usize const tail{m_tail.load(Order::Relaxed)};
+        usize const head{m_head.load(Order::Acquire)};
+        usize const available{detail::saturating_sub(head, tail)};
+        usize const start{tail & m_mask};
+        usize const first{m_capacity - start};
+        usize const count{available < first ? available : first};
         return Span<u8>(m_buffer.data() + start, count);
     }
 
@@ -263,8 +263,8 @@ public:
     {
         // As in `commit`: a stale (smaller) head reports less readable data, so
         // the bound stays conservative. The release store is the publication.
-        usize const tail = m_tail.load(Order::Relaxed);
-        usize const head = m_head.load(Order::Relaxed);
+        usize const tail{m_tail.load(Order::Relaxed)};
+        usize const head{m_head.load(Order::Relaxed)};
         if (count > detail::saturating_sub(head, tail))
         {
             contract_violation();
@@ -284,7 +284,7 @@ private:
     /// to widen this loop for a run it can size.
     static auto copy_bytes(u8* dest, u8 const* source, usize count) noexcept -> Unit
     {
-        for (usize index = 0; index < count; ++index)
+        for (usize index{0}; index < count; ++index)
         {
             dest[index] = source[index];
         }

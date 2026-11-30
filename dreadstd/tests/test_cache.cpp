@@ -9,6 +9,7 @@
 // The refusals are asked through the concept, not through a compile-fail case: `CacheArch` is a
 // constraint, so `!CacheArch<T>` answers whether the policy would reject the architecture.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/mm/cache.hpp>
 
@@ -19,11 +20,12 @@ using dreadstd::core::usize;
 
 namespace
 {
+using dreadstd::core::Array;
 using dreadstd::mm::CacheArch;
 using dreadstd::core::Unit;
 
 /// Room for the longest driver sequence below.
-constexpr usize LOG_CAPACITY = 8;
+constexpr usize LOG_CAPACITY{8};
 
 /// One call the fake recorded, or one step of the driver sequence around it.
 struct Call
@@ -33,8 +35,8 @@ struct Call
     usize len;   ///< the length the call was given; 1 for a single line
 };
 
-Call g_log[LOG_CAPACITY] = {};
-usize g_calls            = 0;
+Array<Call, LOG_CAPACITY> g_log{};
+usize g_calls{0};
 
 auto reset_log() -> void
 {
@@ -154,8 +156,8 @@ auto reclaim_from_device(usize addr, usize len) -> void
 
 TEST_CASE("a buffer handed to the device is flushed before the device reads it")
 {
-    constexpr usize BUFFER = 0x2000;
-    constexpr usize LENGTH = 512;
+    constexpr usize BUFFER{0x2000};
+    constexpr usize LENGTH{512};
     reset_log();
 
     hand_off_to_device(BUFFER, LENGTH);
@@ -169,8 +171,8 @@ TEST_CASE("a buffer handed to the device is flushed before the device reads it")
 
 TEST_CASE("a buffer the device wrote is invalidated after the device finished")
 {
-    constexpr usize BUFFER = 0x3000;
-    constexpr usize LENGTH = 64;
+    constexpr usize BUFFER{0x3000};
+    constexpr usize LENGTH{64};
     reset_log();
 
     reclaim_from_device(BUFFER, LENGTH);
@@ -185,8 +187,8 @@ TEST_CASE("a buffer the device wrote is invalidated after the device finished")
 
 TEST_CASE("flush and invalidate are distinct calls on the same range")
 {
-    constexpr usize BUFFER = 0x4000;
-    constexpr usize LENGTH = 128;
+    constexpr usize BUFFER{0x4000};
+    constexpr usize LENGTH{128};
     reset_log();
 
     CacheMaintenance<FakeArch>::flush(BUFFER, LENGTH);
@@ -201,7 +203,7 @@ TEST_CASE("flush and invalidate are distinct calls on the same range")
 
 TEST_CASE("flush_line writes back one line and takes no length")
 {
-    constexpr usize LINE = 0x5000;
+    constexpr usize LINE{0x5000};
     reset_log();
 
     CacheMaintenance<FakeArch>::flush_line(LINE);

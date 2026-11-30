@@ -234,11 +234,11 @@ static_assert(sizeof(Padded<u64>) == CACHE_LINE && alignof(Padded<u64>) == align
               "a padded double word is a line, double-word-aligned");
 struct LayoutOneLine
 {
-    u8 bytes[CACHE_LINE];
+    Array<u8, CACHE_LINE> bytes{};
 };
 struct LayoutLinePlusOne
 {
-    u8 bytes[CACHE_LINE + 1];
+    Array<u8, CACHE_LINE + 1> bytes{};
 };
 static_assert(sizeof(Padded<LayoutOneLine>) == CACHE_LINE, "a whole-line value gains no padding");
 static_assert(sizeof(Padded<LayoutLinePlusOne>) == 2 * CACHE_LINE,

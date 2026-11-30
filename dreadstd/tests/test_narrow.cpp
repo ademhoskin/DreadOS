@@ -34,9 +34,9 @@ namespace
 /// Every value of an 8-bit unsigned source, against the standard's oracle.
 template<typename To> constexpr auto narrow_matches_u8() -> bool
 {
-    for (unsigned v = 0; v < 256; ++v)
+    for (unsigned v{0}; v < 256; ++v)
     {
-        auto const from = static_cast<u8>(v);
+        auto const from{static_cast<u8>(v)};
         if (narrow<To>(from).has_value() != std::in_range<To>(from))
         {
             return false;
@@ -48,9 +48,9 @@ template<typename To> constexpr auto narrow_matches_u8() -> bool
 /// Every value of an 8-bit signed source.
 template<typename To> constexpr auto narrow_matches_i8() -> bool
 {
-    for (int v = -128; v < 128; ++v)
+    for (int v{-128}; v < 128; ++v)
     {
-        auto const from = static_cast<i8>(v);
+        auto const from{static_cast<i8>(v)};
         if (narrow<To>(from).has_value() != std::in_range<To>(from))
         {
             return false;
@@ -146,18 +146,18 @@ static_assert(narrow_cast<u64>(u32{7}) == 7, "widening is exact, as static_cast 
 
 TEST_CASE("narrow matches std::in_range over every 16-bit source value")
 {
-    for (u32 v = 0; v <= 0xFFFFu; ++v)
+    for (u32 v{0}; v <= 0xFFFFu; ++v)
     {
-        auto const from = static_cast<u16>(v);
+        auto const from{static_cast<u16>(v)};
         CHECK(narrow<u8>(from).has_value() == std::in_range<u8>(from));
         CHECK(narrow<i8>(from).has_value() == std::in_range<i8>(from));
         CHECK(narrow<i16>(from).has_value() == std::in_range<i16>(from));
         CHECK(narrow<u32>(from).has_value() == std::in_range<u32>(from));
     }
 
-    for (i32 v = -32'768; v <= 32'767; ++v)
+    for (i32 v{-32'768}; v <= 32'767; ++v)
     {
-        auto const from = static_cast<i16>(v);
+        auto const from{static_cast<i16>(v)};
         CHECK(narrow<u8>(from).has_value() == std::in_range<u8>(from));
         CHECK(narrow<i8>(from).has_value() == std::in_range<i8>(from));
         CHECK(narrow<u16>(from).has_value() == std::in_range<u16>(from));
@@ -166,20 +166,20 @@ TEST_CASE("narrow matches std::in_range over every 16-bit source value")
 
 TEST_CASE("a value the checked form accepts always survives the round trip")
 {
-    for (u32 v = 0; v <= 0xFFFFu; ++v)
+    for (u32 v{0}; v <= 0xFFFFu; ++v)
     {
-        auto const from = static_cast<u16>(v);
-        auto const to   = narrow<u8>(from);
+        auto const from{static_cast<u16>(v)};
+        auto const to{narrow<u8>(from)};
         if (to.has_value())
         {
             REQUIRE(static_cast<u16>(to.value()) == from);
         }
     }
 
-    for (i32 v = -32'768; v <= 32'767; ++v)
+    for (i32 v{-32'768}; v <= 32'767; ++v)
     {
-        auto const from = static_cast<i16>(v);
-        auto const to   = narrow<i8>(from);
+        auto const from{static_cast<i16>(v)};
+        auto const to{narrow<i8>(from)};
         if (to.has_value())
         {
             REQUIRE(static_cast<i16>(to.value()) == from);

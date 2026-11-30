@@ -20,13 +20,13 @@ using dreadstd::core::usize;
 
 namespace
 {
-constexpr u32 NUMBERS[]       = {10, 20, 30, 40, 50};
-constexpr u32 CONST_NUMBERS[] = {1, 2, 3};
+constexpr u32 NUMBERS[]{10, 20, 30, 40, 50};
+constexpr u32 CONST_NUMBERS[]{1, 2, 3};
 
 /// A range-for over a span, evaluated in a constant expression.
 constexpr auto sum(Span<u32 const> view) -> u32
 {
-    u32 total = 0;
+    u32 total{0};
     for (u32 value : view)
     {
         total += value;
@@ -40,7 +40,7 @@ namespace
 /// A non-const view, so `Span<u32>` itself is exercised in a constant expression.
 constexpr auto mutable_view_works() -> bool
 {
-    u32 data[] = {1, 2, 3};
+    u32 data[]{1, 2, 3};
     Span<u32> view{data};
     view[0] = 9;
     return view.size() == 3 && view[0] == 9 && std::is_same_v<decltype(view), Span<u32>>;
@@ -133,7 +133,7 @@ static_assert(sum(Span<u32 const>{}) == 0, "an empty range contributes nothing")
 
 constexpr auto count_with_range_for() -> usize
 {
-    usize n = 0;
+    usize n{0};
     for (u32 const value : Span<u32 const>{NUMBERS})
     {
         if (value > 20)
@@ -166,16 +166,18 @@ static_assert(!std::is_constructible_v<Span<u32>, u32 const*, usize>, "removing 
 // Deduction guides
 // ---------------------------------------------------------------------------
 
-constexpr auto DEDUCED_ARRAY = Span{NUMBERS};
+constexpr auto DEDUCED_ARRAY{Span{NUMBERS}};
 static_assert(std::is_same_v<std::remove_cv_t<decltype(DEDUCED_ARRAY)>, Span<u32 const>>,
               "Span{array} deduces Span<T const> for a const array");
 static_assert(DEDUCED_ARRAY.size() == 5, "and counts the array");
 
-constexpr auto DEDUCED_CONST_ARRAY = Span{CONST_NUMBERS};
+constexpr auto DEDUCED_CONST_ARRAY{Span{CONST_NUMBERS}};
 static_assert(std::is_same_v<std::remove_cv_t<decltype(DEDUCED_CONST_ARRAY)>, Span<u32 const>>,
               "Span{const array} deduces Span<T const>");
 
-constexpr auto DEDUCED_POINTER = Span{NUMBERS, usize{5}};
+constexpr auto DEDUCED_POINTER{
+    Span{NUMBERS, usize{5}}
+};
 static_assert(std::is_same_v<std::remove_cv_t<decltype(DEDUCED_POINTER)>, Span<u32 const>>,
               "Span{pointer, count} deduces Span<T const> for a const pointer");
 static_assert(DEDUCED_POINTER.size() == 5, "and carries the count");
@@ -190,7 +192,9 @@ TEST_CASE("first past the end traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            auto const view = Span{NUMBERS, usize{5}};
+            auto const view{
+                Span{NUMBERS, usize{5}}
+            };
             (void)view.first(usize{6});
         }));
 }
@@ -201,7 +205,9 @@ TEST_CASE("subspan past the end traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            auto const view = Span{NUMBERS, usize{5}};
+            auto const view{
+                Span{NUMBERS, usize{5}}
+            };
             (void)view.subspan(usize{4}, usize{2});
         }));
 }
@@ -212,7 +218,9 @@ TEST_CASE("subspan with offset past the end traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            auto const view = Span{NUMBERS, usize{5}};
+            auto const view{
+                Span{NUMBERS, usize{5}}
+            };
             (void)view.subspan(usize{6}, usize{0});
         }));
 }
@@ -222,7 +230,9 @@ TEST_CASE("slicing exactly to the boundary does not trap")
     CHECK_FALSE(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            auto const view = Span{NUMBERS, usize{5}};
+            auto const view{
+                Span{NUMBERS, usize{5}}
+            };
             (void)view.first(usize{5});
             (void)view.subspan(usize{5}, usize{0});
             (void)view.subspan(usize{0}, usize{5});

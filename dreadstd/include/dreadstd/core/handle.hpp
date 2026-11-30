@@ -46,7 +46,7 @@ public:
     /// Takes ownership from `other`, which is left empty.
     ///
     /// @param other the Handle to take ownership from
-    Handle(Handle&& other) noexcept : m_ptr(exchange(other.m_ptr, nullptr))
+    Handle(Handle&& other) noexcept : m_ptr{exchange(other.m_ptr, nullptr)}
     {
     }
 
@@ -133,7 +133,7 @@ public:
 
 private:
     /// Adopts an already-owned resource; reachable only through `acquire()`.
-    explicit Handle(T* p) noexcept : m_ptr(p)
+    explicit Handle(T* p) noexcept : m_ptr{p}
     {
     }
 
@@ -142,13 +142,13 @@ private:
         // Clear first: a `Dispose` that touches this Handle (a pool slot resetting
         // its argument) would otherwise re-enter with `m_ptr` still set and recurse.
         // `release` and the moves clear through `exchange` for the same reason.
-        T* const resource = exchange(m_ptr, nullptr);
+        T* const resource{exchange(m_ptr, nullptr)};
         if (resource != nullptr)
         {
             Dispose(resource);
         }
     }
 
-    T* m_ptr = nullptr;
+    T* m_ptr{nullptr};
 };
 }  // namespace dreadstd::core

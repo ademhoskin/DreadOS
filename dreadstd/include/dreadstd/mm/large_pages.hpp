@@ -42,6 +42,7 @@
 /// the run and the mapping of the physical address it names must outlive the pool, and nothing here
 /// orders those lifetimes or maps the address.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/byte_cast.hpp>
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/detail/traits.hpp>
@@ -55,6 +56,7 @@
 
 namespace dreadstd::mm
 {
+using dreadstd::core::Array;
 using dreadstd::core::ByteViewable;
 using dreadstd::core::Result;
 using dreadstd::core::Span;
@@ -239,24 +241,24 @@ private:
 
     /// @param address the first byte of the run
     /// @param pages how many pages it is; nonzero, because a run of no pages is not a run
-    constexpr NodeRun(PhysAddr address, usize pages) noexcept : m_address(address), m_pages(pages)
+    constexpr NodeRun(PhysAddr address, usize pages) noexcept : m_address{address}, m_pages{pages}
     {
     }
 
     PhysAddr m_address{};  ///< the first byte of the run
-    usize m_pages = 0;     ///< the run's length in `Size` pages; zero means unminted
+    usize m_pages{0};      ///< the run's length in `Size` pages; zero means unminted
 };
 
 template<NodeId Node, PageSize Size, LargePageSource L>
 [[nodiscard]] auto alloc_node_run(L& source, usize pages) noexcept
     -> Result<NodeRun<L, Node, Size>, PageError>
 {
-    auto const handed_out = source.alloc_pages(pages, Size, Node);
+    auto const handed_out{source.alloc_pages(pages, Size, Node)};
     if (!handed_out.has_value())
     {
         return Result<NodeRun<L, Node, Size>, PageError>::err(handed_out.error());
     }
-    PhysAddr const address = *handed_out;
+    PhysAddr const address{*handed_out};
     // The request already named the node and the size; these two answer what the source actually
     // gave. A source that contradicts itself has broken the one contract it is the only witness
     // for, so it traps here instead of returning an error the caller has no way to act on.
@@ -332,11 +334,11 @@ private:
     template<typename U, usize M, NodeId Slot_Node, PageSize Slot_Size> friend class NodePool;
 
     /// @param item a slot of the run the pool was built from
-    explicit constexpr NodeSlot(T* item) noexcept : m_item(item)
+    explicit constexpr NodeSlot(T* item) noexcept : m_item{item}
     {
     }
 
-    T* m_item = nullptr;  ///< the slot, or null when empty
+    T* m_item{nullptr};  ///< the slot, or null when empty
 };
 
 /// A fixed free list of `N` `T` slots in a run of `Size` pages on node `Node`.
@@ -387,7 +389,7 @@ public:
         }
         m_slots      = from_address<T>(static_cast<usize>(run.address().to_u64()));
         m_free_count = N;
-        for (usize index = 0; index < N; ++index)
+        for (usize index{0}; index < N; ++index)
         {
             free_stack()[index] = N - 1 - index;
         }
@@ -470,7 +472,7 @@ private:
     /// @return a view over the free-index stack, so indexing happens in `Span`
     [[nodiscard]] constexpr auto free_stack() noexcept -> Span<usize>
     {
-        return Span<usize>(m_free_stack, N);
+        return Span<usize>{m_free_stack.data(), N};
     }
 
     /// @return a view over the run's slots, so indexing happens in `Span`
@@ -479,8 +481,8 @@ private:
         return Span<T>(m_slots, N);
     }
 
-    T* m_slots = nullptr;     ///< the first slot, inside the run
-    usize m_free_stack[N]{};  ///< the free-index stack; entries above the count are stale
-    usize m_free_count = 0;   ///< how many entries the stack holds
+    T* m_slots{nullptr};             ///< the first slot, inside the run
+    Array<usize, N> m_free_stack{};  ///< the free-index stack; entries above the count are stale
+    usize m_free_count{0};           ///< how many entries the stack holds
 };
 }  // namespace dreadstd::mm

@@ -30,13 +30,17 @@ namespace
 using dreadstd::core::u64;
 using dreadstd::core::u8;
 
-constexpr Array<u32, 3> THREE = {1, 2, 3};
+constexpr Array<u32, 3> THREE{
+    .values = {1, 2, 3}
+};
 
 // `constinit`, not `constexpr`: the property here is that the aggregate needs no
 // runtime initializer, which is exactly what a user-declared constructor would
 // have taken away. A `constinit` variable is not readable in a constant
 // expression, so its values are checked at run time instead.
-constinit Array<u32, 4> const CONSTINIT_NUMBERS = {10, 20, 30, 40};
+constinit Array<u32, 4> const CONSTINIT_NUMBERS{
+    .values = {10, 20, 30, 40}
+};
 
 // --- an aggregate, and it stays one ----------------------------------------
 static_assert(std::is_aggregate_v<Array<u32, 3>>,
@@ -53,7 +57,7 @@ static_assert(alignof(Array<u64, 2>) == alignof(u64), "and no alignment");
 // --- the accessors are constant expressions -------------------------------
 constexpr auto sum_with_range_for() -> u32
 {
-    u32 total = 0;
+    u32 total{0};
     for (u32 value : THREE)
     {
         total += value;
@@ -64,9 +68,11 @@ static_assert(sum_with_range_for() == 6, "range-for over an array works in a con
 
 constexpr auto accessors_work() -> bool
 {
-    Array<u32, 2> numbers = {1, 2};
-    numbers[0]            = 7;
-    numbers.at(usize{1})  = 8;
+    Array<u32, 2> numbers{
+        .values = {1, 2}
+    };
+    numbers[0]           = 7;
+    numbers.at(usize{1}) = 8;
     return numbers.front() == 7 &&
            numbers.back() == 8 &&
            numbers.size() == 2 &&
@@ -96,8 +102,8 @@ struct Counted
         ++destructions;
     }
 
-    static inline int constructions = 0;
-    static inline int destructions  = 0;
+    static inline int constructions{0};
+    static inline int destructions{0};
 };
 
 /// Not default constructible: an aggregate must still take it, because the
@@ -113,7 +119,7 @@ TEST_CASE("every element is constructed once and destroyed once")
     Counted::constructions = 0;
     Counted::destructions  = 0;
     {
-        Array<Counted, 3> counted = {};
+        Array<Counted, 3> counted{};
         CHECK(counted.size() == 3);
         CHECK(Counted::constructions == 3);
         CHECK(Counted::destructions == 0);
@@ -124,8 +130,8 @@ TEST_CASE("every element is constructed once and destroyed once")
 
 TEST_CASE("an element type need not be default constructible")
 {
-    Array<NoDefault, 2> nodes = {
-        {NoDefault{1}, NoDefault{2}}
+    Array<NoDefault, 2> nodes{
+        .values = {NoDefault{.id = 1}, NoDefault{.id = 2}}
     };
     CHECK(nodes.front().id == 1);
     CHECK(nodes.back().id == 2);
@@ -133,7 +139,9 @@ TEST_CASE("an element type need not be default constructible")
 
 TEST_CASE("the const overloads read a const array")
 {
-    Array<u32, 3> const three = {1, 2, 3};
+    Array<u32, 3> const three{
+        .values = {1, 2, 3}
+    };
     CHECK(three.size() == 3);
     CHECK(three.at(usize{0}) == 1);
     CHECK(three.front() == 1);
@@ -152,7 +160,7 @@ TEST_CASE("a constinit array is constant-initialised and reads its elements")
 
 TEST_CASE("a one-element array has the same front and back")
 {
-    Array<u32, 1> single = {9};
+    Array<u32, 1> single{.values = {9}};
     CHECK(single.front() == 9);
     CHECK(single.back() == 9);
     CHECK(single.size() == 1);
@@ -163,7 +171,9 @@ TEST_CASE("at() past the end TRAPS")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            Array<u32, 3> three = {1, 2, 3};
+            Array<u32, 3> three{
+                .values = {1, 2, 3}
+            };
             (void)three.at(usize{3});
         }));
 }
@@ -175,7 +185,9 @@ TEST_CASE("at() on the last element is in range")
     CHECK_FALSE(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            Array<u32, 3> three = {1, 2, 3};
+            Array<u32, 3> three{
+                .values = {1, 2, 3}
+            };
             (void)three.at(usize{2});
         }));
     CHECK(THREE.at(usize{2}) == 3);

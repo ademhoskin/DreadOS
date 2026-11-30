@@ -1,11 +1,13 @@
 #pragma once
 
 /// @file math.hpp
-/// @brief Integer division rounding up, `gcd`, integer square root, and Q1616 fixed point.
+/// @brief Integer `min`/`max`, division rounding up, `gcd`, integer square root, and Q1616 fixed
+/// point.
 ///
-/// The integer helpers are `constexpr`, take an `UnsignedInteger`, and use no floating point: a
-/// kernel built with `-mgeneral-regs-only` has no FPU to fall back on, so a `float` here would fail
-/// that gate rather than silently becoming a library call.
+/// The integer helpers are `constexpr`, take an `Integer` (division, `gcd` and `isqrt` an
+/// `UnsignedInteger`), and use no floating point: a kernel built with `-mgeneral-regs-only` has no
+/// FPU to fall back on, so a `float` here would fail that gate rather than silently becoming a
+/// library call.
 ///
 /// **`div_ceil` never computes `a + b - 1`.** That spelling overflows for a dividend near the top
 /// of its type; the quotient-and-remainder form cannot, because the quotient is at most `a`.
@@ -39,6 +41,34 @@ namespace dreadstd::core
 {
 using dreadstd::core::detail::max_value;
 using dreadstd::core::detail::min_value;
+/// The lesser of `a` and `b`.
+///
+/// @tparam T an integer type; both operands are the same type
+/// @param a the first value
+/// @param b the second value
+/// @return `b` when `b < a`, otherwise `a`
+/// @note A tie returns the first argument. `T` is an `Integer`, so a `NaN` cannot reach here and
+/// there is no unordered pair. Mixed-type calls such as `min(1, 1u)` fail deduction because `T`
+/// cannot be both types at once.
+template<Integer T> [[nodiscard]] constexpr auto min(T a, T b) noexcept -> T
+{
+    return (b < a) ? b : a;
+}
+
+/// The greater of `a` and `b`.
+///
+/// @tparam T an integer type; both operands are the same type
+/// @param a the first value
+/// @param b the second value
+/// @return `b` when `a < b`, otherwise `a`
+/// @note A tie returns the first argument. `T` is an `Integer`, so a `NaN` cannot reach here and
+/// there is no unordered pair. Mixed-type calls such as `max(1, 1u)` fail deduction because `T`
+/// cannot be both types at once.
+template<Integer T> [[nodiscard]] constexpr auto max(T a, T b) noexcept -> T
+{
+    return (a < b) ? b : a;
+}
+
 /// Divides `dividend` by `divisor`, rounding a nonzero remainder up.
 ///
 /// @tparam T an unsigned integer type; both operands are the same type
@@ -55,8 +85,8 @@ template<UnsignedInteger T>
     {
         contract_violation();
     }
-    T const quotient  = static_cast<T>(dividend / divisor);
-    T const remainder = static_cast<T>(dividend % divisor);
+    T const quotient{static_cast<T>(dividend / divisor)};
+    T const remainder{static_cast<T>(dividend % divisor)};
     return remainder == T{} ? quotient : static_cast<T>(quotient + T{1});
 }
 
@@ -73,9 +103,9 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto gcd(T a, T b) noexcept 
 {
     while (b != T{})
     {
-        T const remainder = static_cast<T>(a % b);
-        a                 = b;
-        b                 = remainder;
+        T const remainder{static_cast<T>(a % b)};
+        a = b;
+        b = remainder;
     }
     return a;
 }
@@ -94,8 +124,8 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto isqrt(T value) noexcept
     {
         return value;
     }
-    T current = static_cast<T>(value / T{2} + T{1});
-    T next    = static_cast<T>((current + static_cast<T>(value / current)) / T{2});
+    T current{static_cast<T>(value / T{2} + T{1})};
+    T next{static_cast<T>((current + static_cast<T>(value / current)) / T{2})};
     while (next < current)
     {
         current = next;
@@ -117,10 +147,10 @@ class Q1616
 {
 public:
     /// The number of fractional bits.
-    static constexpr i32 k_fraction_bits = 16;
+    static constexpr i32 k_fraction_bits{16};
 
     /// The raw representation of `1`, which is `2^k_fraction_bits`.
-    static constexpr i32 k_one = 1 << k_fraction_bits;
+    static constexpr i32 k_one{1 << k_fraction_bits};
 
     /// Zero.
     constexpr Q1616() noexcept = default;
@@ -245,7 +275,7 @@ private:
 
 [[nodiscard]] constexpr auto Q1616::from_int(i32 whole) noexcept
 {
-    i64 const scaled = static_cast<i64>(whole) * static_cast<i64>(k_one);
+    i64 const scaled{static_cast<i64>(whole) * static_cast<i64>(k_one)};
     if (scaled < static_cast<i64>(detail::min_value<i32>()) ||
         scaled > static_cast<i64>(detail::max_value<i32>()))
     {
@@ -276,8 +306,8 @@ private:
 
 [[nodiscard]] constexpr auto Q1616::checked_mul(Q1616 rhs) const noexcept
 {
-    i64 const product = static_cast<i64>(m_raw) * static_cast<i64>(rhs.m_raw);
-    i64 const raw     = product / static_cast<i64>(k_one);
+    i64 const product{static_cast<i64>(m_raw) * static_cast<i64>(rhs.m_raw)};
+    i64 const raw{product / static_cast<i64>(k_one)};
     if (raw < static_cast<i64>(detail::min_value<i32>()) ||
         raw > static_cast<i64>(detail::max_value<i32>()))
     {
@@ -292,8 +322,8 @@ private:
     {
         contract_violation();
     }
-    i64 const scaled = static_cast<i64>(m_raw) * static_cast<i64>(k_one);
-    i64 const raw    = scaled / static_cast<i64>(rhs.m_raw);
+    i64 const scaled{static_cast<i64>(m_raw) * static_cast<i64>(k_one)};
+    i64 const raw{scaled / static_cast<i64>(rhs.m_raw)};
     if (raw < static_cast<i64>(detail::min_value<i32>()) ||
         raw > static_cast<i64>(detail::max_value<i32>()))
     {

@@ -18,6 +18,7 @@
 //
 // Standalone: its own main, no doctest.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/ring.hpp>
 #include <dreadstd/core/span.hpp>
 #include <dreadstd/core/widths.hpp>
@@ -31,31 +32,32 @@ using dreadstd::core::u8;
 
 namespace
 {
+using dreadstd::core::Array;
 using dreadstd::core::usize;
 
-inline constexpr usize CAPACITY = 1024;
-inline constexpr usize TOTAL    = 1u << 20u;
-inline constexpr usize CHUNK    = 64;
+inline constexpr usize CAPACITY{1024};
+inline constexpr usize TOTAL{1u << 20u};
+inline constexpr usize CHUNK{64};
 
-alignas(64) u8 g_storage[CAPACITY]        = {};
-alignas(64) u8 g_borrow_storage[CAPACITY] = {};
+alignas(64) Array<u8, CAPACITY> g_storage{};
+alignas(64) Array<u8, CAPACITY> g_borrow_storage{};
 
 auto producer(RingBuffer& ring) -> void
 {
-    usize sent = 0;
-    usize seq  = 0;
+    usize sent{0};
+    usize seq{0};
     while (sent < TOTAL)
     {
-        u8 batch[CHUNK]   = {};
-        usize const count = (TOTAL - sent) < CHUNK ? (TOTAL - sent) : CHUNK;
-        for (usize index = 0; index < count; ++index)
+        Array<u8, CHUNK> batch{};
+        usize const count{(TOTAL - sent) < CHUNK ? (TOTAL - sent) : CHUNK};
+        for (usize index{0}; index < count; ++index)
         {
             batch[index] = static_cast<u8>(seq + index);
         }
 
-        usize const accepted  = ring.push(Span<u8 const>(batch, count));
-        sent                 += accepted;
-        seq                  += accepted;
+        usize const accepted{ring.push(Span<u8 const>(batch.data(), count))};
+        sent += accepted;
+        seq  += accepted;
         if (accepted == 0)
         {
             std::this_thread::yield();
@@ -65,12 +67,12 @@ auto producer(RingBuffer& ring) -> void
 
 auto consumer(RingBuffer& ring) -> bool
 {
-    usize received = 0;
+    usize received{0};
     while (received < TOTAL)
     {
-        u8 batch[CHUNK] = {};
-        usize const got = ring.pop(Span<u8>(batch, CHUNK));
-        for (usize index = 0; index < got; ++index)
+        Array<u8, CHUNK> batch{};
+        usize const got{ring.pop(Span<u8>(batch.data(), CHUNK))};
+        for (usize index{0}; index < got; ++index)
         {
             if (batch[index] != static_cast<u8>(received + index))
             {
@@ -95,14 +97,14 @@ auto consumer(RingBuffer& ring) -> bool
 // `push`/`pop`, but through different functions.
 auto borrow_producer(RingBuffer& ring) -> void
 {
-    usize sent = 0;
-    usize seq  = 0;
+    usize sent{0};
+    usize seq{0};
     while (sent < TOTAL)
     {
-        Span<u8> run      = ring.writable_span();
-        usize const room  = TOTAL - sent;
-        usize const count = run.size() < room ? run.size() : room;
-        for (usize index = 0; index < count; ++index)
+        Span<u8> run{ring.writable_span()};
+        usize const room{TOTAL - sent};
+        usize const count{run.size() < room ? run.size() : room};
+        for (usize index{0}; index < count; ++index)
         {
             run[index] = static_cast<u8>(seq + index);
         }
@@ -119,11 +121,11 @@ auto borrow_producer(RingBuffer& ring) -> void
 
 auto borrow_consumer(RingBuffer& ring) -> bool
 {
-    usize received = 0;
+    usize received{0};
     while (received < TOTAL)
     {
-        Span<u8> run = ring.readable_span();
-        for (usize index = 0; index < run.size(); ++index)
+        Span<u8> run{ring.readable_span()};
+        for (usize index{0}; index < run.size(); ++index)
         {
             if (run[index] != static_cast<u8>(received + index))
             {
@@ -134,7 +136,7 @@ auto borrow_consumer(RingBuffer& ring) -> bool
             }
         }
 
-        usize const count = run.size();
+        usize const count{run.size()};
         ring.release(count);
         received += count;
         if (count == 0)
@@ -155,7 +157,7 @@ auto borrow_consumer(RingBuffer& ring) -> bool
 /// the function pointers keep the two pairs in one place.
 auto run_pair(RingBuffer& ring, void (*write)(RingBuffer&), bool (*read)(RingBuffer&)) -> bool
 {
-    bool intact = true;
+    bool intact{true};
     std::thread writer([&] -> void { write(ring); });
     std::thread reader([&] -> void { intact = read(ring); });
     writer.join();
@@ -166,11 +168,11 @@ auto run_pair(RingBuffer& ring, void (*write)(RingBuffer&), bool (*read)(RingBuf
 
 auto main() -> int
 {
-    RingBuffer copy_ring{Span<u8>(g_storage, CAPACITY)};
-    RingBuffer borrow_ring{Span<u8>(g_borrow_storage, CAPACITY)};
+    RingBuffer copy_ring{Span<u8>(g_storage.data(), CAPACITY)};
+    RingBuffer borrow_ring{Span<u8>(g_borrow_storage.data(), CAPACITY)};
 
-    bool const copied   = run_pair(copy_ring, producer, consumer);
-    bool const borrowed = run_pair(borrow_ring, borrow_producer, borrow_consumer);
+    bool const copied{run_pair(copy_ring, producer, consumer)};
+    bool const borrowed{run_pair(borrow_ring, borrow_producer, borrow_consumer)};
 
     if (!copied || !borrowed)
     {

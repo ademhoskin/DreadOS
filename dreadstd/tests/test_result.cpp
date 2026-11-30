@@ -96,13 +96,13 @@ TEST_CASE("Result<Unit, E> is a value-less success with the same interface")
 {
     using U = Result<Unit, Err>;
 
-    constexpr U ok_result = Unit{};
+    constexpr U ok_result{Unit{}};
     CHECK(ok_result.has_value());
     CHECK(static_cast<bool>(ok_result));
     CHECK(*ok_result == Unit{});
     CHECK(ok_result.value_or(Unit{}) == Unit{});
 
-    constexpr U err_result = U::err(Err::full);
+    constexpr U err_result{U::err(Err::full)};
     CHECK_FALSE(err_result.has_value());
     CHECK(err_result.error() == Err::full);
 }
@@ -113,7 +113,7 @@ TEST_CASE("Result<Unit, E> is a value-less success with the same interface")
 
 TEST_CASE("ok() and err() construct without an implicit conversion")
 {
-    constexpr R named = R::ok(7);
+    constexpr R named{R::ok(7)};
     CHECK(named.has_value());
     CHECK(*named == 7);
     static_assert(*R::ok(7) == 7);
@@ -121,7 +121,7 @@ TEST_CASE("ok() and err() construct without an implicit conversion")
 
 TEST_CASE("a value result reports, dereferences, and widens")
 {
-    constexpr R r = 42;
+    constexpr R r{42};
     CHECK(r.has_value());
     CHECK(static_cast<bool>(r));
     CHECK(*r == 42);
@@ -136,7 +136,7 @@ TEST_CASE("operator-> reaches the payload")
         int len;
     };
 
-    auto const r = Result<Frame, Err>{Frame{7}};
+    auto const r{Result<Frame, Err>{Frame{.len = 7}}};
     CHECK(r->len == 7);
     CHECK(r.operator->()->len == 7);
 }
@@ -147,7 +147,7 @@ TEST_CASE("operator-> reaches the payload")
 
 TEST_CASE("an error result reports and yields its error")
 {
-    constexpr R r = R::err(Err::full);
+    constexpr R r{R::err(Err::full)};
     CHECK_FALSE(r.has_value());
     CHECK_FALSE(static_cast<bool>(r));
     CHECK(r.error() == Err::full);
@@ -160,12 +160,12 @@ TEST_CASE("an error result reports and yields its error")
 
 TEST_CASE("a Result copies as a plain value")
 {
-    constexpr R original = R::err(Err::oom);
-    R const copy         = original;  // trivial copy constructor
+    constexpr R original{R::err(Err::oom)};
+    R const copy{original};  // trivial copy constructor
     CHECK(copy.error() == Err::oom);
 
-    R assigned = 3;
-    assigned   = original;  // trivial assignment
+    R assigned{3};
+    assigned = original;  // trivial assignment
     CHECK(assigned.error() == Err::oom);
 }
 
@@ -179,7 +179,7 @@ TEST_CASE("value() on an error traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            auto const r = R::err(Err::oom);
+            auto const r{R::err(Err::oom)};
             (void)r.value();
         }));
 }
@@ -189,7 +189,7 @@ TEST_CASE("error() on a value traps")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            auto const r = R{1};
+            auto const r{R{1}};
             (void)r.error();
         }));
 }
@@ -199,13 +199,13 @@ TEST_CASE("the checked accessors do not trap on the right arm")
     CHECK_FALSE(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            auto const r = R{5};
+            auto const r{R{5}};
             (void)r.value();
         }));
     CHECK_FALSE(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            auto const r = R::err(Err::oom);
+            auto const r{R::err(Err::oom)};
             (void)r.error();
         }));
 }
@@ -261,13 +261,14 @@ TEST_CASE("DREADSTD_TRY propagates at run time")
 {
     // The macro is a statement expression, so it is the runtime spelling; the
     // constexpr spelling is and_then/transform, proven above by static_assert.
-    auto const three_calls = [](int a, int b, int c) -> R
-    {
-        int const x = DREADSTD_TRY(checked_scale(a, b));
-        // DREADSTD_TRY yields the value, not the result, so the transform chains
-        // inside it rather than on it.
-        return DREADSTD_TRY(checked_increment(x).transform([c](int y) -> int { return y + c; }));
-    };
+    auto const three_calls{[](int a, int b, int c) -> R
+                           {
+                               int const x{DREADSTD_TRY(checked_scale(a, b))};
+                               // DREADSTD_TRY yields the value, not the result, so the transform
+                               // chains inside it rather than on it.
+                               return DREADSTD_TRY(checked_increment(x).transform(
+                                   [c](int y) -> int { return y + c; }));
+                           }};
 
     CHECK(*three_calls(2, 3, 4) == 11);
     CHECK_FALSE(three_calls(0x40000000, 4, 0).has_value());

@@ -193,7 +193,7 @@ static_assert(!is_unsigned_v<Perm>, "the enumeration itself is never unsigned");
 // cannot guard against. This is the row that fails if `underlying_type_of`
 // instantiates `__underlying_type` unconditionally.
 template<typename T>
-inline constexpr bool has_underlying_v = requires { typename underlying_type_t<T>; };
+inline constexpr bool has_underlying_v{requires { typename underlying_type_t<T>; }};
 
 static_assert(has_underlying_v<Perm>, "an enumeration has one");
 static_assert(!has_underlying_v<int>, "an integer does not, and asking is not an error");
@@ -204,7 +204,7 @@ TEST_CASE("the traits are constexpr values, not runtime functions")
 {
     // A trait that stopped being usable in a constant expression would break
     // every `static_assert` above; this makes the requirement explicit.
-    constexpr bool integral = is_integral_v<unsigned long long>;
+    constexpr bool integral{is_integral_v<unsigned long long>};
     CHECK(integral);
     CHECK(is_unsigned_v<unsigned long long>);
     CHECK_FALSE(is_unsigned_v<NotAnInteger>);

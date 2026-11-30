@@ -99,7 +99,7 @@ public:
     /// thread.
     template<IrqArch A> [[nodiscard]] auto lock_irqsave() noexcept -> u64
     {
-        u64 const state = A::disable();
+        u64 const state{A::disable()};
         lock();
         return state;
     }

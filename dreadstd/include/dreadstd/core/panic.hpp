@@ -91,7 +91,7 @@ namespace detail
 /// `constinit` so installation is a store, not a constructor, and `inline` so every translation
 /// unit that panics reads the same pointer. Not atomic: the contract is one install before any
 /// context that can panic, which makes the read one instruction on the report path.
-inline constinit panic_hook g_panic_hook = nullptr;
+inline constinit panic_hook g_panic_hook{nullptr};
 }  // namespace detail
 
 /// Installs the function `panic` reports through.
@@ -118,7 +118,7 @@ inline auto set_panic_hook(panic_hook hook) noexcept -> Unit
 [[noreturn]] inline auto panic(StrView message,
                                SourceLocation where = SourceLocation::current()) noexcept -> Unit
 {
-    panic_hook const hook = detail::g_panic_hook;
+    panic_hook const hook{detail::g_panic_hook};
     if (hook != nullptr)
     {
         hook(message, where);

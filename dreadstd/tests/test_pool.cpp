@@ -50,9 +50,9 @@ TEST_CASE("a pool of N slots hands out N and then reports exhaustion")
 
     Pool<int, 3> slots;
 
-    int* const first  = slots.try_acquire();
-    int* const second = slots.try_acquire();
-    int* const third  = slots.try_acquire();
+    int* const first{slots.try_acquire()};
+    int* const second{slots.try_acquire()};
+    int* const third{slots.try_acquire()};
 
     REQUIRE(first != nullptr);
     REQUIRE(second != nullptr);
@@ -62,7 +62,7 @@ TEST_CASE("a pool of N slots hands out N and then reports exhaustion")
 
     CHECK(slots.try_acquire() == nullptr);
 
-    auto const checked = slots.acquire();
+    auto const checked{slots.acquire()};
     REQUIRE_FALSE(checked.has_value());
     CHECK(checked.error() == PoolError::Exhausted);
 }
@@ -70,8 +70,8 @@ TEST_CASE("a pool of N slots hands out N and then reports exhaustion")
 TEST_CASE("releasing one slot makes exactly one acquisition possible")
 {
     Pool<int, 2> slots;
-    int* const first  = slots.try_acquire();
-    int* const second = slots.try_acquire();
+    int* const first{slots.try_acquire()};
+    int* const second{slots.try_acquire()};
     REQUIRE(first != nullptr);
     REQUIRE(second != nullptr);
     REQUIRE(slots.try_acquire() == nullptr);
@@ -84,11 +84,11 @@ TEST_CASE("releasing one slot makes exactly one acquisition possible")
 TEST_CASE("acquire returns a usable slot")
 {
     Pool<int, 1> slots;
-    auto const result = slots.acquire();
+    auto const result{slots.acquire()};
     REQUIRE(result.has_value());
 
-    int* const item = result.value();
-    *item           = 7;
+    int* const item{result.value()};
+    *item = 7;
     CHECK(*item == 7);
 
     slots.release(item);
@@ -101,13 +101,13 @@ TEST_CASE("acquire returns a usable slot")
 TEST_CASE("a released slot is the slot handed out next")
 {
     Pool<Slot, 2> slots;
-    Slot* const item = slots.try_acquire();
+    Slot* const item{slots.try_acquire()};
     REQUIRE(item != nullptr);
 
     item->value = 42;
     slots.release(item);
 
-    Slot* const again = slots.try_acquire();
+    Slot* const again{slots.try_acquire()};
     CHECK(again == item);
     // The pool does not reset the payload: the previous borrower's value is
     // still there, which is the documented cost of not running T's destructor.
@@ -123,14 +123,14 @@ TEST_CASE("a released slot is the slot handed out next")
 TEST_CASE("a moved-from Pooled is empty and does not release")
 {
     Pool<int, 2> slots;
-    int* const raw   = slots.try_acquire();
-    int* const other = slots.try_acquire();
+    int* const raw{slots.try_acquire()};
+    int* const other{slots.try_acquire()};
     REQUIRE(raw != nullptr);
     REQUIRE(other != nullptr);
 
     {
-        auto first  = slots.adopt(raw);
-        auto second = std::move(first);
+        auto first{slots.adopt(raw)};
+        auto second{std::move(first)};
         CHECK(second.get() == raw);
     }
 
@@ -144,14 +144,14 @@ TEST_CASE("a moved-from Pooled is empty and does not release")
 TEST_CASE("move assignment returns the target's slot before adopting")
 {
     Pool<int, 2> slots;
-    int* const first_raw  = slots.try_acquire();
-    int* const second_raw = slots.try_acquire();
+    int* const first_raw{slots.try_acquire()};
+    int* const second_raw{slots.try_acquire()};
     REQUIRE(first_raw != nullptr);
     REQUIRE(second_raw != nullptr);
 
     {
-        auto first  = slots.adopt(first_raw);
-        auto second = slots.adopt(second_raw);
+        auto first{slots.adopt(first_raw)};
+        auto second{slots.adopt(second_raw)};
 
         first = std::move(second);
         CHECK(first.get() == second_raw);
@@ -169,11 +169,11 @@ TEST_CASE("move assignment returns the target's slot before adopting")
 TEST_CASE("Pooled::release transfers the slot instead of returning it")
 {
     Pool<int, 1> slots;
-    int* const raw = slots.try_acquire();
+    int* const raw{slots.try_acquire()};
     REQUIRE(raw != nullptr);
 
-    auto owner             = slots.adopt(raw);
-    int* const handed_back = owner.release();
+    auto owner{slots.adopt(raw)};
+    int* const handed_back{owner.release()};
 
     CHECK(handed_back == raw);
     CHECK_FALSE(static_cast<bool>(owner));
@@ -188,9 +188,9 @@ TEST_CASE("destroying a Pooled returns its slot on every path")
 {
     Pool<int, 1> slots;
     {
-        auto const result = slots.acquire();
+        auto const result{slots.acquire()};
         REQUIRE(result.has_value());
-        auto owner = slots.adopt(result.value());
+        auto owner{slots.adopt(result.value())};
         CHECK(static_cast<bool>(owner));
     }
     CHECK(slots.try_acquire() != nullptr);
@@ -199,11 +199,11 @@ TEST_CASE("destroying a Pooled returns its slot on every path")
 TEST_CASE("operator-> and operator* reach the slot")
 {
     Pool<Slot, 1> slots;
-    Slot* const raw = slots.try_acquire();
+    Slot* const raw{slots.try_acquire()};
     REQUIRE(raw != nullptr);
     raw->value = 3;
 
-    auto owner = slots.adopt(raw);
+    auto owner{slots.adopt(raw)};
     CHECK(owner->value == 3);
     (*owner).value = 5;
     CHECK(raw->value == 5);

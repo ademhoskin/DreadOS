@@ -22,7 +22,7 @@ namespace dreadstd_test
 /// @return whether the child died by a signal; `false` also when the fork fails
 template<typename F> auto dies_by_signal(F body) -> bool
 {
-    pid_t const pid = fork();
+    pid_t const pid{fork()};
     if (pid < 0)
     {
         return false;
@@ -34,7 +34,7 @@ template<typename F> auto dies_by_signal(F body) -> bool
         std::_Exit(0);  // reached only if the trap did not fire
     }
 
-    int status = 0;
+    int status{0};
     waitpid(pid, &status, 0);
     return WIFSIGNALED(status) != 0;
 }

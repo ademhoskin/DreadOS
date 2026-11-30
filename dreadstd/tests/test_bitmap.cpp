@@ -98,7 +98,7 @@ constexpr auto copy_preserves() -> bool
     Bitmap<70> source{};
     source.set(5);
     source.set(69);
-    Bitmap<70> const copy = source;
+    Bitmap<70> const copy{source};
     return copy.test(5) && copy.test(69) && copy.count() == 2;
 }
 
@@ -140,10 +140,10 @@ static_assert(is_trivially_copyable_v<Bitmap<130>>);
 TEST_CASE("a bitmap filled from run-time indices counts and finds them")
 {
     using dreadstd::core::usize;
-    usize const count = 67;
+    usize const count{67};
     Bitmap<128> bits{};
 
-    for (usize index = 0; index < count; index += 2)
+    for (usize index{0}; index < count; index += 2)
     {
         bits.set(index);
     }

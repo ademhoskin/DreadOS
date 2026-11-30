@@ -17,6 +17,7 @@
 // node's own. The pool mock below owns real memory in this process -- unlike the arena above, whose
 // `PhysAddr` is a number the mock invented -- because a pool dereferences the slots it hands out.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/result.hpp>
 #include <dreadstd/core/unit.hpp>
@@ -29,6 +30,7 @@
 #include <doctest/doctest.h>
 
 using dreadstd::mm::alloc_node_run;
+using dreadstd::core::Array;
 using dreadstd::core::detail::is_same_v;
 using dreadstd::mm::LargePageSource;
 using dreadstd::mm::NodeId;
@@ -53,36 +55,36 @@ using dreadstd::core::u16;
 using dreadstd::core::Unit;
 
 /// The node the mock serves.
-constexpr u16 MOCK_NODE = 0;
+constexpr u16 MOCK_NODE{0};
 
 /// A node the mock does not serve, so "asked for another node" is testable.
-constexpr u16 OTHER_NODE = 1;
+constexpr u16 OTHER_NODE{1};
 
 /// The physical base of the mock's arena: 2 MiB-aligned, so a 2 MiB run starts aligned.
-constexpr u64 MOCK_BASE = 0x1000'0000;
+constexpr u64 MOCK_BASE{0x1000'0000};
 
 /// How many base pages the mock owns.
-constexpr usize BASE_PAGES = 4;
+constexpr usize BASE_PAGES{4};
 
 /// How many 2 MiB pages the mock owns. One, because a test does not need a gigabyte of arena and a
 /// single page is enough to tell "handed out" from "exhausted".
-constexpr usize HUGE_PAGES = 1;
+constexpr usize HUGE_PAGES{1};
 
 /// The byte size of the base-page run.
-constexpr usize BASE_BYTES = BASE_PAGES * page_bytes(PageSize::Base4k);
+constexpr usize BASE_BYTES{BASE_PAGES * page_bytes(PageSize::Base4k)};
 
 /// The byte size of the 2 MiB run.
-constexpr usize HUGE_BYTES = HUGE_PAGES * page_bytes(PageSize::Huge2m);
+constexpr usize HUGE_BYTES{HUGE_PAGES * page_bytes(PageSize::Huge2m)};
 
 /// The byte offset of the 2 MiB run: first in the arena, so it starts at `MOCK_BASE`, which is
 /// 2 MiB-aligned.
-constexpr usize HUGE_OFFSET = 0;
+constexpr usize HUGE_OFFSET{0};
 
 /// The byte offset of the base-page run: after the 2 MiB run, which leaves it page-aligned.
-constexpr usize BASE_OFFSET = HUGE_BYTES;
+constexpr usize BASE_OFFSET{HUGE_BYTES};
 
 /// The whole arena: the 2 MiB run, then the base-page run.
-constexpr usize ARENA_BYTES = BASE_OFFSET + BASE_BYTES;
+constexpr usize ARENA_BYTES{BASE_OFFSET + BASE_BYTES};
 
 /// A page source that serves `MOCK_NODE` only, out of a fixed arena, recording every call.
 ///
@@ -93,18 +95,18 @@ constexpr usize ARENA_BYTES = BASE_OFFSET + BASE_BYTES;
 struct MockLargePageSource
 {
     /// The node this mock answers for.
-    static constexpr u16 k_node = MOCK_NODE;
+    static constexpr u16 k_node{MOCK_NODE};
 
-    u8 arena[ARENA_BYTES] = {};  ///< the storage, as if it were physical memory at `MOCK_BASE`
-    usize base_out        = 0;   ///< base pages currently handed out
-    usize huge_out        = 0;   ///< 2 MiB pages currently handed out
-    usize allocs          = 0;   ///< how many times `alloc_pages` was called
-    usize frees           = 0;   ///< how many times `free_pages` was called
-    u64 freed_at          = 0;   ///< the address the last `free_pages` was given
-    usize freed_count     = 0;   ///< the count the last `free_pages` was given
-    PageSize freed_size   = PageSize::Base4k;  ///< the size the last `free_pages` was given
-    NodeId last_node{};                        ///< the node the last `alloc_pages` was given
-    PageSize last_size = PageSize::Base4k;     ///< the size the last `alloc_pages` was given
+    Array<u8, ARENA_BYTES> arena{};  ///< the storage, as if it were physical memory at `MOCK_BASE`
+    usize base_out{0};               ///< base pages currently handed out
+    usize huge_out{0};               ///< 2 MiB pages currently handed out
+    usize allocs{0};                 ///< how many times `alloc_pages` was called
+    usize frees{0};                  ///< how many times `free_pages` was called
+    u64 freed_at{0};                 ///< the address the last `free_pages` was given
+    usize freed_count{0};            ///< the count the last `free_pages` was given
+    PageSize freed_size{PageSize::Base4k};  ///< the size the last `free_pages` was given
+    NodeId last_node{};                     ///< the node the last `alloc_pages` was given
+    PageSize last_size{PageSize::Base4k};   ///< the size the last `alloc_pages` was given
 
     /// Fills the arena with a non-zero byte, so a run that comes back zero was cleared by the
     /// source rather than never written.
@@ -128,7 +130,7 @@ struct MockLargePageSource
     /// @return whether every byte of the run is zero
     [[nodiscard]] auto run_is_zero(usize offset, usize length) const noexcept -> bool
     {
-        for (usize i = 0; i < length; ++i)
+        for (usize i{0}; i < length; ++i)
         {
             if (arena[offset + i] != 0)
             {
@@ -161,22 +163,22 @@ struct MockLargePageSource
         {
             return Result<PhysAddr, PageError>::err(PageError::OutOfMemory);
         }
-        bool const is_base = size == PageSize::Base4k;
-        usize& handed_out  = is_base ? base_out : huge_out;
-        usize const pages  = is_base ? BASE_PAGES : HUGE_PAGES;
-        usize const offset = is_base ? BASE_OFFSET : HUGE_OFFSET;
-        usize const bytes  = page_bytes(size);
+        bool const is_base{size == PageSize::Base4k};
+        usize& handed_out{is_base ? base_out : huge_out};
+        usize const pages{is_base ? BASE_PAGES : HUGE_PAGES};
+        usize const offset{is_base ? BASE_OFFSET : HUGE_OFFSET};
+        usize const bytes{page_bytes(size)};
         if (count > pages - handed_out)
         {
             return Result<PhysAddr, PageError>::err(PageError::OutOfMemory);
         }
-        usize const start = offset + handed_out * bytes;
-        for (usize i = 0; i < count * bytes; ++i)
+        usize const start{offset + handed_out * bytes};
+        for (usize i{0}; i < count * bytes; ++i)
         {
             arena[start + i] = 0;
         }
-        handed_out        += count;
-        u64 const address  = MOCK_BASE + static_cast<u64>(start);
+        handed_out += count;
+        u64 const address{MOCK_BASE + static_cast<u64>(start)};
         return Result<PhysAddr, PageError>::ok(PhysAddr::from_u64(address));
     }
 
@@ -188,15 +190,15 @@ struct MockLargePageSource
     auto free_pages(PhysAddr address, usize count, PageSize size) noexcept -> Unit
     {
         ++frees;
-        freed_at           = address.to_u64();
-        freed_count        = count;
-        freed_size         = size;
-        bool const is_base = size == PageSize::Base4k;
-        usize const offset = is_base ? BASE_OFFSET : HUGE_OFFSET;
-        usize& handed_out  = is_base ? base_out : huge_out;
+        freed_at    = address.to_u64();
+        freed_count = count;
+        freed_size  = size;
+        bool const is_base{size == PageSize::Base4k};
+        usize const offset{is_base ? BASE_OFFSET : HUGE_OFFSET};
+        usize& handed_out{is_base ? base_out : huge_out};
         // The cursor returns to where the run started: the frames are free again, which is the
         // only thing a source that returns `Unit` can be observed doing.
-        handed_out         = (offset_of(address) - offset) / page_bytes(size);
+        handed_out = (offset_of(address) - offset) / page_bytes(size);
         return Unit{};
     }
 
@@ -278,7 +280,7 @@ auto take(L& source, usize count, PageSize size, NodeId node) -> Result<PhysAddr
 }
 
 /// How many 2 MiB pages the pool mock lends out. One, because a test does not need a gigabyte.
-constexpr usize POOL_PAGES = 1;
+constexpr usize POOL_PAGES{1};
 
 /// A source whose arena is real memory in this process, so the `PhysAddr` it reports can be
 /// dereferenced and a slot's contents can be read back through the arena.
@@ -288,10 +290,10 @@ constexpr usize POOL_PAGES = 1;
 struct PoolPageSource
 {
     /// The size of the arena in bytes.
-    static constexpr usize k_bytes = page_bytes(PageSize::Huge2m);
+    static constexpr usize k_bytes{page_bytes(PageSize::Huge2m)};
 
-    alignas(page_bytes(PageSize::Huge2m)) u8 arena[k_bytes] = {};  ///< what it lends out
-    usize out                                               = 0;   ///< pages handed out
+    alignas(page_bytes(PageSize::Huge2m)) u8 arena[k_bytes]{};  ///< what it lends out
+    usize out{0};                                               ///< pages handed out
 
     /// @param offset a byte offset into the arena
     /// @return the address of that byte, as the source reports it
@@ -317,8 +319,8 @@ struct PoolPageSource
         {
             return Result<PhysAddr, PageError>::err(PageError::OutOfMemory);
         }
-        usize const offset  = out * page_bytes(PageSize::Huge2m);
-        out                += count;
+        usize const offset{out * page_bytes(PageSize::Huge2m)};
+        out += count;
         return Result<PhysAddr, PageError>::ok(address_of(offset));
     }
 
@@ -407,14 +409,14 @@ TEST_CASE("a source satisfying the concept hands out aligned runs of the size it
 {
     MockLargePageSource source;
 
-    auto const base = take(source, 2, PageSize::Base4k, NodeId{MOCK_NODE});
+    auto const base{take(source, 2, PageSize::Base4k, NodeId{MOCK_NODE})};
     REQUIRE(base.has_value());
     CHECK(base->to_u64() == MOCK_BASE + BASE_OFFSET);
     CHECK(base->to_u64() % page_bytes(PageSize::Base4k) == 0);
     CHECK(source.last_size == PageSize::Base4k);
     CHECK(source.last_node.value == MOCK_NODE);
 
-    auto const huge = take(source, HUGE_PAGES, PageSize::Huge2m, NodeId{MOCK_NODE});
+    auto const huge{take(source, HUGE_PAGES, PageSize::Huge2m, NodeId{MOCK_NODE})};
     REQUIRE(huge.has_value());
     CHECK(huge->to_u64() == MOCK_BASE + HUGE_OFFSET);
     CHECK(huge->to_u64() % page_bytes(PageSize::Huge2m) == 0);
@@ -429,12 +431,12 @@ TEST_CASE("the frames a source hands out come back zeroed")
     MockLargePageSource source;
     source.poison();
 
-    auto const base = take(source, 2, PageSize::Base4k, NodeId{MOCK_NODE});
+    auto const base{take(source, 2, PageSize::Base4k, NodeId{MOCK_NODE})};
     REQUIRE(base.has_value());
     CHECK(source.run_is_zero(MockLargePageSource::offset_of(*base),
                              2 * page_bytes(PageSize::Base4k)));
 
-    auto const huge = take(source, 1, PageSize::Huge2m, NodeId{MOCK_NODE});
+    auto const huge{take(source, 1, PageSize::Huge2m, NodeId{MOCK_NODE})};
     REQUIRE(huge.has_value());
     CHECK(source.run_is_zero(MockLargePageSource::offset_of(*huge), page_bytes(PageSize::Huge2m)));
 
@@ -447,13 +449,13 @@ TEST_CASE("the node a request names is the node it is answered on")
 {
     MockLargePageSource source;
 
-    auto const local = take(source, 1, PageSize::Base4k, NodeId{MOCK_NODE});
+    auto const local{take(source, 1, PageSize::Base4k, NodeId{MOCK_NODE})};
     REQUIRE(local.has_value());
     CHECK(source.node_of(*local).value == MOCK_NODE);
 
     // A node this source does not serve is refused rather than served from the wrong one: the
     // concept cannot express "wrong node", so the only honest answer is no run at all.
-    auto const foreign = take(source, 1, PageSize::Base4k, NodeId{OTHER_NODE});
+    auto const foreign{take(source, 1, PageSize::Base4k, NodeId{OTHER_NODE})};
     REQUIRE_FALSE(foreign.has_value());
     CHECK(foreign.error() == PageError::OutOfMemory);
 }
@@ -462,18 +464,18 @@ TEST_CASE("a count of zero, a size with no storage and an exhausted run all repo
 {
     MockLargePageSource source;
 
-    auto const zero = take(source, 0, PageSize::Base4k, NodeId{MOCK_NODE});
+    auto const zero{take(source, 0, PageSize::Base4k, NodeId{MOCK_NODE})};
     REQUIRE_FALSE(zero.has_value());
     CHECK(zero.error() == PageError::InvalidCount);
 
     // The mock has no gigabyte of arena; the contract's refusal for "no run" is the same one.
-    auto const gigabyte = take(source, 1, PageSize::Huge1g, NodeId{MOCK_NODE});
+    auto const gigabyte{take(source, 1, PageSize::Huge1g, NodeId{MOCK_NODE})};
     REQUIRE_FALSE(gigabyte.has_value());
     CHECK(gigabyte.error() == PageError::OutOfMemory);
 
-    auto const everything = take(source, HUGE_PAGES, PageSize::Huge2m, NodeId{MOCK_NODE});
+    auto const everything{take(source, HUGE_PAGES, PageSize::Huge2m, NodeId{MOCK_NODE})};
     REQUIRE(everything.has_value());
-    auto const past_the_end = take(source, 1, PageSize::Huge2m, NodeId{MOCK_NODE});
+    auto const past_the_end{take(source, 1, PageSize::Huge2m, NodeId{MOCK_NODE})};
     REQUIRE_FALSE(past_the_end.has_value());
     CHECK(past_the_end.error() == PageError::OutOfMemory);
 }
@@ -482,7 +484,7 @@ TEST_CASE("free_pages returns Unit and gives the run back")
 {
     MockLargePageSource source;
 
-    auto const run = take(source, HUGE_PAGES, PageSize::Huge2m, NodeId{MOCK_NODE});
+    auto const run{take(source, HUGE_PAGES, PageSize::Huge2m, NodeId{MOCK_NODE})};
     REQUIRE(run.has_value());
     REQUIRE_FALSE(take(source, 1, PageSize::Huge2m, NodeId{MOCK_NODE}).has_value());
 
@@ -493,7 +495,7 @@ TEST_CASE("free_pages returns Unit and gives the run back")
     CHECK(source.freed_size == PageSize::Huge2m);
 
     // The frames are usable again: exhaustion is a count, not a lost run.
-    auto const again = take(source, 1, PageSize::Huge2m, NodeId{MOCK_NODE});
+    auto const again{take(source, 1, PageSize::Huge2m, NodeId{MOCK_NODE})};
     REQUIRE(again.has_value());
     CHECK(again->to_u64() == run->to_u64());
 }
@@ -534,8 +536,8 @@ TEST_CASE("a node pool hands out slots inside the run a source proved was that n
     using dreadstd::mm::same_node;
     using Slot = NodeSlot<u32, NodeId{MOCK_NODE}, PageSize::Huge2m>;
 
-    PoolPageSource& source = fresh_pool_source();
-    auto const run = alloc_node_run<NodeId{MOCK_NODE}, PageSize::Huge2m>(source, POOL_PAGES);
+    PoolPageSource& source{fresh_pool_source()};
+    auto const run{alloc_node_run<NodeId{MOCK_NODE}, PageSize::Huge2m>(source, POOL_PAGES)};
     REQUIRE(run.has_value());
     CHECK(run->pages() == POOL_PAGES);
     CHECK(run->bytes() == page_bytes(PageSize::Huge2m));
@@ -548,10 +550,10 @@ TEST_CASE("a node pool hands out slots inside the run a source proved was that n
     CHECK(same_node(pool.node(), NodeId{MOCK_NODE}));
     CHECK(pool.page_size() == PageSize::Huge2m);
 
-    usize const arena_bytes = PoolPageSource::k_bytes;
-    Slot slots[8];
-    usize offsets[8] = {};
-    for (usize index = 0; index < 8; ++index)
+    usize const arena_bytes{PoolPageSource::k_bytes};
+    Array<Slot, 8> slots{};
+    Array<usize, 8> offsets{};
+    for (usize index{0}; index < 8; ++index)
     {
         slots[index] = pool.try_acquire();
         REQUIRE(static_cast<bool>(slots[index]));
@@ -561,33 +563,33 @@ TEST_CASE("a node pool hands out slots inside the run a source proved was that n
 
         // The slot is inside the run, aligned, and the source reports it as the pool's node and
         // page size -- a pool of this node holds only this node's bytes.
-        usize const offset =
-            static_cast<usize>(reinterpret_cast<u8*>(slots[index].get()) - &source.arena[0]);
+        usize const offset{
+            static_cast<usize>(reinterpret_cast<u8*>(slots[index].get()) - &source.arena[0])};
         CHECK(offset < arena_bytes);
         CHECK(offset % alignof(u32) == 0);
-        PhysAddr const address = source.address_of(offset);
+        PhysAddr const address{source.address_of(offset)};
         CHECK(same_node(source.node_of(address), NodeId{MOCK_NODE}));
         CHECK(source.page_size_of(address) == PageSize::Huge2m);
 
         // Writing through the slot writes the run: the pool owns no storage of its own.
-        *slots[index]           = static_cast<u32>(index) + 1;
-        offsets[index]          = offset;
-        u32 const read_from_run = *reinterpret_cast<u32*>(&source.arena[offset]);
+        *slots[index]  = static_cast<u32>(index) + 1;
+        offsets[index] = offset;
+        u32 const read_from_run{*reinterpret_cast<u32*>(&source.arena[offset])};
         CHECK(read_from_run == static_cast<u32>(index) + 1);
     }
     CHECK(pool.free_count() == 0);
 
     // Eight slots, eight distinct places in the run: no slot was handed out twice.
-    for (usize left = 0; left < 8; ++left)
+    for (usize left{0}; left < 8; ++left)
     {
-        for (usize right = left + 1; right < 8; ++right)
+        for (usize right{left + 1}; right < 8; ++right)
         {
             CHECK(offsets[left] != offsets[right]);
         }
     }
 
     // The ninth acquisition is the exhaustion `PageError` names, not a wrap-around.
-    auto const past_the_end = pool.acquire();
+    auto const past_the_end{pool.acquire()};
     REQUIRE_FALSE(past_the_end.has_value());
     CHECK(past_the_end.error() == PageError::OutOfMemory);
     CHECK_FALSE(static_cast<bool>(pool.try_acquire()));
@@ -595,12 +597,12 @@ TEST_CASE("a node pool hands out slots inside the run a source proved was that n
     // A released slot is the same slot again.
     pool.release(slots[3]);
     CHECK(pool.free_count() == 1);
-    auto const again = pool.acquire();
+    auto const again{pool.acquire()};
     REQUIRE(again.has_value());
     CHECK(again->get() == slots[3].get());
 
     // Everything returns, and the pool is whole again.
-    for (usize index = 0; index < 8; ++index)
+    for (usize index{0}; index < 8; ++index)
     {
         if (index != 3)
         {
@@ -627,9 +629,9 @@ TEST_CASE("a run too short for the pool's slots traps instead of overflowing the
 {
     // One 2 MiB page holds 262 144 u64 slots and not one more, so 262 145 asks for 8 bytes that
     // are not in the run.
-    constexpr usize SLOTS_THAT_FIT = page_bytes(PageSize::Huge2m) / sizeof(u64);
-    PoolPageSource& source         = fresh_pool_source();
-    auto const run = alloc_node_run<NodeId{MOCK_NODE}, PageSize::Huge2m>(source, POOL_PAGES);
+    constexpr usize SLOTS_THAT_FIT{page_bytes(PageSize::Huge2m) / sizeof(u64)};
+    PoolPageSource& source{fresh_pool_source()};
+    auto const run{alloc_node_run<NodeId{MOCK_NODE}, PageSize::Huge2m>(source, POOL_PAGES)};
     REQUIRE(run.has_value());
     CHECK(dreadstd_test::dies_by_signal(
         [&run]() -> void

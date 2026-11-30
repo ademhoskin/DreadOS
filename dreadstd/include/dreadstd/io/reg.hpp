@@ -61,17 +61,17 @@ public:
     static_assert(Width >= 1, "a field is at least one bit wide");
 
     /// The field's least-significant bit position.
-    static constexpr u32 k_offset = Offset;
+    static constexpr u32 k_offset{Offset};
 
     /// The field's width in bits.
-    static constexpr u32 k_width = Width;
+    static constexpr u32 k_width{Width};
 
     /// @tparam Word the register word type
     /// @return the word bits the field occupies, already shifted into position
     template<UnsignedInteger Word> [[nodiscard]] static constexpr auto mask() noexcept -> Word
     {
         static_assert(fits<Word>(), "offset + width must fit the register word");
-        constexpr unsigned bits = sizeof(Word) * 8u;
+        constexpr unsigned bits{sizeof(Word) * 8u};
         if constexpr (Width == bits)
         {
             return static_cast<Word>(~Word{0});
@@ -156,7 +156,7 @@ public:
     /// Wraps a mapped register.
     ///
     /// @param access the register access handle
-    constexpr explicit Register(Mmio<T> access) noexcept : m_access(access)
+    constexpr explicit Register(Mmio<T> access) noexcept : m_access{access}
     {
     }
 
@@ -192,8 +192,8 @@ public:
     template<typename F> auto modify(Order order, T value) noexcept -> Unit
     {
         static_assert(F::template fits<T>(), "the field must fit the register word");
-        T const word = static_cast<T>((read(order) & static_cast<T>(~F::template mask<T>())) |
-                                      F::template encode<T>(value));
+        T const word{static_cast<T>((read(order) & static_cast<T>(~F::template mask<T>())) |
+                                    F::template encode<T>(value))};
         write(word, order);
         return Unit{};
     }

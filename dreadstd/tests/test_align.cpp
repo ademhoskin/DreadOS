@@ -57,7 +57,7 @@ template<typename T, usize A> constexpr auto max_alignable() -> T
 /// Exhaustive per-width check: every x that `align_up<A>` may legally see.
 template<typename T, usize A> constexpr auto align_table_holds() -> bool
 {
-    for (T x = 0;; ++x)
+    for (T x{0};; ++x)
     {
         if (align_up<A>(x) != ref_align_up<A>(x))
         {
@@ -81,10 +81,10 @@ template<typename T, usize A> constexpr auto align_table_holds() -> bool
 /// The logarithms, over every power of two and its neighbours.
 template<typename T> constexpr auto log_table_holds() -> bool
 {
-    constexpr auto bits = static_cast<unsigned>(sizeof(T) * 8);
-    for (unsigned k = 0; k < bits; ++k)
+    constexpr auto bits{static_cast<unsigned>(sizeof(T) * 8)};
+    for (unsigned k{0}; k < bits; ++k)
     {
-        auto const p = static_cast<T>(T{1} << k);
+        auto const p{static_cast<T>(T{1} << k)};
         if (log2_floor(p) != static_cast<T>(k) ||
             log2_ceil(p) != static_cast<T>(k) ||
             bit_width(p) != static_cast<T>(k) + T{1})
@@ -95,7 +95,7 @@ template<typename T> constexpr auto log_table_holds() -> bool
         // two, so the "strictly between" expectations below do not hold there.
         if (k > 0 && k + 1 < bits)
         {
-            auto const next = static_cast<T>(p + 1);
+            auto const next{static_cast<T>(p + 1)};
             if (log2_floor(next) != static_cast<T>(k) ||
                 log2_ceil(next) != static_cast<T>(k) + T{1} ||
                 bit_width(next) != static_cast<T>(k) + T{1})
@@ -104,7 +104,7 @@ template<typename T> constexpr auto log_table_holds() -> bool
             }
         }
     }
-    auto const max = static_cast<T>(~T{0});
+    auto const max{static_cast<T>(~T{0})};
     return log2_floor(max) == static_cast<T>(bits - 1) &&
            log2_ceil(max) == static_cast<T>(bits) &&
            bit_width(max) == static_cast<T>(bits);
@@ -209,12 +209,12 @@ static_assert(log2_floor(u32{3}) == 1 && log2_ceil(u32{3}) == 2 && bit_width(u32
 static_assert(log2_floor(u32{1024}) == 10 && log2_ceil(u32{1024}) == 10, "exact power");
 static_assert(log2_floor(u32{1025}) == 10 && log2_ceil(u32{1025}) == 11, "just above a power");
 
-static_assert(log2_floor(static_cast<u8>(255)) == 7, "u8 max floors to 7");
-static_assert(log2_ceil(static_cast<u8>(255)) == 8, "u8 max ceils to 8, which still fits u8");
-static_assert(bit_width(static_cast<u8>(255)) == 8, "u8 max needs 8 bits");
+static_assert(log2_floor(u8{255}) == 7, "u8 max floors to 7");
+static_assert(log2_ceil(u8{255}) == 8, "u8 max ceils to 8, which still fits u8");
+static_assert(bit_width(u8{255}) == 8, "u8 max needs 8 bits");
 
-static_assert(log2_floor(static_cast<u16>(0x8000)) == 15, "u16 top bit");
-static_assert(log2_ceil(static_cast<u16>(0x8001)) == 16, "u16 just past the top bit ceils to 16");
+static_assert(log2_floor(u16{0x8000}) == 15, "u16 top bit");
+static_assert(log2_ceil(u16{0x8001}) == 16, "u16 just past the top bit ceils to 16");
 static_assert(log2_floor(static_cast<u64>(~u64{0})) == 63, "u64 max floors to 63");
 static_assert(log2_ceil(static_cast<u64>(~u64{0})) == 64, "u64 max ceils to 64");
 static_assert(bit_width(static_cast<u64>(~u64{0})) == 64, "u64 max needs 64 bits");
@@ -256,7 +256,7 @@ static_assert(!checked_align_up<16>(static_cast<u32>(0xFFFFFFFFu - 14)).has_valu
 static_assert(checked_align_up<16>(static_cast<u32>(0xFFFFFFFFu - 14)).error() ==
                   ArithmeticError::Overflow,
               "checked: the failure is Overflow");
-static_assert(!checked_align_up<2>(static_cast<u8>(255)).has_value(),
+static_assert(!checked_align_up<2>(u8{255}).has_value(),
               "checked: u8 255 cannot align to 2");
 
 // A == 1 can never fail.
@@ -270,7 +270,7 @@ static_assert(checked_align_up<1>(static_cast<u64>(~u64{0})).has_value(),
 
 template<usize A> static void check_reference_over_range()
 {
-    for (u32 x = 0; x <= 10'000; ++x)
+    for (u32 x{0}; x <= 10'000; ++x)
     {
         CHECK(align_up<A>(x) == ref_align_up<A>(x));
         CHECK(align_down<A>(x) == ref_align_down<A>(x));
@@ -295,16 +295,16 @@ TEST_CASE("align matches a division-based reference over a range")
 
 TEST_CASE("the logarithms agree at run time and at compile time")
 {
-    for (u32 k = 0; k < 32; ++k)
+    for (u32 k{0}; k < 32; ++k)
     {
-        u32 const p = u32{1} << k;
+        u32 const p{u32{1} << k};
         CHECK(log2_floor(p) == k);
         CHECK(log2_ceil(p) == k);
         CHECK(bit_width(p) == k + 1);
     }
 
     // Values that are not constexpr-quotable go through the same code path.
-    u32 volatile zero = 0;
+    u32 volatile zero{0};
     CHECK(log2_floor(static_cast<u32>(zero)) == 0);
     CHECK(bit_width(static_cast<u32>(zero)) == 0);
     CHECK(log2_ceil(static_cast<u32>(zero)) == 0);
@@ -312,11 +312,11 @@ TEST_CASE("the logarithms agree at run time and at compile time")
 
 TEST_CASE("checked_align_up reports overflow instead of wrapping")
 {
-    auto const ok = checked_align_up<64>(u32{1000});
+    auto const ok{checked_align_up<64>(u32{1000})};
     REQUIRE(ok.has_value());
     CHECK(ok.value() == 1024);
 
-    auto const bad = checked_align_up<64>(static_cast<u32>(0xFFFFFFFFu - 62));
+    auto const bad{checked_align_up<64>(static_cast<u32>(0xFFFFFFFFu - 62))};
     REQUIRE_FALSE(bad.has_value());
     CHECK(bad.error() == ArithmeticError::Overflow);
 }

@@ -55,7 +55,7 @@ template<usize A, UnsignedInteger T> [[nodiscard]] constexpr auto align_up(T val
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
     static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
                   "A - 1 must fit in T, or the mask truncates and every result is wrong");
-    constexpr T mask = static_cast<T>(A - 1);
+    constexpr T mask{static_cast<T>(A - 1)};
     return static_cast<T>((value + mask) & static_cast<T>(~mask));
 }
 
@@ -71,7 +71,7 @@ template<usize A, UnsignedInteger T> [[nodiscard]] constexpr auto align_down(T v
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
     static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
                   "A - 1 must fit in T, or the mask truncates and every result is wrong");
-    constexpr T mask = static_cast<T>(A - 1);
+    constexpr T mask{static_cast<T>(A - 1)};
     return static_cast<T>(value & static_cast<T>(~mask));
 }
 
@@ -85,7 +85,7 @@ template<usize A, UnsignedInteger T>
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
     static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
                   "A - 1 must fit in T, or the mask truncates and every result is wrong");
-    constexpr T mask = static_cast<T>(A - 1);
+    constexpr T mask{static_cast<T>(A - 1)};
     return static_cast<T>(value & mask) == T{};
 }
 
@@ -136,8 +136,8 @@ template<usize A, UnsignedInteger T>
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
     static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
                   "A - 1 must fit in T, or the mask truncates and every result is wrong");
-    constexpr T mask = static_cast<T>(A - 1);
-    constexpr T max  = static_cast<T>(~T{});
+    constexpr T mask{static_cast<T>(A - 1)};
+    constexpr T max{static_cast<T>(~T{})};
     if (value > static_cast<T>(max - mask))
     {
         return Result<T, ArithmeticError>::err(ArithmeticError::Overflow);

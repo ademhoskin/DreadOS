@@ -39,6 +39,7 @@
 /// depending on which accessor the caller reads. `String<N>` also has no destructor, no
 /// copy-on-write and no growth: exceeding the capacity is `StringError::Full`, never an allocation.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/byte_cast.hpp>
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -71,7 +72,7 @@ public:
     /// @param data the view being walked
     /// @param index the byte position
     constexpr explicit StrViewIterator(Span<char const> data, usize index) noexcept
-        : m_data(data), m_index(index)
+        : m_data{data}, m_index{index}
     {
     }
 
@@ -91,7 +92,7 @@ public:
     /// @return a copy at the position before the increment
     constexpr auto operator++(int) noexcept -> StrViewIterator
     {
-        StrViewIterator const previous = *this;
+        StrViewIterator const previous{*this};
         ++m_index;
         return previous;
     }
@@ -133,7 +134,7 @@ public:
 
     /// @param data the first byte; may be null only when `count` is 0
     /// @param count the number of bytes, terminator included if the caller counts one
-    constexpr StrView(char const* data, usize count) noexcept : m_data(data, count)
+    constexpr StrView(char const* data, usize count) noexcept : m_data{data, count}
     {
     }
 
@@ -145,7 +146,7 @@ public:
     /// @pre `text[N - 1] == '\0'`
     /// @note Traps through `contract_violation()` when the last byte is not a terminator: a
     /// buffer of data is spelled `StrView{data, size}`.
-    template<usize N> constexpr StrView(char const (&text)[N]) noexcept : m_data(text, N - 1)
+    template<usize N> constexpr StrView(char const (&text)[N]) noexcept : m_data{text, N - 1}
     {
         if (text[N - 1] != '\0')
         {
@@ -154,7 +155,7 @@ public:
     }
 
     /// @param bytes the bytes to view
-    constexpr explicit StrView(Span<char const> bytes) noexcept : m_data(bytes)
+    constexpr explicit StrView(Span<char const> bytes) noexcept : m_data{bytes}
     {
     }
 
@@ -258,7 +259,7 @@ public:
         {
             return false;
         }
-        for (usize i = 0; i < prefix.size(); ++i)
+        for (usize i{0}; i < prefix.size(); ++i)
         {
             if (static_cast<u8>(m_data[i]) != prefix[i])
             {
@@ -274,7 +275,7 @@ public:
     /// as an index.
     [[nodiscard]] constexpr auto find(u8 needle) const noexcept -> Result<usize, StrViewError>
     {
-        for (usize i = 0; i < m_data.size(); ++i)
+        for (usize i{0}; i < m_data.size(); ++i)
         {
             if (static_cast<u8>(m_data[i]) == needle)
             {
@@ -298,7 +299,7 @@ private:
     {
         return false;
     }
-    for (usize i = 0; i < lhs.size(); ++i)
+    for (usize i{0}; i < lhs.size(); ++i)
     {
         if (lhs[i] != rhs[i])
         {
@@ -316,11 +317,11 @@ private:
 /// one sorts first.
 [[nodiscard]] constexpr auto operator<(StrView lhs, StrView rhs) noexcept -> bool
 {
-    usize const common = lhs.size() < rhs.size() ? lhs.size() : rhs.size();
-    for (usize i = 0; i < common; ++i)
+    usize const common{lhs.size() < rhs.size() ? lhs.size() : rhs.size()};
+    for (usize i{0}; i < common; ++i)
     {
-        u8 const left  = lhs[i];
-        u8 const right = rhs[i];
+        u8 const left{lhs[i]};
+        u8 const right{rhs[i]};
         if (left != right)
         {
             return left < right;
@@ -374,7 +375,7 @@ class String
 {
 public:
     /// The number of bytes this string can hold, excluding the terminator.
-    static constexpr usize k_capacity = N - 1;
+    static constexpr usize k_capacity{N - 1};
 
     /// An empty string: the storage is zeroed, so `c_str()` is terminated before any write.
     constexpr String() noexcept = default;
@@ -407,7 +408,7 @@ public:
         {
             return Result<Unit, StringError>::err(StringError::Full);
         }
-        for (usize i = 0; i < text.size(); ++i)
+        for (usize i{0}; i < text.size(); ++i)
         {
             bytes()[m_size + i] = static_cast<char>(text[i]);
         }
@@ -419,7 +420,7 @@ public:
     /// @return a view of the stored bytes, excluding the terminator
     [[nodiscard]] constexpr auto view() const noexcept -> StrView
     {
-        return StrView{m_data, m_size};
+        return StrView{m_data.data(), m_size};
     }
 
     /// @return the bytes, terminated by the `'\0'` this type maintains
@@ -427,23 +428,23 @@ public:
     /// for a string holding an embedded NUL is earlier than `view().size()`.
     [[nodiscard]] constexpr auto c_str() const noexcept -> char const*
     {
-        return m_data;
+        return m_data.data();
     }
 
 private:
     /// @return a view over the storage, so indexing happens in `Span`
     [[nodiscard]] constexpr auto bytes() noexcept -> Span<char>
     {
-        return Span<char>(m_data, N);
+        return Span<char>{m_data.data(), N};
     }
 
     /// @return a view over the storage, so indexing happens in `Span`
     [[nodiscard]] constexpr auto bytes() const noexcept -> Span<char const>
     {
-        return Span<char const>(m_data, N);
+        return Span<char const>{m_data.data(), N};
     }
 
-    char m_data[N]{};  ///< the bytes, then the terminator inside the spare byte
-    usize m_size{};    ///< the number of stored bytes; always `<= k_capacity`
+    Array<char, N> m_data{};  ///< the bytes, then the terminator inside the spare byte
+    usize m_size{};           ///< the number of stored bytes; always `<= k_capacity`
 };
 }  // namespace dreadstd::core

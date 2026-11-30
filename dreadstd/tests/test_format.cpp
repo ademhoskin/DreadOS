@@ -9,6 +9,7 @@
 // death helper. A wrong format string is a run-time trap by design: the format string
 // is data and nothing here reads it in a constraint.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/byte_cast.hpp>
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/str_view.hpp>
@@ -18,6 +19,7 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
+using dreadstd::core::Array;
 using dreadstd::core::contract_violation;
 using dreadstd::txt::format_to;
 using dreadstd::txt::Formattable;
@@ -46,7 +48,7 @@ using dreadstd::core::Unit;
 /// allocated would not be testing this library's shape.
 struct Recorder
 {
-    char bytes[256]{};
+    Array<char, 256> bytes{};
     usize length{};
     usize writes{};
 
@@ -63,12 +65,12 @@ struct Recorder
 
     [[nodiscard]] constexpr auto text() const noexcept -> StrView
     {
-        return StrView{bytes, length};
+        return StrView{bytes.data(), length};
     }
 };
 
 /// Thirty bytes, so a view of it is wider than the 24-byte scratch buffer.
-constexpr char LONG_TEXT[] = "012345678901234567890123456789";
+constexpr char LONG_TEXT[]{"012345678901234567890123456789"};
 
 /// Renders one argument through `{}` and compares the bytes with `expected`.
 ///
@@ -214,8 +216,8 @@ static_assert(renders_as(StrView{"\0", usize{1}}, StrView{"\0", usize{1}}),
 
 TEST_CASE("a pointer renders as lowercase hex behind 0x")
 {
-    int value    = 0;
-    int* pointer = &value;
+    int value{0};
+    int* pointer{&value};
     Recorder sink{};
 
     format_to(sink, "{}", pointer);
@@ -320,8 +322,8 @@ TEST_CASE("a view longer than the scratch buffer traps in append")
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
-            char buffer[ARGUMENT_BUFFER_SIZE]{};
-            char length = 0;
+            Array<char, ARGUMENT_BUFFER_SIZE> buffer{};
+            char length{0};
             append(buffer, length, StrView{LONG_TEXT});
         }));
 }
@@ -371,14 +373,14 @@ static_assert(renders_as(i32{-1}, StrView{"-1", usize{2}}),
 
 constexpr auto append_accepts_an_exact_fit() -> bool
 {
-    char buffer[fmt_detail::ARGUMENT_BUFFER_SIZE]{};
-    char source[fmt_detail::ARGUMENT_BUFFER_SIZE]{};
+    Array<char, fmt_detail::ARGUMENT_BUFFER_SIZE> buffer{};
+    Array<char, fmt_detail::ARGUMENT_BUFFER_SIZE> source{};
     for (char& byte : source)
     {
         byte = 'x';
     }
-    char length = 0;
-    fmt_detail::append(buffer, length, StrView{source, static_cast<usize>(sizeof(source))});
+    char length{0};
+    fmt_detail::append(buffer, length, StrView{source.data(), static_cast<usize>(sizeof(source))});
     return static_cast<usize>(length) == sizeof(source) &&
            buffer[0] == 'x' &&
            buffer[fmt_detail::ARGUMENT_BUFFER_SIZE - 1] == 'x';
@@ -388,14 +390,14 @@ static_assert(append_accepts_an_exact_fit(),
 
 constexpr auto append_copies_exactly_the_view() -> bool
 {
-    char buffer[fmt_detail::ARGUMENT_BUFFER_SIZE];
+    Array<char, fmt_detail::ARGUMENT_BUFFER_SIZE> buffer{};
     for (char& byte : buffer)
     {
         byte = 'x';
     }
-    char const source[4]{'a', 'b', 'c', 'd'};
-    char length = 0;
-    fmt_detail::append(buffer, length, StrView{source, usize{3}});
+    Array<char, 4> const source{'a', 'b', 'c', 'd'};
+    char length{0};
+    fmt_detail::append(buffer, length, StrView{source.data(), usize{3}});
     return buffer[0] == 'a' &&
            buffer[1] == 'b' &&
            buffer[2] == 'c' &&
@@ -407,8 +409,8 @@ static_assert(append_copies_exactly_the_view(),
 
 constexpr auto append_at_an_offset_keeps_the_prefix() -> bool
 {
-    char buffer[fmt_detail::ARGUMENT_BUFFER_SIZE]{};
-    char length = 10;
+    Array<char, fmt_detail::ARGUMENT_BUFFER_SIZE> buffer{};
+    char length{10};
     fmt_detail::append(buffer, length, StrView{"abc", usize{3}});
     return buffer[9] == '\0' &&
            buffer[10] == 'a' &&
@@ -422,9 +424,9 @@ static_assert(append_at_an_offset_keeps_the_prefix(),
 
 constexpr auto format_scans_only_the_view() -> bool
 {
-    char const bytes[2]{'{', '}'};
+    Array<char, 2> const bytes{'{', '}'};
     Recorder sink{};
-    format_to(sink, StrView{bytes, usize{0}});
+    format_to(sink, StrView{bytes.data(), usize{0}});
     return sink.text().empty() && sink.writes == 0;
 }
 static_assert(format_scans_only_the_view(),
@@ -441,9 +443,9 @@ static_assert(format_substitutes_one_placeholder(),
 
 constexpr auto format_writes_the_exact_trailing_literal() -> bool
 {
-    char const bytes[8]{'a', '{', '}', 'b', 'X', 'Y', 'Z', '\0'};
+    Array<char, 8> const bytes{'a', '{', '}', 'b', 'X', 'Y', 'Z', '\0'};
     Recorder sink{};
-    format_to(sink, StrView{bytes, usize{4}}, 1);
+    format_to(sink, StrView{bytes.data(), usize{4}}, 1);
     return sink.text() == StrView{"a1b", usize{3}};
 }
 static_assert(format_writes_the_exact_trailing_literal(),
@@ -466,22 +468,24 @@ TEST_CASE("the format arithmetic boundaries execute at run time too")
 
 TEST_CASE("a pointer whose low nibble is ten renders the letter a")
 {
+    using dreadstd::core::bit_cast;
+
     Recorder ten{};
-    int* nibble_ten = dreadstd::core::bit_cast<int*>(usize{0xA});
+    int* nibble_ten{bit_cast<int*>(usize{0xA})};
     format_to(ten, "{}", nibble_ten);
     CHECK(ten.text() == StrView{"0xa", usize{3}});
 
     // A non-zero offset distinguishes `lead + offset` from `lead - offset`.
     Recorder eleven{};
-    int* nibble_eleven = dreadstd::core::bit_cast<int*>(usize{0xB});
+    int* nibble_eleven{bit_cast<int*>(usize{0xB})};
     format_to(eleven, "{}", nibble_eleven);
     CHECK(eleven.text() == StrView{"0xb", usize{3}});
 }
 
 TEST_CASE("an open brace at the end of the view traps even when the next byte is a brace")
 {
-    char const bytes[2]{'{', '}'};
-    StrView const format{bytes, usize{1}};
+    Array<char, 2> const bytes{'{', '}'};
+    StrView const format{bytes.data(), usize{1}};
 
     CHECK(dreadstd_test::dies_by_signal(
         [&format]() -> void
@@ -499,22 +503,22 @@ TEST_CASE("a view does not fit after a prefix traps in append")
     // overrun and accidentally looking like the original.
     struct PaddedBuffer
     {
-        char buffer[fmt_detail::ARGUMENT_BUFFER_SIZE];
-        char padding[fmt_detail::ARGUMENT_BUFFER_SIZE];
+        Array<char, fmt_detail::ARGUMENT_BUFFER_SIZE> buffer{};
+        Array<char, fmt_detail::ARGUMENT_BUFFER_SIZE> padding{};
     };
     static_assert(sizeof(PaddedBuffer) == 2 * fmt_detail::ARGUMENT_BUFFER_SIZE);
 
-    auto const count = [](u32 value) -> usize
-    {
-        u32 volatile copy = value;
-        return static_cast<usize>(copy);
-    };
+    auto const count{[](u32 value) -> usize
+                     {
+                         u32 volatile copy{value};
+                         return static_cast<usize>(copy);
+                     }};
 
     CHECK(dreadstd_test::dies_by_signal(
         [count]() -> void
         {
             PaddedBuffer storage{};
-            char length = static_cast<char>(count(fmt_detail::ARGUMENT_BUFFER_SIZE - 4));
+            char length{static_cast<char>(count(fmt_detail::ARGUMENT_BUFFER_SIZE - 4))};
             append(storage.buffer, length, StrView{"12345", count(5)});
         }));
 }

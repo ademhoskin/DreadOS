@@ -29,7 +29,7 @@ namespace detail
 /// Read once from the compiler's `__BYTE_ORDER__`. Every conversion below picks
 /// its body from this constant, so the host order is decided at translation time
 /// rather than tested per call.
-inline constexpr bool IS_LITTLE_ENDIAN = __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__;
+inline constexpr bool IS_LITTLE_ENDIAN{__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__};
 
 /// Reverses the bytes of `value`, independently of the host order.
 ///

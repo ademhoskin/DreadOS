@@ -89,7 +89,7 @@ public:
     }
 
     /// @param value the initial value
-    constexpr explicit Atomic(T value) noexcept : m_value(value)
+    constexpr explicit Atomic(T value) noexcept : m_value{value}
     {
     }
 

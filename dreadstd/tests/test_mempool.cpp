@@ -6,6 +6,7 @@
 // a fake that counts every call a mempool makes to it, so "the hot path never
 // touches the free list" and "nothing asks for a page" are numbers, not claims.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/result.hpp>
 #include <dreadstd/core/span.hpp>
 #include <dreadstd/core/widths.hpp>
@@ -25,6 +26,7 @@ using dreadstd::core::usize;
 
 namespace
 {
+using dreadstd::core::Array;
 using dreadstd::mm::Mempool;
 using dreadstd::core::Result;
 using dreadstd::core::Unit;
@@ -45,7 +47,7 @@ class FakeBacking
 {
 public:
     /// The most objects this fake can hand out.
-    static constexpr usize CAPACITY = 128;
+    static constexpr usize CAPACITY{128};
 
     /// Registers `count` free objects, standing in for the page the kernel
     /// handed over before the datapath started.
@@ -55,7 +57,7 @@ public:
     {
         ++m_page_operations;
         m_free_count = count;
-        for (usize index = 0; index < count; ++index)
+        for (usize index{0}; index < count; ++index)
         {
             m_free[index] = &m_slots[count - 1 - index];
         }
@@ -102,16 +104,16 @@ public:
     /// @return whether `item` points into this backing's storage
     [[nodiscard]] auto owns(Slot const* item) const noexcept -> bool
     {
-        return item >= m_slots && item < m_slots + CAPACITY;
+        return item >= m_slots.data() && item < m_slots.data() + CAPACITY;
     }
 
 private:
-    Slot m_slots[CAPACITY]{};     ///< the objects a page would have provided
-    Slot* m_free[CAPACITY]{};     ///< the free list, as a stack of pointers
-    usize m_free_count      = 0;  ///< how many entries of the free list are live
-    usize m_take_calls      = 0;  ///< `try_acquire` calls, from the mempool
-    usize m_give_calls      = 0;  ///< `release` calls, from the mempool
-    usize m_page_operations = 0;  ///< raised only by `refill_from_pages`
+    Array<Slot, CAPACITY> m_slots{};  ///< the objects a page would have provided
+    Slot* m_free[CAPACITY]{};         ///< the free list, as a stack of pointers
+    usize m_free_count{0};            ///< how many entries of the free list are live
+    usize m_take_calls{0};            ///< `try_acquire` calls, from the mempool
+    usize m_give_calls{0};            ///< `release` calls, from the mempool
+    usize m_page_operations{0};       ///< raised only by `refill_from_pages`
 };
 
 /// The mempool under test, over the counting fake.
@@ -125,7 +127,7 @@ using PooledCache = Mempool<Slot, Pool<Slot, 64>>;
 struct Bulk
 {
     Slot* items[Cache::k_bulk]{};  ///< the pointers written; `count` of them are live
-    usize count = 0;               ///< what `get` reported, or 0 when it reported nothing
+    usize count{0};                ///< what `get` reported, or 0 when it reported nothing
 
     /// @return the whole array, the span `get` must be given
     [[nodiscard]] auto storage() -> Span<Slot*>
@@ -147,7 +149,7 @@ struct Bulk
 /// @return the mempool's own answer, so an exhaustion case can inspect it
 auto take(Cache& cache, Bulk& bulk) -> Result<usize, MempoolError>
 {
-    auto const result = cache.get(bulk.storage());
+    auto const result{cache.get(bulk.storage())};
     if (result.has_value())
     {
         bulk.count = result.value();
@@ -159,9 +161,9 @@ auto take(Cache& cache, Bulk& bulk) -> Result<usize, MempoolError>
 /// @return whether every live pointer is distinct
 auto all_distinct(Bulk const& bulk) -> bool
 {
-    for (usize i = 0; i < bulk.count; ++i)
+    for (usize i{0}; i < bulk.count; ++i)
     {
-        for (usize j = i + 1; j < bulk.count; ++j)
+        for (usize j{i + 1}; j < bulk.count; ++j)
         {
             if (bulk.items[i] == bulk.items[j])
             {
@@ -177,9 +179,9 @@ auto all_distinct(Bulk const& bulk) -> bool
 /// @return whether no object appears in both
 auto are_disjoint(Bulk const& a, Bulk const& b) -> bool
 {
-    for (usize i = 0; i < a.count; ++i)
+    for (usize i{0}; i < a.count; ++i)
     {
-        for (usize j = 0; j < b.count; ++j)
+        for (usize j{0}; j < b.count; ++j)
         {
             if (a.items[i] == b.items[j])
             {
@@ -199,10 +201,10 @@ auto same_objects(Bulk const& a, Bulk const& b) -> bool
     {
         return false;
     }
-    for (usize i = 0; i < a.count; ++i)
+    for (usize i{0}; i < a.count; ++i)
     {
-        bool found = false;
-        for (usize j = 0; j < b.count; ++j)
+        bool found{false};
+        for (usize j{0}; j < b.count; ++j)
         {
             found = found || a.items[i] == b.items[j];
         }
@@ -219,7 +221,7 @@ auto same_objects(Bulk const& a, Bulk const& b) -> bool
 /// @return whether every live pointer is non-null and inside `backing`
 auto all_backed(Bulk const& bulk, FakeBacking const& backing) -> bool
 {
-    for (usize index = 0; index < bulk.count; ++index)
+    for (usize index{0}; index < bulk.count; ++index)
     {
         if (bulk.items[index] == nullptr || !backing.owns(bulk.items[index]))
         {
@@ -233,7 +235,7 @@ auto all_backed(Bulk const& bulk, FakeBacking const& backing) -> bool
 /// @return whether every live pointer is non-null
 auto all_non_null(Bulk const& bulk) -> bool
 {
-    for (usize index = 0; index < bulk.count; ++index)
+    for (usize index{0}; index < bulk.count; ++index)
     {
         if (bulk.items[index] == nullptr)
         {
@@ -273,7 +275,7 @@ TEST_CASE("one bulk op hands out exactly 32 objects")
     Cache cache{backing};
 
     Bulk bulk;
-    auto const result = take(cache, bulk);
+    auto const result{take(cache, bulk)};
 
     REQUIRE(result.has_value());
     CHECK(bulk.count == Cache::k_bulk);
@@ -343,7 +345,7 @@ TEST_CASE("a bulk that runs the backing dry is short, not an error")
     CHECK(are_disjoint(first, second));
 
     Bulk third;
-    auto const result = take(cache, third);
+    auto const result{take(cache, third)};
     REQUIRE_FALSE(result.has_value());
     CHECK(result.error() == MempoolError::Exhausted);
 }
@@ -358,13 +360,13 @@ TEST_CASE("an exhausted mempool reports Exhausted instead of trapping")
     Cache cache{backing};
 
     Bulk bulk;
-    auto const first = take(cache, bulk);
+    auto const first{take(cache, bulk)};
     REQUIRE_FALSE(first.has_value());
     CHECK(first.error() == MempoolError::Exhausted);
     CHECK(bulk.count == 0);
 
     // Repeatable: a failed bulk leaves the mempool exactly as it found it.
-    auto const second = take(cache, bulk);
+    auto const second{take(cache, bulk)};
     REQUIRE_FALSE(second.has_value());
     CHECK(second.error() == MempoolError::Exhausted);
 }
@@ -404,7 +406,7 @@ TEST_CASE("objects put back are the objects the next get hands out")
     Bulk out;
     REQUIRE(take(cache, out).has_value());
     REQUIRE(out.count == Cache::k_bulk);
-    for (usize index = 0; index < out.count; ++index)
+    for (usize index{0}; index < out.count; ++index)
     {
         out.items[index]->value = static_cast<u32>(index) + 1u;
     }
@@ -419,7 +421,7 @@ TEST_CASE("objects put back are the objects the next get hands out")
     // The payload is the caller's: the mempool neither constructs nor clears a
     // slot, so the previous borrower's value is still there. What matters is
     // that every object is writable the moment it comes back.
-    for (usize index = 0; index < again.count; ++index)
+    for (usize index{0}; index < again.count; ++index)
     {
         CHECK(again.items[index]->value != 0);
         again.items[index]->value = 99;
@@ -505,7 +507,7 @@ TEST_CASE("a recycling datapath performs no page operation")
     backing.refill_from_pages(FakeBacking::CAPACITY);
     Cache cache{backing};
 
-    usize const pages = backing.page_operations();
+    usize const pages{backing.page_operations()};
     REQUIRE(pages == 1);
 
     Bulk held;
@@ -514,7 +516,7 @@ TEST_CASE("a recycling datapath performs no page operation")
 
     // The steady state of a packet path that owns one bulk: return it, take it
     // back, 32 times over.
-    for (usize round = 0; round < 32; ++round)
+    for (usize round{0}; round < 32; ++round)
     {
         cache.put(held.live());
 
@@ -540,7 +542,7 @@ TEST_CASE("a pool is a backing store")
     PooledCache cache{slots};
 
     Bulk bulk;
-    auto const result = cache.get(Span<Slot*>(bulk.items, PooledCache::k_bulk));
+    auto const result{cache.get(Span<Slot*>(bulk.items, PooledCache::k_bulk))};
     REQUIRE(result.has_value());
     CHECK(result.value() == PooledCache::k_bulk);
 
@@ -552,7 +554,7 @@ TEST_CASE("a pool is a backing store")
     cache.put(bulk.live());
 
     Bulk again;
-    auto const second = cache.get(Span<Slot*>(again.items, PooledCache::k_bulk));
+    auto const second{cache.get(Span<Slot*>(again.items, PooledCache::k_bulk))};
     REQUIRE(second.has_value());
     again.count = second.value();
     CHECK(same_objects(again, bulk));

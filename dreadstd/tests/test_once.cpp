@@ -8,6 +8,7 @@
 // initialisation is visible. ThreadSanitizer drives the same shape in
 // tests/tsan_sync.cpp, where a downgraded ordering can actually be reported.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/sync/atomic.hpp>
@@ -57,25 +58,25 @@ static_assert(!CallableOnce<ThrowingAction>, "a throwing callable would leave th
 TEST_CASE("the first call runs and every later call does not")
 {
     Once flag{};
-    u32 runs = 0;
+    u32 runs{0};
 
     CHECK_FALSE(flag.is_done());
-    flag.call_once(NoexceptAction{&runs});
+    flag.call_once(NoexceptAction{.counter = &runs});
     CHECK(runs == 1);
     CHECK(flag.is_done());
 
-    flag.call_once(NoexceptAction{&runs});
+    flag.call_once(NoexceptAction{.counter = &runs});
     CHECK(runs == 1);
 }
 
 TEST_CASE("a losing caller does not invoke its own callable")
 {
     Once flag{};
-    u32 first_runs  = 0;
-    u32 second_runs = 0;
+    u32 first_runs{0};
+    u32 second_runs{0};
 
-    flag.call_once(NoexceptAction{&first_runs});
-    flag.call_once(NoexceptAction{&second_runs});
+    flag.call_once(NoexceptAction{.counter = &first_runs});
+    flag.call_once(NoexceptAction{.counter = &second_runs});
 
     CHECK(first_runs == 1);
     CHECK(second_runs == 0);
@@ -83,24 +84,25 @@ TEST_CASE("a losing caller does not invoke its own callable")
 
 TEST_CASE("many threads racing produce exactly one execution")
 {
+    using dreadstd::core::Array;
     using dreadstd::sync::Atomic;
     using dreadstd::core::usize;
 
-    constexpr usize THREAD_COUNT = 8;
+    constexpr usize THREAD_COUNT{8};
 
     Once flag{};
     Atomic<u32> runs{};
     Atomic<bool> start{};
 
-    auto body = [&flag, &runs, &start]() -> void
-    {
-        while (!start.load_acquire())
-        {
-        }
-        flag.call_once([&runs]() noexcept -> void { (void)runs.fetch_add_acq_rel(1); });
-    };
+    auto body{[&flag, &runs, &start]() -> void
+              {
+                  while (!start.load_acquire())
+                  {
+                  }
+                  flag.call_once([&runs]() noexcept -> void { (void)runs.fetch_add_acq_rel(1); });
+              }};
 
-    std::thread threads[THREAD_COUNT];
+    Array<std::thread, THREAD_COUNT> threads{};
     for (auto& thread : threads)
     {
         thread = std::thread(body);

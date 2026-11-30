@@ -6,6 +6,7 @@
 // runtime cases check the one thing a type cannot: where the objects actually
 // are.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/layout.hpp>
 #include <dreadstd/core/widths.hpp>
 
@@ -14,6 +15,7 @@
 
 #include <doctest/doctest.h>
 
+using dreadstd::core::Array;
 using dreadstd::core::CACHE_LINE;
 using dreadstd::core::CacheLine;
 using dreadstd::core::Padded;
@@ -33,19 +35,19 @@ struct Small
 /// A value that is already a whole line.
 struct OneLine
 {
-    u8 bytes[CACHE_LINE];
+    Array<u8, CACHE_LINE> bytes{};
 };
 
 /// A value one byte past a whole line.
 struct LinePlusOne
 {
-    u8 bytes[CACHE_LINE + 1];
+    Array<u8, CACHE_LINE + 1> bytes{};
 };
 
 /// A value several lines wide, with neither a line nor a multiple of one.
 struct HundredBytes
 {
-    u8 bytes[100];
+    Array<u8, 100> bytes{};
 };
 
 /// Two `CacheLine` elements adjacent in memory: the pair is the claim, because
@@ -151,8 +153,8 @@ TEST_CASE("CacheLine holds its value and aligns every element")
     CacheLine<u32> value{.value = 42};
     CHECK(value.value == 42);
 
-    CacheLine<u32> array[4]{};
-    usize index = 0;
+    Array<CacheLine<u32>, 4> array{};
+    usize index{0};
     for (auto& element : array)
     {
         CHECK(reinterpret_cast<usize>(&element) % CACHE_LINE == 0);
@@ -162,8 +164,8 @@ TEST_CASE("CacheLine holds its value and aligns every element")
     CHECK(array[0].value == 0);
     CHECK(array[3].value == 3);
 
-    auto const first  = reinterpret_cast<usize>(&array[0]);
-    auto const second = reinterpret_cast<usize>(&array[1]);
+    auto const first{reinterpret_cast<usize>(&array[0])};
+    auto const second{reinterpret_cast<usize>(&array[1])};
     CHECK(second - first == CACHE_LINE);
 }
 
@@ -172,14 +174,14 @@ TEST_CASE("Padded holds its value, keeps the value's alignment, and spaces eleme
     Padded<u32> value{.value = 7};
     CHECK(value.value == 7);
 
-    alignas(CACHE_LINE) Padded<u32> array[4]{};
+    alignas(CACHE_LINE) Array<Padded<u32>, 4> array{};
     for (auto& element : array)
     {
         CHECK(reinterpret_cast<usize>(&element) % CACHE_LINE == 0);
         CHECK(reinterpret_cast<usize>(&element) % alignof(Padded<u32>) == 0);
     }
 
-    auto const first  = reinterpret_cast<usize>(&array[0]);
-    auto const second = reinterpret_cast<usize>(&array[1]);
+    auto const first{reinterpret_cast<usize>(&array[0])};
+    auto const second{reinterpret_cast<usize>(&array[1])};
     CHECK(second - first == CACHE_LINE);
 }

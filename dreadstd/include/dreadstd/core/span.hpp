@@ -31,7 +31,7 @@ public:
 
     /// @param data the first element; may be null only when `count` is 0
     /// @param count the number of elements
-    constexpr Span(T* data, usize count) noexcept : m_data(data), m_count(count)
+    constexpr Span(T* data, usize count) noexcept : m_data{data}, m_count{count}
     {
     }
 
@@ -43,7 +43,7 @@ public:
     /// const object, so that direction does not exist.
     template<typename U>
         requires is_same_v<T, U const>
-    constexpr Span(Span<U> const& other) noexcept : m_data(other.data()), m_count(other.size())
+    constexpr Span(Span<U> const& other) noexcept : m_data{other.data()}, m_count{other.size()}
     {
     }
 
@@ -51,7 +51,7 @@ public:
     ///
     /// @tparam N the array length
     /// @param array the array to view
-    template<usize N> constexpr Span(T (&array)[N]) noexcept : m_data(array), m_count(N)
+    template<usize N> constexpr Span(T (&array)[N]) noexcept : m_data{array}, m_count{N}
     {
     }
 

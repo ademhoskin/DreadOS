@@ -30,22 +30,22 @@ namespace dreadstd::core
 namespace detail
 {
 /// The 32-bit FNV-1a offset basis.
-inline constexpr u32 FNV1A_32_OFFSET_BASIS = 0x811C9DC5u;
+inline constexpr u32 FNV1A_32_OFFSET_BASIS{0x811C9DC5u};
 
 /// The 32-bit FNV-1a prime.
-inline constexpr u32 FNV1A_32_PRIME = 0x01000193u;
+inline constexpr u32 FNV1A_32_PRIME{0x01000193u};
 
 /// The 64-bit FNV-1a offset basis.
-inline constexpr u64 FNV1A_64_OFFSET_BASIS = 0xCBF29CE484222325ull;
+inline constexpr u64 FNV1A_64_OFFSET_BASIS{0xCBF29CE484222325ull};
 
 /// The 64-bit FNV-1a prime.
-inline constexpr u64 FNV1A_64_PRIME = 0x100000001B3ull;
+inline constexpr u64 FNV1A_64_PRIME{0x100000001B3ull};
 
 /// The CRC-32 reflected polynomial (zlib, PNG, Ethernet).
-inline constexpr u32 CRC32_POLYNOMIAL = 0xEDB88320u;
+inline constexpr u32 CRC32_POLYNOMIAL{0xEDB88320u};
 
 /// The CRC-32C reflected polynomial (iSCSI, ext4, SSE4.2).
-inline constexpr u32 CRC32C_POLYNOMIAL = 0x82F63B78u;
+inline constexpr u32 CRC32C_POLYNOMIAL{0x82F63B78u};
 
 /// Builds a 256-entry reflected CRC table.
 ///
@@ -58,10 +58,10 @@ inline constexpr u32 CRC32C_POLYNOMIAL = 0x82F63B78u;
 [[nodiscard]] constexpr auto make_crc_table(u32 polynomial) noexcept -> Array<u32, 256>
 {
     Array<u32, 256> table{};
-    for (u32 index = 0; index < 256u; ++index)
+    for (u32 index{0}; index < 256u; ++index)
     {
-        u32 crc = index;
-        for (u32 bit = 0; bit < 8u; ++bit)
+        u32 crc{index};
+        for (u32 bit{0}; bit < 8u; ++bit)
         {
             if ((crc & 1u) != 0u)
             {
@@ -78,10 +78,10 @@ inline constexpr u32 CRC32C_POLYNOMIAL = 0x82F63B78u;
 }
 
 /// The CRC-32 table, generated at compile time.
-inline constexpr Array<u32, 256> CRC32_TABLE = make_crc_table(CRC32_POLYNOMIAL);
+inline constexpr Array<u32, 256> CRC32_TABLE{make_crc_table(CRC32_POLYNOMIAL)};
 
 /// The CRC-32C table, generated at compile time.
-inline constexpr Array<u32, 256> CRC32C_TABLE = make_crc_table(CRC32C_POLYNOMIAL);
+inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)};
 
 /// @param value the word to rotate
 /// @param count the rotate distance, in `1..63`
@@ -118,11 +118,11 @@ inline constexpr Array<u32, 256> CRC32C_TABLE = make_crc_table(CRC32C_POLYNOMIAL
 /// @return the updated state
 [[nodiscard]] constexpr auto xxh64_round(u64 accumulator, u64 input) noexcept -> u64
 {
-    constexpr u64 PRIME_1  = 0x9E3779B185EBCA87ull;
-    constexpr u64 PRIME_2  = 0xC2B2AE3D27D4EB4Full;
-    accumulator           += input * PRIME_2;
-    accumulator            = rotl64(accumulator, 31u);
-    accumulator           *= PRIME_1;
+    constexpr u64 PRIME_1{0x9E3779B185EBCA87ull};
+    constexpr u64 PRIME_2{0xC2B2AE3D27D4EB4Full};
+    accumulator += input * PRIME_2;
+    accumulator  = rotl64(accumulator, 31u);
+    accumulator *= PRIME_1;
     return accumulator;
 }
 
@@ -133,10 +133,10 @@ inline constexpr Array<u32, 256> CRC32C_TABLE = make_crc_table(CRC32C_POLYNOMIAL
 /// @return the updated hash
 [[nodiscard]] constexpr auto xxh64_merge_round(u64 hash, u64 accumulator) noexcept -> u64
 {
-    constexpr u64 PRIME_1  = 0x9E3779B185EBCA87ull;
-    constexpr u64 PRIME_4  = 0x85EBCA77C2B2AE63ull;
-    hash                  ^= xxh64_round(0u, accumulator);
-    hash                   = hash * PRIME_1 + PRIME_4;
+    constexpr u64 PRIME_1{0x9E3779B185EBCA87ull};
+    constexpr u64 PRIME_4{0x85EBCA77C2B2AE63ull};
+    hash ^= xxh64_round(0u, accumulator);
+    hash  = hash * PRIME_1 + PRIME_4;
     return hash;
 }
 
@@ -146,13 +146,13 @@ inline constexpr Array<u32, 256> CRC32C_TABLE = make_crc_table(CRC32C_POLYNOMIAL
 /// @return the mixed hash
 [[nodiscard]] constexpr auto xxh64_avalanche(u64 hash) noexcept -> u64
 {
-    constexpr u64 PRIME_2  = 0xC2B2AE3D27D4EB4Full;
-    constexpr u64 PRIME_3  = 0x165667B19E3779F9ull;
-    hash                  ^= hash >> 33u;
-    hash                  *= PRIME_2;
-    hash                  ^= hash >> 29u;
-    hash                  *= PRIME_3;
-    hash                  ^= hash >> 32u;
+    constexpr u64 PRIME_2{0xC2B2AE3D27D4EB4Full};
+    constexpr u64 PRIME_3{0x165667B19E3779F9ull};
+    hash ^= hash >> 33u;
+    hash *= PRIME_2;
+    hash ^= hash >> 29u;
+    hash *= PRIME_3;
+    hash ^= hash >> 32u;
     return hash;
 }
 }  // namespace detail
@@ -163,7 +163,7 @@ inline constexpr Array<u32, 256> CRC32C_TABLE = make_crc_table(CRC32C_POLYNOMIAL
 /// @return the FNV-1a hash, with the standard offset basis and prime
 [[nodiscard]] constexpr auto fnv1a_32(Span<u8 const> data) noexcept -> u32
 {
-    u32 hash = detail::FNV1A_32_OFFSET_BASIS;
+    u32 hash{detail::FNV1A_32_OFFSET_BASIS};
     for (u8 const byte : data)
     {
         hash ^= static_cast<u32>(byte);
@@ -178,7 +178,7 @@ inline constexpr Array<u32, 256> CRC32C_TABLE = make_crc_table(CRC32C_POLYNOMIAL
 /// @return the FNV-1a hash, with the standard offset basis and prime
 [[nodiscard]] constexpr auto fnv1a_64(Span<u8 const> data) noexcept -> u64
 {
-    u64 hash = detail::FNV1A_64_OFFSET_BASIS;
+    u64 hash{detail::FNV1A_64_OFFSET_BASIS};
     for (u8 const byte : data)
     {
         hash ^= static_cast<u64>(byte);
@@ -196,22 +196,22 @@ inline constexpr Array<u32, 256> CRC32C_TABLE = make_crc_table(CRC32C_POLYNOMIAL
 /// number.
 [[nodiscard]] constexpr auto xxh64(Span<u8 const> data, u64 seed = 0u) noexcept -> u64
 {
-    constexpr u64 PRIME_1 = 0x9E3779B185EBCA87ull;
-    constexpr u64 PRIME_2 = 0xC2B2AE3D27D4EB4Full;
-    constexpr u64 PRIME_3 = 0x165667B19E3779F9ull;
-    constexpr u64 PRIME_4 = 0x85EBCA77C2B2AE63ull;
-    constexpr u64 PRIME_5 = 0x27D4EB2F165667C5ull;
+    constexpr u64 PRIME_1{0x9E3779B185EBCA87ull};
+    constexpr u64 PRIME_2{0xC2B2AE3D27D4EB4Full};
+    constexpr u64 PRIME_3{0x165667B19E3779F9ull};
+    constexpr u64 PRIME_4{0x85EBCA77C2B2AE63ull};
+    constexpr u64 PRIME_5{0x27D4EB2F165667C5ull};
 
-    usize const length = data.size();
-    usize offset       = 0;
-    u64 hash           = 0;
+    usize const length{data.size()};
+    usize offset{0};
+    u64 hash{0};
 
     if (length >= 32u)
     {
-        u64 accumulator_1 = seed + PRIME_1 + PRIME_2;
-        u64 accumulator_2 = seed + PRIME_2;
-        u64 accumulator_3 = seed;
-        u64 accumulator_4 = seed - PRIME_1;
+        u64 accumulator_1{seed + PRIME_1 + PRIME_2};
+        u64 accumulator_2{seed + PRIME_2};
+        u64 accumulator_3{seed};
+        u64 accumulator_4{seed - PRIME_1};
         while (offset + 32u <= length)
         {
             accumulator_1 = detail::xxh64_round(accumulator_1, detail::read_u64_le(data, offset));
@@ -240,10 +240,10 @@ inline constexpr Array<u32, 256> CRC32C_TABLE = make_crc_table(CRC32C_POLYNOMIAL
     hash += static_cast<u64>(length);
     while (offset + 8u <= length)
     {
-        u64 const stripe  = detail::xxh64_round(0u, detail::read_u64_le(data, offset));
-        hash             ^= stripe;
-        hash              = detail::rotl64(hash, 27u) * PRIME_1 + PRIME_4;
-        offset           += 8u;
+        u64 const stripe{detail::xxh64_round(0u, detail::read_u64_le(data, offset))};
+        hash   ^= stripe;
+        hash    = detail::rotl64(hash, 27u) * PRIME_1 + PRIME_4;
+        offset += 8u;
     }
     if (offset + 4u <= length)
     {
@@ -266,7 +266,7 @@ inline constexpr Array<u32, 256> CRC32C_TABLE = make_crc_table(CRC32C_POLYNOMIAL
 /// @return the CRC, with the standard initial value and final XOR applied
 [[nodiscard]] constexpr auto crc32(Span<u8 const> data) noexcept -> u32
 {
-    u32 crc = 0xFFFFFFFFu;
+    u32 crc{0xFFFFFFFFu};
     for (u8 const byte : data)
     {
         crc = detail::CRC32_TABLE[(crc ^ static_cast<u32>(byte)) & 0xFFu] ^ (crc >> 8u);
@@ -280,7 +280,7 @@ inline constexpr Array<u32, 256> CRC32C_TABLE = make_crc_table(CRC32C_POLYNOMIAL
 /// @return the CRC, with the standard initial value and final XOR applied
 [[nodiscard]] constexpr auto crc32c(Span<u8 const> data) noexcept -> u32
 {
-    u32 crc = 0xFFFFFFFFu;
+    u32 crc{0xFFFFFFFFu};
     for (u8 const byte : data)
     {
         crc = detail::CRC32C_TABLE[(crc ^ static_cast<u32>(byte)) & 0xFFu] ^ (crc >> 8u);

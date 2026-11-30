@@ -20,6 +20,7 @@
 /// that is already set, are not errors and are not reported. A `Bitmap` is also
 /// not synchronized: sharing one between cores is the caller's problem.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/result.hpp>
@@ -97,13 +98,13 @@ public:
     /// set near the front costs one load.
     [[nodiscard]] constexpr auto find_first() const noexcept -> Result<usize, BitmapError>
     {
-        for (usize word = 0; word < k_word_count; ++word)
+        for (usize word{0}; word < k_word_count; ++word)
         {
-            u64 const bits = words()[word];
+            u64 const bits{words()[word]};
             if (bits != u64{})
             {
-                usize const offset =
-                    static_cast<usize>(__builtin_ctzll(static_cast<unsigned long long>(bits)));
+                usize const offset{
+                    static_cast<usize>(__builtin_ctzll(static_cast<unsigned long long>(bits)))};
                 return Result<usize, BitmapError>::ok(word * k_word_bits + offset);
             }
         }
@@ -115,7 +116,7 @@ public:
     /// is at most `N`, and `N` is a `usize`.
     [[nodiscard]] constexpr auto count() const noexcept -> usize
     {
-        usize total = 0;
+        usize total{0};
         for (u64 const word : m_words)
         {
             total +=
@@ -157,10 +158,10 @@ public:
 
 private:
     /// The number of bits in one storage word.
-    static constexpr usize k_word_bits = 64;
+    static constexpr usize k_word_bits{64};
 
     /// The number of words needed to hold `N` bits.
-    static constexpr usize k_word_count = (N + k_word_bits - 1) / k_word_bits;
+    static constexpr usize k_word_count{(N + k_word_bits - 1) / k_word_bits};
 
     /// @param index the bit number
     /// @return the index of the word holding it
@@ -179,15 +180,15 @@ private:
     /// @return a view over the storage, so indexing happens in `Span`
     [[nodiscard]] constexpr auto words() noexcept -> Span<u64>
     {
-        return Span<u64>(m_words, k_word_count);
+        return Span<u64>{m_words.data(), k_word_count};
     }
 
     /// @return a view over the storage, so indexing happens in `Span`
     [[nodiscard]] constexpr auto words() const noexcept -> Span<u64 const>
     {
-        return Span<u64 const>(m_words, k_word_count);
+        return Span<u64 const>{m_words.data(), k_word_count};
     }
 
-    u64 m_words[k_word_count]{};  ///< the bits; zero above `N` in the last word
+    Array<u64, k_word_count> m_words{};  ///< the bits; zero above `N` in the last word
 };
 }  // namespace dreadstd::core

@@ -40,7 +40,7 @@ auto BumpAllocator::alloc_pages(usize count) noexcept -> Result<PhysAddr, PageEr
         return Result<PhysAddr, PageError>::err(PageError::OutOfMemory);
     }
 
-    auto const page = m_cursor;
+    auto const page{m_cursor};
     zero_frames(page, count);
     m_cursor = m_cursor + ByteOffset::from_u64(count * PAGE_SIZE);
     return Result<PhysAddr, PageError>::ok(page);
@@ -62,7 +62,7 @@ auto BumpAllocator::take_carve_out(usize bytes) noexcept -> Result<PhysAddr, Pag
         return Result<PhysAddr, PageError>::err(PageError::InvalidCount);
     }
 
-    auto const advance = align_up<PAGE_SIZE>(bytes);
+    auto const advance{align_up<PAGE_SIZE>(bytes)};
     if (advance > free_frames() * PAGE_SIZE)
     {
         return Result<PhysAddr, PageError>::err(PageError::OutOfMemory);
@@ -71,7 +71,7 @@ auto BumpAllocator::take_carve_out(usize bytes) noexcept -> Result<PhysAddr, Pag
     // Line-align the cursor within its frame before carving, so the carve-out
     // starts on a cache line and still ends on a frame boundary.
     m_cursor = m_cursor + ByteOffset::from_u64(align_up<CACHE_LINE>(m_cursor.to_u64() % PAGE_SIZE));
-    auto const carve = m_cursor;
+    auto const carve{m_cursor};
     m_cursor = m_cursor + ByteOffset::from_u64(advance);
     return Result<PhysAddr, PageError>::ok(carve);
 }

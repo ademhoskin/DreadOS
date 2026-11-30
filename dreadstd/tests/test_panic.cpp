@@ -12,6 +12,7 @@
 // the default argument is supposed to be evaluated at the call site, and a value
 // captured anywhere else would make every report name panic.hpp.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/panic.hpp>
 #include <dreadstd/core/platform.hpp>
@@ -42,6 +43,7 @@ namespace dreadstd::core::platform
 
 namespace
 {
+using dreadstd::core::Array;
 using dreadstd::core::detail::is_same_v;
 using dreadstd::core::panic;
 using dreadstd::core::panic_hook;
@@ -52,35 +54,35 @@ using dreadstd::core::usize;
 
 /// Room for the longest message below; a longer one is truncated, which no case
 /// here relies on.
-constexpr usize MESSAGE_CAPACITY  = 32;
-constexpr usize FILE_CAPACITY     = 128;
-constexpr usize FUNCTION_CAPACITY = 64;
+constexpr usize MESSAGE_CAPACITY{32};
+constexpr usize FILE_CAPACITY{128};
+constexpr usize FUNCTION_CAPACITY{64};
 
 /// What one hook call reports, copied out so it can cross a pipe.
 struct CallRecord
 {
-    char message[MESSAGE_CAPACITY];
+    Array<char, MESSAGE_CAPACITY> message{};
     usize message_size;
-    char file[FILE_CAPACITY];
+    Array<char, FILE_CAPACITY> file{};
     usize file_size;
-    char function[FUNCTION_CAPACITY];
+    Array<char, FUNCTION_CAPACITY> function{};
     usize function_size;
     u32 line;
 };
 
 /// The child's write end, or -1 outside a child.
-int g_pipe_write = -1;
+int g_pipe_write{-1};
 
 /// The record `recording_hook` fills; one child, one call.
-CallRecord g_record = {};
+CallRecord g_record{};
 
 /// Copies a view's bytes into a fixed buffer, truncating at `capacity`.
 ///
 /// @return how many bytes were copied
 auto copy_view(char* destination, usize capacity, StrView source) noexcept -> usize
 {
-    usize const count = source.size() < capacity ? source.size() : capacity;
-    for (usize index = 0; index < count; ++index)
+    usize const count{source.size() < capacity ? source.size() : capacity};
+    for (usize index{0}; index < count; ++index)
     {
         destination[index] = static_cast<char>(source[index]);
     }
@@ -90,7 +92,7 @@ auto copy_view(char* destination, usize capacity, StrView source) noexcept -> us
 /// @return the length of a NUL-terminated string, terminator excluded
 [[nodiscard]] auto c_string_size(char const* text) noexcept -> usize
 {
-    usize count = 0;
+    usize count{0};
     while (text[count] != '\0')
     {
         ++count;
@@ -103,9 +105,9 @@ auto copy_view(char* destination, usize capacity, StrView source) noexcept -> us
 /// @return how many bytes were copied, terminator excluded
 auto copy_c_string(char* destination, usize capacity, char const* source) noexcept -> usize
 {
-    usize const size  = c_string_size(source);
-    usize const count = size < capacity ? size : capacity;
-    for (usize index = 0; index < count; ++index)
+    usize const size{c_string_size(source)};
+    usize const count{size < capacity ? size : capacity};
+    for (usize index{0}; index < count; ++index)
     {
         destination[index] = static_cast<char>(source[index]);
     }
@@ -115,7 +117,7 @@ auto copy_c_string(char* destination, usize capacity, char const* source) noexce
 /// @return whether a recorded byte range is exactly `expected`
 [[nodiscard]] auto equals(char const* text, usize size, char const* expected) noexcept -> bool
 {
-    usize index = 0;
+    usize index{0};
     for (; index < size && expected[index] != '\0'; ++index)
     {
         if (text[index] != expected[index])
@@ -129,7 +131,7 @@ auto copy_c_string(char* destination, usize capacity, char const* source) noexce
 /// @return whether a recorded byte range ends in `suffix`
 [[nodiscard]] auto ends_with(char const* text, usize size, char const* suffix) noexcept -> bool
 {
-    usize suffix_size = 0;
+    usize suffix_size{0};
     while (suffix[suffix_size] != '\0')
     {
         ++suffix_size;
@@ -138,7 +140,7 @@ auto copy_c_string(char* destination, usize capacity, char const* source) noexce
     {
         return false;
     }
-    for (usize index = 0; index < suffix_size; ++index)
+    for (usize index{0}; index < suffix_size; ++index)
     {
         if (text[size - suffix_size + index] != suffix[index])
         {
@@ -151,13 +153,14 @@ auto copy_c_string(char* destination, usize capacity, char const* source) noexce
 /// The hook under test: records the call, then lets `panic` halt.
 auto recording_hook(StrView message, SourceLocation where) noexcept -> Unit
 {
-    g_record               = CallRecord{};
-    g_record.message_size  = copy_view(g_record.message, MESSAGE_CAPACITY, message);
-    g_record.file_size     = copy_c_string(g_record.file, FILE_CAPACITY, where.file);
-    g_record.function_size = copy_c_string(g_record.function, FUNCTION_CAPACITY, where.function);
-    g_record.line          = where.line;
+    g_record              = CallRecord{};
+    g_record.message_size = copy_view(g_record.message.data(), MESSAGE_CAPACITY, message);
+    g_record.file_size    = copy_c_string(g_record.file.data(), FILE_CAPACITY, where.file);
+    g_record.function_size =
+        copy_c_string(g_record.function.data(), FUNCTION_CAPACITY, where.function);
+    g_record.line = where.line;
 
-    ssize_t const written = write(g_pipe_write, &g_record, sizeof g_record);
+    ssize_t const written{write(g_pipe_write, &g_record, sizeof g_record)};
     (void)written;
     return Unit{};
 }
@@ -165,10 +168,10 @@ auto recording_hook(StrView message, SourceLocation where) noexcept -> Unit
 /// What one forked run produced.
 struct ChildRun
 {
-    CallRecord record{};           ///< what the hook wrote, when it wrote one
-    bool spawned         = false;  ///< whether fork produced a child
-    bool record_received = false;  ///< whether a whole record crossed the pipe
-    bool halted          = false;  ///< whether the child died by a signal
+    CallRecord record{};          ///< what the hook wrote, when it wrote one
+    bool spawned{false};          ///< whether fork produced a child
+    bool record_received{false};  ///< whether a whole record crossed the pipe
+    bool halted{false};           ///< whether the child died by a signal
 };
 
 /// Installs `hook`, runs `body` in a child, and reports what happened there.
@@ -179,13 +182,13 @@ struct ChildRun
 auto run_child(panic_hook hook, void (*body)()) -> ChildRun
 {
     ChildRun result{};
-    int fds[2] = {-1, -1};
-    if (pipe(fds) != 0)
+    Array<int, 2> fds{-1, -1};
+    if (pipe(fds.data()) != 0)
     {
         return result;
     }
 
-    pid_t const pid = fork();
+    pid_t const pid{fork()};
     if (pid < 0)
     {
         close(fds[0]);
@@ -204,18 +207,18 @@ auto run_child(panic_hook hook, void (*body)()) -> ChildRun
     }
 
     close(fds[1]);
-    ssize_t const got      = read(fds[0], &result.record, sizeof result.record);
+    ssize_t const got{read(fds[0], &result.record, sizeof result.record)};
     result.record_received = got >= 0 && static_cast<usize>(got) == sizeof result.record;
     close(fds[0]);
 
-    int status = 0;
+    int status{0};
     waitpid(pid, &status, 0);
     result.halted = WIFSIGNALED(status) != 0;
     return result;
 }
 
 /// The `panic` call site inside `panic_from_named_function`.
-constexpr u32 NAMED_PANIC_LINE = __LINE__ + 5;
+constexpr u32 NAMED_PANIC_LINE{__LINE__ + 5};
 
 /// A named caller, so the recorded function is a name the test can compare.
 void panic_from_named_function() noexcept
@@ -231,7 +234,7 @@ void panic_after_clearing_hook() noexcept
 }
 
 /// The `contract_violation` call site inside `violate_contract_with_location`.
-constexpr u32 CONTRACT_LINE = __LINE__ + 5;
+constexpr u32 CONTRACT_LINE{__LINE__ + 5};
 
 /// The panic path's other entry: a located contract violation.
 void violate_contract_with_location() noexcept
@@ -250,8 +253,8 @@ static_assert(noexcept(set_panic_hook(nullptr)), "installing a hook cannot fail"
 
 TEST_CASE("source_location::current() names the call site")
 {
-    constexpr u32 CURRENT_LINE = __LINE__ + 1;
-    auto const here            = SourceLocation::current();
+    constexpr u32 CURRENT_LINE{__LINE__ + 1};
+    auto const here{SourceLocation::current()};
 
     CHECK(here.line == CURRENT_LINE);
     REQUIRE(here.file != nullptr);
@@ -262,7 +265,7 @@ TEST_CASE("source_location::current() names the call site")
 
 TEST_CASE("a panic with no hook installed still halts")
 {
-    ChildRun const outcome = run_child(nullptr, panic_from_named_function);
+    ChildRun const outcome{run_child(nullptr, panic_from_named_function)};
 
     REQUIRE(outcome.spawned);
     CHECK(outcome.halted);
@@ -271,21 +274,21 @@ TEST_CASE("a panic with no hook installed still halts")
 
 TEST_CASE("the installed hook reports the message and the call site")
 {
-    ChildRun const outcome = run_child(recording_hook, panic_from_named_function);
+    ChildRun const outcome{run_child(recording_hook, panic_from_named_function)};
 
     REQUIRE(outcome.spawned);
     CHECK(outcome.halted);
     REQUIRE(outcome.record_received);
-    CHECK(equals(outcome.record.message, outcome.record.message_size, "named panic"));
-    CHECK(ends_with(outcome.record.file, outcome.record.file_size, "test_panic.cpp"));
-    CHECK(
-        equals(outcome.record.function, outcome.record.function_size, "panic_from_named_function"));
+    CHECK(equals(outcome.record.message.data(), outcome.record.message_size, "named panic"));
+    CHECK(ends_with(outcome.record.file.data(), outcome.record.file_size, "test_panic.cpp"));
+    CHECK(equals(outcome.record.function.data(), outcome.record.function_size,
+                 "panic_from_named_function"));
     CHECK(outcome.record.line == NAMED_PANIC_LINE);
 }
 
 TEST_CASE("clearing the hook stops reporting but not the halt")
 {
-    ChildRun const outcome = run_child(recording_hook, panic_after_clearing_hook);
+    ChildRun const outcome{run_child(recording_hook, panic_after_clearing_hook)};
 
     REQUIRE(outcome.spawned);
     CHECK(outcome.halted);
@@ -294,14 +297,14 @@ TEST_CASE("clearing the hook stops reporting but not the halt")
 
 TEST_CASE("a located contract violation routes through panic")
 {
-    ChildRun const outcome = run_child(recording_hook, violate_contract_with_location);
+    ChildRun const outcome{run_child(recording_hook, violate_contract_with_location)};
 
     REQUIRE(outcome.spawned);
     CHECK(outcome.halted);
     REQUIRE(outcome.record_received);
-    CHECK(equals(outcome.record.message, outcome.record.message_size, "contract violation"));
-    CHECK(ends_with(outcome.record.file, outcome.record.file_size, "test_panic.cpp"));
-    CHECK(equals(outcome.record.function, outcome.record.function_size,
+    CHECK(equals(outcome.record.message.data(), outcome.record.message_size, "contract violation"));
+    CHECK(ends_with(outcome.record.file.data(), outcome.record.file_size, "test_panic.cpp"));
+    CHECK(equals(outcome.record.function.data(), outcome.record.function_size,
                  "violate_contract_with_location"));
     CHECK(outcome.record.line == CONTRACT_LINE);
 }

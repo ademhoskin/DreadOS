@@ -60,18 +60,18 @@ TEST_CASE("a violated precondition TRAPS")
     // NOTE: only meaningful with optimization ON. Build the tests in release
     // (`just ctest`) -- at -O0 a deleted check and a working one look alike,
     // because the optimizer is what removes it.
-    pid_t const pid = fork();
+    pid_t const pid{fork()};
     REQUIRE(pid >= 0);
 
     if (pid == 0)
     {
         // Child. -1 violates the precondition, so this must not return.
-        auto const r = checked_positive(-1);
+        auto const r{checked_positive(-1)};
         // Reached only if the check was optimized away.
         std::_Exit(r);
     }
 
-    int status = 0;
+    int status{0};
     waitpid(pid, &status, 0);
 
     // Died from a signal rather than exiting: the trap fired. The specific

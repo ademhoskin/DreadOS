@@ -30,7 +30,7 @@ using dreadstd::mm::VirtSpace;
 
 namespace
 {
-constexpr u64 MAX_U64 = ~u64{};
+constexpr u64 MAX_U64{~u64{}};
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -90,8 +90,8 @@ static_assert(Pfn::from_u64(3).to_u64() == 3, "Pfn holds a frame number");
 // Displacement: address +/- ByteOffset, same space back
 // ---------------------------------------------------------------------------
 
-constexpr PhysAddr BASE   = PhysAddr::from_u64(0x1000);
-constexpr ByteOffset PAGE = ByteOffset::from_u64(0x1000);
+constexpr PhysAddr BASE{PhysAddr::from_u64(0x1000)};
+constexpr ByteOffset PAGE{ByteOffset::from_u64(0x1000)};
 
 static_assert(std::is_same_v<decltype(BASE + PAGE), PhysAddr>, "displacement preserves the space");
 static_assert((BASE + PAGE).to_u64() == 0x2000, "one page forward");
@@ -141,9 +141,9 @@ static_assert(Pfn::from_u64(1) < Pfn::from_u64(2), "frame numbers are ordered to
 
 TEST_CASE("addr: the round trip and the displacement hold at run time")
 {
-    for (u64 value = 0; value < 1024; ++value)
+    for (u64 value{0}; value < 1024; ++value)
     {
-        auto const address = PhysAddr::from_u64(value);
+        auto const address{PhysAddr::from_u64(value)};
         CHECK(address.to_u64() == value);
         CHECK((address + ByteOffset::from_u64(2)).to_u64() == value + 2);
         CHECK((address - ByteOffset::from_u64(0)).to_u64() == value);

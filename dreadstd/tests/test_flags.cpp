@@ -150,7 +150,7 @@ static_assert(!Flags<Perm>{Perm::exec}.contains(Perm::rw));
 // with / without: the non-mutating edits
 // ---------------------------------------------------------------------------
 
-constexpr Flags<Perm> k_read = Perm::read;
+constexpr Flags<Perm> k_read{Perm::read};
 
 static_assert(k_read.with(Perm::write).contains(Perm::rw), "with adds");
 static_assert(!k_read.contains(Perm::write), "and leaves the original alone");
@@ -266,9 +266,9 @@ static_assert(requires { typename Atomic<Flags<Reg>>; }, "a 1-byte set is still 
 
 TEST_CASE("a set built from a run-time word behaves like a constant one")
 {
-    unsigned const from_device = 0x0Bu;  // read, write, and a reserved bit
+    unsigned const from_device{0x0Bu};  // read, write, and a reserved bit
 
-    Flags<Perm> const set = Flags<Perm>::from_bits(from_device);
+    Flags<Perm> const set{Flags<Perm>::from_bits(from_device)};
 
     CHECK(set.contains(Perm::read));
     CHECK(set.contains(Perm::rw));

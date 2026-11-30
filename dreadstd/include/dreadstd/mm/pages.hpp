@@ -58,7 +58,7 @@ using dreadstd::core::usize;
 /// 4096 is the x86-64 base page and the size `PhysAddr` arithmetic, the frame allocator and this
 /// contract assume. A target whose base page is another size needs the constant changed, and every
 /// `static_assert` in `tests/layout.cpp` follows it.
-inline constexpr usize PAGE_SIZE = 4096;
+inline constexpr usize PAGE_SIZE{4096};
 
 /// Why `PageSource::alloc_pages` returned nothing.
 enum class PageError : u8

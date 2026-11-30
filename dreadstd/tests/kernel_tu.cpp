@@ -17,6 +17,7 @@
 // already prove by running it.
 
 #include <dreadstd/core/align.hpp>
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/handle.hpp>
 #include <dreadstd/core/narrow.hpp>
 #include <dreadstd/core/nonzero.hpp>
@@ -31,6 +32,7 @@
 #include <dreadstd/mm/pool.hpp>
 #include <dreadstd/sync/atomic.hpp>
 
+using dreadstd::core::Array;
 using dreadstd::sync::Atomic;
 using dreadstd::core::Handle;
 using dreadstd::core::i32;
@@ -279,46 +281,46 @@ extern "C" auto probe_result_value_or(Result<u32, NonZeroError> const& result, u
 
 extern "C" auto probe_handle_acquire(Frame* f) -> bool
 {
-    auto owned = Handle<Frame, release_frame>::acquire(f);
+    auto owned{Handle<Frame, release_frame>::acquire(f)};
     return static_cast<bool>(owned);
 }
 
 extern "C" auto probe_handle_release(Frame* f) -> Frame*
 {
-    auto owned = Handle<Frame, release_frame>::acquire(f);
+    auto owned{Handle<Frame, release_frame>::acquire(f)};
     return owned.release();
 }
 
 extern "C" auto probe_handle_get(Frame* f) -> Frame*
 {
-    auto const owned = Handle<Frame, release_frame>::acquire(f);
+    auto const owned{Handle<Frame, release_frame>::acquire(f)};
     return owned.get();
 }
 
 extern "C" auto probe_handle_deref(Frame* f) -> u32
 {
-    auto const owned = Handle<Frame, release_frame>::acquire(f);
+    auto const owned{Handle<Frame, release_frame>::acquire(f)};
     return (*owned).len;
 }
 
 extern "C" auto probe_handle_arrow(Frame* f) -> u32
 {
-    auto const owned = Handle<Frame, release_frame>::acquire(f);
+    auto const owned{Handle<Frame, release_frame>::acquire(f)};
     return owned->len;
 }
 
 extern "C" auto probe_handle_move(Frame* f) -> u32
 {
-    auto owned = Handle<Frame, release_frame>::acquire(f);
-    auto moved = static_cast<Handle<Frame, release_frame>&&>(owned);
+    auto owned{Handle<Frame, release_frame>::acquire(f)};
+    auto moved{static_cast<Handle<Frame, release_frame>&&>(owned)};
     return moved->len;
 }
 
 extern "C" auto probe_handle_move_assign(Frame* a, Frame* b) -> u32
 {
-    auto owned = Handle<Frame, release_frame>::acquire(a);
-    auto other = Handle<Frame, release_frame>::acquire(b);
-    owned      = static_cast<Handle<Frame, release_frame>&&>(other);
+    auto owned{Handle<Frame, release_frame>::acquire(a)};
+    auto other{Handle<Frame, release_frame>::acquire(b)};
+    owned = static_cast<Handle<Frame, release_frame>&&>(other);
     return owned->len;
 }
 
@@ -371,13 +373,13 @@ extern "C" auto probe_span_end(Span<u32> span) -> u32*
 
 extern "C" auto probe_span_array(u32 (&array)[4]) -> usize
 {
-    auto span = Span{array};
+    auto span{Span{array}};
     return span.size();
 }
 
 extern "C" auto probe_span_const(Span<u8> span) -> usize
 {
-    Span<u8 const> view = span;
+    Span<u8 const> view{span};
     return view.size();
 }
 
@@ -537,14 +539,14 @@ extern "C" auto probe_ring_release(RingBuffer& ring, usize count) -> void
 
 extern "C" auto probe_mempool_get(BulkMempool& cache) -> usize
 {
-    BulkSlot* out[BulkMempool::k_bulk] = {};
-    auto const result                  = cache.get(Span<BulkSlot*>(out, BulkMempool::k_bulk));
+    BulkSlot* out[BulkMempool::k_bulk]{};
+    auto const result{cache.get(Span<BulkSlot*>(out, BulkMempool::k_bulk))};
     return result.has_value() ? result.value() : 0;
 }
 
 extern "C" auto probe_mempool_put(BulkMempool& cache) -> void
 {
-    BulkSlot* const in[BulkMempool::k_bulk] = {};
+    BulkSlot* const in[BulkMempool::k_bulk]{};
     cache.put(Span<BulkSlot* const>(in, BulkMempool::k_bulk));
 }
 

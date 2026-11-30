@@ -28,8 +28,8 @@ struct Sample
     u32 value;
 };
 
-constexpr Sample k_sample{7};
-constexpr Sample k_other{9};
+constexpr Sample k_sample{.value = 7};
+constexpr Sample k_other{.value = 9};
 
 /// The refusals are asked through concepts, because a non-dependent ill-formed
 /// expression is a hard error rather than `false`.
@@ -102,7 +102,7 @@ static_assert(!(NonNull<Sample const>{&k_sample} == NonNull<Sample const>{&k_oth
               "different pointers compare unequal");
 
 // A const pointee is a distinct instantiation and works the same way.
-constexpr u32 k_constant = 11;
+constexpr u32 k_constant{11};
 static_assert(*NonNull<u32 const>{&k_constant} == 11, "const pointees work");
 
 // ---------------------------------------------------------------------------
@@ -133,11 +133,11 @@ TEST_CASE("a NonNull built from a non-null pointer dereferences")
 TEST_CASE("from returns the pointer on success and the error on null")
 {
     Sample sample{};
-    auto const found = NonNull<Sample>::from(&sample);
+    auto const found{NonNull<Sample>::from(&sample)};
     CHECK(found.has_value());
     CHECK(found.value() == &sample);
 
-    auto const refused = NonNull<Sample>::from(nullptr);
+    auto const refused{NonNull<Sample>::from(nullptr)};
     CHECK_FALSE(refused.has_value());
     CHECK(refused.error() == NullError::Null);
 }

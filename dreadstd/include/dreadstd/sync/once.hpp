@@ -65,7 +65,7 @@ public:
         }
     auto call_once(F&& callable) noexcept -> Unit
     {
-        u8 state = m_state.load_acquire();
+        u8 state{m_state.load_acquire()};
         if (state == k_done)
         {
             return Unit{};
@@ -73,7 +73,7 @@ public:
 
         if (state == k_uninit)
         {
-            u8 expected = k_uninit;
+            u8 expected{k_uninit};
             if (m_state.compare_exchange(expected, k_running, Order::AcqRel, Order::Acquire))
             {
                 callable();
@@ -99,9 +99,9 @@ public:
     }
 
 private:
-    static constexpr u8 k_uninit  = 0;  ///< no caller has won yet
-    static constexpr u8 k_running = 1;  ///< one caller is invoking its callable
-    static constexpr u8 k_done    = 2;  ///< the callable finished
+    static constexpr u8 k_uninit{0};   ///< no caller has won yet
+    static constexpr u8 k_running{1};  ///< one caller is invoking its callable
+    static constexpr u8 k_done{2};     ///< the callable finished
 
     Atomic<u8> m_state{};  ///< the state machine; see the three constants above
 };

@@ -11,6 +11,7 @@
 // `IrqArch` is a constraint, so `!IrqArch<T>` answers whether the guard would
 // reject the architecture, and a passing test can never prove a rejection.
 
+#include <dreadstd/core/array.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/sync/irq.hpp>
 
@@ -22,18 +23,19 @@ using dreadstd::sync::IrqGuard;
 
 namespace
 {
+using dreadstd::core::Array;
 using dreadstd::sync::IrqArch;
 using dreadstd::core::u32;
 using dreadstd::core::u64;
 using dreadstd::core::usize;
 
 /// Room for the deepest case below, which records six calls.
-constexpr usize LOG_CAPACITY = 16;
+constexpr usize LOG_CAPACITY{16};
 
 /// The first state `disable()` hands back, and the step between states, so every
 /// masking call in one case returns a value no other call returns.
-constexpr u64 FIRST_STATE = 0x100;
-constexpr u64 STATE_STEP  = 0x10;
+constexpr u64 FIRST_STATE{0x100};
+constexpr u64 STATE_STEP{0x10};
 
 /// One call the fake architecture recorded.
 struct Event
@@ -42,9 +44,9 @@ struct Event
     u64 state;  ///< what `disable` produced, or what `restore` was given
 };
 
-Event g_log[LOG_CAPACITY] = {};
-usize g_log_size          = 0;
-u64 g_next_state          = FIRST_STATE;
+Array<Event, LOG_CAPACITY> g_log{};
+usize g_log_size{0};
+u64 g_next_state{FIRST_STATE};
 
 auto reset_log() -> void
 {
@@ -65,8 +67,8 @@ auto record(char kind, u64 state) -> void
 /// @return how many calls of that kind the log holds
 [[nodiscard]] auto count_of(char kind) -> usize
 {
-    usize total = 0;
-    for (usize index = 0; index < g_log_size; ++index)
+    usize total{0};
+    for (usize index{0}; index < g_log_size; ++index)
     {
         if (g_log[index].kind == kind)
         {
@@ -82,8 +84,8 @@ struct FakeArch
     /// @return a state no other call in the same case returned
     [[nodiscard]] static auto disable() noexcept -> u64
     {
-        u64 const state  = g_next_state;
-        g_next_state    += STATE_STEP;
+        u64 const state{g_next_state};
+        g_next_state += STATE_STEP;
         record('d', state);
         return state;
     }

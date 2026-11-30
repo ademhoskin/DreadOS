@@ -80,7 +80,7 @@ struct NoNodeOf
 /// 0; which node or which size is *not* what the refusals below are about.
 struct SmallSource
 {
-    u8 arena[PAGE_SIZE] = {};
+    u8 arena[PAGE_SIZE]{};
 
     [[nodiscard]] auto alloc_pages(usize count, PageSize size, NodeId node) noexcept
         -> Result<PhysAddr, PageError>
@@ -139,13 +139,13 @@ auto main() -> int
     // The run was minted on node 0 and the pool is built for node 1: two types, so the constructor
     // does not accept the run. This is the "unrepresentable, not rejected at run time" claim.
     SmallSource source;
-    auto const run = alloc_node_run<NodeId{0}, PageSize::Base4k>(source, 1);
+    auto const run{alloc_node_run<NodeId{0}, PageSize::Base4k>(source, 1)};
     NodePool<u32, 4, NodeId{1}, PageSize::Base4k> const pool{*run};
     return static_cast<int>(pool.free_count());
 #elif defined(CASE_LARGE_PAGES_POOL_FOREIGN_SIZE)
     // A run of 4 KiB pages and a pool of 2 MiB pages are two types for the same reason.
     SmallSource source;
-    auto const run = alloc_node_run<NodeId{0}, PageSize::Base4k>(source, 1);
+    auto const run{alloc_node_run<NodeId{0}, PageSize::Base4k>(source, 1)};
     NodePool<u32, 4, NodeId{0}, PageSize::Huge2m> const pool{*run};
     return static_cast<int>(pool.free_count());
 #elif defined(CASE_LARGE_PAGES_POOL_UNPROVEN_STORAGE)
@@ -158,7 +158,7 @@ auto main() -> int
     // Inserting a slot of another node: the slot's type carries its node, so `release` cannot be
     // called with one from a pool of a different node.
     SmallSource source;
-    auto const run = alloc_node_run<NodeId{0}, PageSize::Base4k>(source, 1);
+    auto const run{alloc_node_run<NodeId{0}, PageSize::Base4k>(source, 1)};
     NodePool<u32, 4, NodeId{0}, PageSize::Base4k> pool{*run};
     NodeSlot<u32, NodeId{1}, PageSize::Base4k> const foreign{};
     pool.release(foreign);
