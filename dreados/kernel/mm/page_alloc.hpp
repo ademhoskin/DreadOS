@@ -4,11 +4,17 @@
 /// @brief The LLFREE-lower frame allocator: bitfields, no lock, CAS alloc/free.
 ///
 /// One `ChunkBits` per 2 MiB chunk (eight 64-bit words, a set bit is a free
-/// frame), one `ChunkEntry` for its free counter and huge flag, one
-/// `RegionEntry` per 1 GiB for its count of fully-free chunks and its Huge1g
-/// flag. The invariant the implementation keeps is
-/// `free_count == popcount(chunk bits)`, and a chunk whose counter is 512 is,
-/// by construction, one contiguous free 2 MiB.
+/// frame), one packed `ChunkEntry` word for its free counter and huge flag, one
+/// packed `RegionEntry` word per 1 GiB for its count of fully-free chunks and
+/// its Huge1g flag. Every state transition is one CAS on the packed word, and
+/// a reader that decides "allocatable" or "huge" CASes the same word it read.
+///
+/// The invariant the implementation keeps is `free_count == popcount(chunk
+/// bits)` for every chunk that is not out as a huge page; a chunk whose counter
+/// is 512 is, by construction, one contiguous free 2 MiB. While a chunk or
+/// region is out as a huge page its counter is 0 and its bitmap is not
+/// maintained: the whole span belongs to the huge page's owner, so the 512 set
+/// bits describe frames the allocator does not hand out from the bitmap.
 ///
 /// The allocator satisfies `PageSource` and `LargePageSource`; nothing else is
 /// public. The metadata tables are laid out inside a carve-out the boot
@@ -41,25 +47,31 @@ struct ChunkBits
         m_word; ///< word `w` holds frames `w * 64` through `w * 64 + 63`
 };
 
-/// Per-chunk state: the free counter and the huge flag.
+/// Per-chunk state in one word: the free counter and the huge flag.
+///
+/// Bits 0 through 9 hold the free frame count, 0 to 512; bit 10 is set while
+/// the chunk is out as one Huge2m page. Count 512 and the flag are mutually
+/// exclusive by construction: claiming the chunk swaps 512 for the flag in one
+/// CAS, and a free that would push the count past 512 traps in the bitmap
+/// first. Ten bits are needed because 512 does not fit in nine.
 struct ChunkEntry
 {
-    dreadstd::sync::Atomic<dreadstd::core::u16>
-        m_free; ///< free frames, 0 (full) to 512 (the whole 2 MiB)
-    dreadstd::sync::Atomic<dreadstd::core::u16>
-        m_flags; ///< bit 0 set while the chunk is out as one Huge2m page
+    dreadstd::sync::Atomic<dreadstd::core::u32>
+        m_state; ///< bits 0..9 free frames, bit 10 Huge2m, bits 11..31 zero
 };
 
-/// Per-1 GiB region state: fully-free chunk count and the Huge1g flag.
+/// Per-1 GiB region state in one word: fully-free chunk count and huge flag.
+///
+/// Bits 0 through 9 hold the number of chunks with `free == 512`, 0 to 512;
+/// bit 10 is set while the region is out as one Huge1g page. Same layout and
+/// same one-CAS transitions as `ChunkEntry`, one level up.
 ///
 /// Chunks are indexed absolutely, so a region is 1 GiB aligned and contiguous by
 /// construction.
 struct RegionEntry
 {
-    dreadstd::sync::Atomic<dreadstd::core::u16>
-        m_full_chunks; ///< chunks with `free == 512`, 0 to 512
-    dreadstd::sync::Atomic<dreadstd::core::u16>
-        m_flags; ///< bit 0 set while the region is out as one Huge1g page
+    dreadstd::sync::Atomic<dreadstd::core::u32>
+        m_state; ///< bits 0..9 fully-free chunks, bit 10 Huge1g, bits 11..31 zero
 };
 
 /// One usable span of physical memory. Page-aligned, no holes inside it.
@@ -80,9 +92,9 @@ struct Metadata
 /// Where the three metadata tables live inside a carve.
 struct Tables
 {
-    ChunkBits* bits = nullptr;           ///< `chunk_count` entries
-    ChunkEntry* entries = nullptr;       ///< `chunk_count` entries
-    RegionEntry* regions = nullptr;      ///< `region_count` entries
+    ChunkBits* bits{nullptr};            ///< `chunk_count` entries
+    ChunkEntry* entries{nullptr};        ///< `chunk_count` entries
+    RegionEntry* regions{nullptr};       ///< `region_count` entries
     dreadstd::core::u64 chunk_count{0};  ///< chunks the tables cover
     dreadstd::core::u64 region_count{0}; ///< regions the tables cover
 };
@@ -161,7 +173,8 @@ public:
 
     /// @param address an address this allocator handed out
     /// @return the node it is on; v1 always `{0}`
-    [[nodiscard]] auto node_of(dreadstd::mm::PhysAddr address) noexcept -> dreadstd::mm::NodeId;
+    [[nodiscard]] static auto node_of(dreadstd::mm::PhysAddr address) noexcept
+        -> dreadstd::mm::NodeId;
 
     /// @param address an address this allocator handed out
     /// @return the page size it was handed out in
@@ -169,18 +182,32 @@ public:
         -> dreadstd::mm::PageSize;
 
 private:
-    static constexpr dreadstd::core::u64 K_CHUNK = {2UL * 1024 * 1024};
-    static constexpr dreadstd::core::u16 K_FRAMES_PER_CHUNK = 512;
-    static constexpr dreadstd::core::u16 K_CHUNKS_PER_REGION = 512;
+    static constexpr dreadstd::core::u64 K_CHUNK{2UL * 1024 * 1024};
+    static constexpr dreadstd::core::u16 K_FRAMES_PER_CHUNK{512};
+    static constexpr dreadstd::core::u16 K_CHUNKS_PER_REGION{512};
 
     FrameAllocator(Tables tables, dreadstd::core::u8* hhdm_base) noexcept;
+
+    /// Claims one fully-free chunk as a single Huge2m page.
+    auto claim_chunk_huge(dreadstd::core::u64& out_address) noexcept -> bool;
+    /// Claims one fully-free region's chunks and its word as a Huge1g page.
+    auto claim_region_huge(dreadstd::core::u64& out_address) noexcept -> bool;
+    /// Rolls the chunks a lost Huge1g race claimed back to fully-free.
+    auto roll_back_claimed_chunks(dreadstd::core::u64 first_chunk,
+                                  dreadstd::core::u64 claimed) noexcept -> dreadstd::core::Unit;
+    /// Restores every chunk of `region` from the huge flag to fully-free.
+    auto restore_region_chunks(dreadstd::core::u64 region) noexcept -> dreadstd::core::Unit;
+    /// Publishes the Huge2m span at `address` back to fully-free and zeroes it.
+    auto unmap_chunk_huge(dreadstd::core::u64 address) noexcept -> void;
+    /// Publishes the Huge1g span at `address` back to fully-free and zeroes it.
+    auto unmap_region_huge(dreadstd::core::u64 address) noexcept -> void;
 
     ChunkBits* m_bits;
     ChunkEntry* m_entries;
     RegionEntry* m_regions;
     dreadstd::core::u64 m_chunk_count;
     dreadstd::core::u64 m_region_count;
-    dreadstd::core::u64 m_hint{0};
+    dreadstd::sync::Atomic<dreadstd::core::u64> m_hint;
     dreadstd::core::u8* m_hhdm_base;
 };
 } // namespace dreados::mm

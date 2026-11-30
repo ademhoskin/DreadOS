@@ -38,6 +38,7 @@ using dreadstd::mm::PageSource;
 using dreadstd::mm::PhysAddr;
 using dreadstd::core::Span;
 using dreadstd::core::u16;
+using dreadstd::core::u32;
 using dreadstd::core::u64;
 using dreadstd::core::u8;
 using dreadstd::core::Unit;
@@ -49,13 +50,13 @@ using dreados::mm::Tables;
 using dreados::mm::UsableRange;
 using dreadstd_test::dies_by_signal;
 
-constexpr u64 K_FRAME = PAGE_SIZE;
-constexpr u64 K_CHUNK = 2UL * 1024 * 1024;
-constexpr u64 K_REGION = 1024UL * 1024 * 1024;
-constexpr u64 K_FRAMES_PER_CHUNK = 512;
-constexpr u64 K_CHUNKS_PER_REGION = 512;
-constexpr u8 K_POISON = 0xAA;
-constexpr u8 K_ZERO = 0;
+constexpr u64 K_FRAME{PAGE_SIZE};
+constexpr u64 K_CHUNK{2UL * 1024 * 1024};
+constexpr u64 K_REGION{1024UL * 1024 * 1024};
+constexpr u64 K_FRAMES_PER_CHUNK{512};
+constexpr u64 K_CHUNKS_PER_REGION{512};
+constexpr u8 K_POISON{0xAA};
+constexpr u8 K_ZERO{0};
 
 /// @return a usable span starting at `start` and `bytes` long
 [[nodiscard]] auto range(u64 start, u64 bytes) -> UsableRange
@@ -66,10 +67,10 @@ constexpr u8 K_ZERO = 0;
 /// @return the highest byte any span in `map` touches
 [[nodiscard]] auto highest_end(std::vector<UsableRange> const& map) -> u64
 {
-    u64 top = 0;
+    u64 top{0};
     for (UsableRange const& span : map)
     {
-        u64 const end = span.start.to_u64() + span.bytes;
+        u64 const end{span.start.to_u64() + span.bytes};
         top = std::max(top, end);
     }
     return top;
@@ -160,16 +161,33 @@ private:
     return std::ranges::all_of(bytes, [value](u8 byte) { return byte == value; });
 }
 
+/// Packed state-word layout, decoding what `ChunkEntry`/`RegionEntry` hold.
+constexpr u32 K_STATE_FREE_MASK{0x3FF};    ///< bits 0..9: free frames or full chunks
+constexpr u32 K_STATE_HUGE_BIT{1U << 10U}; ///< bit 10: out as one huge page
+
 /// @return the chunk's published free-frame counter
 [[nodiscard]] auto chunk_free(Tables const& tables, u64 chunk) -> u16
 {
-    return tables.entries[chunk].m_free.load_relaxed();
+    return static_cast<u16>(tables.entries[chunk].m_state.load_relaxed() & K_STATE_FREE_MASK);
 }
 
 /// @return the chunk's published huge flag
 [[nodiscard]] auto chunk_huge(Tables const& tables, u64 chunk) -> u16
 {
-    return tables.entries[chunk].m_flags.load_relaxed();
+    return (tables.entries[chunk].m_state.load_relaxed() & K_STATE_HUGE_BIT) != 0 ? u16{1} : u16{0};
+}
+
+/// @return the region's published fully-free chunk count
+[[nodiscard]] auto region_full(Tables const& tables, u64 region) -> u16
+{
+    return static_cast<u16>(tables.regions[region].m_state.load_relaxed() & K_STATE_FREE_MASK);
+}
+
+/// @return the region's published huge flag
+[[nodiscard]] auto region_huge(Tables const& tables, u64 region) -> u16
+{
+    return (tables.regions[region].m_state.load_relaxed() & K_STATE_HUGE_BIT) != 0 ? u16{1}
+                                                                                   : u16{0};
 }
 
 /// Checks the two stated invariants against the tables: every chunk's counter
@@ -180,16 +198,24 @@ private:
 [[nodiscard]] auto oracle_violations(Tables const& tables) -> std::vector<std::string>
 {
     std::vector<std::string> found;
-    for (u64 chunk = 0; chunk < tables.chunk_count; ++chunk)
+    for (u64 chunk{0}; chunk < tables.chunk_count; ++chunk)
     {
-        u16 const free = tables.entries[chunk].m_free.load_relaxed();
-        u64 popcount = 0;
-        for (usize word = 0; word < 8; ++word)
+        u16 const free{chunk_free(tables, chunk)};
+        u64 popcount{0};
+        for (usize word{0}; word < 8; ++word)
         {
             popcount +=
                 static_cast<u64>(std::popcount(tables.bits[chunk].m_word.at(word).load_relaxed()));
         }
-        if (static_cast<u64>(free) != popcount)
+        if (chunk_huge(tables, chunk) != 0)
+        {
+            if (free != 0)
+            {
+                found.push_back("chunk " + std::to_string(chunk) + ": huge with free counter " +
+                                std::to_string(free));
+            }
+        }
+        else if (static_cast<u64>(free) != popcount)
         {
             found.push_back("chunk " + std::to_string(chunk) + ": free_count " +
                             std::to_string(free) + " != popcount " + std::to_string(popcount));
@@ -200,12 +226,12 @@ private:
                             std::to_string(free) + " above 512");
         }
     }
-    for (u64 region = 0; region < tables.region_count; ++region)
+    for (u64 region{0}; region < tables.region_count; ++region)
     {
-        u16 const full = tables.regions[region].m_full_chunks.load_relaxed();
-        u64 expected = 0;
-        u64 const first = region * K_CHUNKS_PER_REGION;
-        for (u64 chunk = first; chunk < first + K_CHUNKS_PER_REGION && chunk < tables.chunk_count;
+        u16 const full{region_full(tables, region)};
+        u64 expected{0};
+        u64 const first{region * K_CHUNKS_PER_REGION};
+        for (u64 chunk{first}; chunk < first + K_CHUNKS_PER_REGION && chunk < tables.chunk_count;
              ++chunk)
         {
             if (static_cast<u64>(chunk_free(tables, chunk)) == K_FRAMES_PER_CHUNK)
@@ -260,7 +286,7 @@ struct ByteChange
 /// @return whether `bytes` all held `change.expected`, then fills them with `change.next`
 [[nodiscard]] auto paint(Span<u8> bytes, ByteChange change) -> bool
 {
-    bool clean = true;
+    bool clean{true};
     for (u8& byte : bytes)
     {
         clean = clean && byte == change.expected;
@@ -279,17 +305,17 @@ auto release_run(System& system, std::vector<u8>& live, Run const& run) -> void
     {
         system.alloc().free_pages(run.address, run.count);
     }
-    u64 const base = run.address.to_u64() / K_FRAME;
-    usize const span = run.sized ? static_cast<usize>(K_FRAMES_PER_CHUNK) : run.count;
+    u64 const base{run.address.to_u64() / K_FRAME};
+    usize const span{run.sized ? static_cast<usize>(K_FRAMES_PER_CHUNK) : run.count};
     CHECK(paint(Span<u8>(live.data() + base, span), ByteChange{.expected = u8{1}, .next = K_ZERO}));
 }
 
 auto fill_frames(System& system, std::vector<PhysAddr>& pages, usize count) -> bool
 {
     pages.reserve(count);
-    for (usize index = 0; index < count; ++index)
+    for (usize index{0}; index < count; ++index)
     {
-        auto const page = system.alloc().alloc_pages(1);
+        auto const page{system.alloc().alloc_pages(1)};
         if (!page.has_value())
         {
             return false;
@@ -307,14 +333,14 @@ auto step_base(System& system,
                int& successes,
                u64 total_frames) -> bool
 {
-    usize const count = static_cast<usize>(state % 8) + 1;
-    auto const result = system.alloc().alloc_pages(count);
+    usize const count{static_cast<usize>(state % 8) + 1};
+    auto const result{system.alloc().alloc_pages(count)};
     if (!result.has_value())
     {
         CHECK(result.error() == PageError::OutOfMemory);
         return true;
     }
-    u64 const base = result.value().to_u64() / K_FRAME;
+    u64 const base{result.value().to_u64() / K_FRAME};
     if (base + count > total_frames)
     {
         return false;
@@ -339,14 +365,14 @@ auto step_huge2m(System& system,
                  int& successes,
                  u64 total_frames) -> bool
 {
-    auto const result = system.alloc().alloc_pages(1, PageSize::Huge2m, NodeId{0});
+    auto const result{system.alloc().alloc_pages(1, PageSize::Huge2m, NodeId{.value = 0})};
     if (!result.has_value())
     {
         CHECK(result.error() == PageError::OutOfMemory);
         return true;
     }
-    u64 const chunk = result.value().to_u64() / K_CHUNK;
-    u64 const base = chunk * K_FRAMES_PER_CHUNK;
+    u64 const chunk{result.value().to_u64() / K_CHUNK};
+    u64 const base{chunk * K_FRAMES_PER_CHUNK};
     if (base + K_FRAMES_PER_CHUNK > total_frames)
     {
         return false;
@@ -366,7 +392,7 @@ auto step_huge2m(System& system,
 /// @return false when a Huge1g request unexpectedly succeeded
 auto step_huge1g(System& system) -> bool
 {
-    auto const huge = system.alloc().alloc_pages(1, PageSize::Huge1g, NodeId{0});
+    auto const huge{system.alloc().alloc_pages(1, PageSize::Huge1g, NodeId{.value = 0})};
     if (huge.has_value())
     {
         return false;
@@ -382,8 +408,8 @@ auto release_random(System& system, std::vector<u8>& live, std::vector<Run>& run
     {
         return;
     }
-    auto const pick = static_cast<usize>(state % runs.size());
-    Run const run = runs.at(pick);
+    auto const pick{static_cast<usize>(state % runs.size())};
+    Run const run{runs.at(pick)};
     release_run(system, live, run);
     runs.at(pick) = runs.back();
     runs.pop_back();
@@ -397,7 +423,7 @@ auto step_once(System& system,
                int& successes,
                u64 total_frames) -> bool
 {
-    u64 const choice = state % 4;
+    u64 const choice{state % 4};
     if (choice <= 1)
     {
         return step_base(system, live, runs, state, successes, total_frames);
@@ -411,7 +437,7 @@ auto step_once(System& system,
 
 auto expect_oracle(System& system) -> void
 {
-    auto const found = oracle_violations(system.tables());
+    auto const found{oracle_violations(system.tables())};
     if (!found.empty())
     {
         std::cerr << joined(found) << '\n';
@@ -427,8 +453,8 @@ auto run_fuzz(System& system,
               int& successes,
               u64 total_frames) -> bool
 {
-    constexpr int K_ITERATIONS = 5000;
-    for (int step = 0; step < K_ITERATIONS; ++step)
+    constexpr int K_ITERATIONS{5000};
+    for (int step{0}; step < K_ITERATIONS; ++step)
     {
         state ^= state << 13U;
         state ^= state >> 7U;
@@ -456,12 +482,12 @@ auto verify_drained(System& system, std::vector<u8>& live, int successes) -> voi
 {
     CHECK(successes > 0);
     CHECK(all_bytes_are(Span<u8 const>(live.data(), live.size()), K_ZERO));
-    Tables const fresh = system.tables();
-    for (u64 chunk = 0; chunk < fresh.chunk_count; ++chunk)
+    Tables const fresh{system.tables()};
+    for (u64 chunk{0}; chunk < fresh.chunk_count; ++chunk)
     {
         CHECK(chunk_free(fresh, chunk) == K_FRAMES_PER_CHUNK);
     }
-    CHECK(fresh.regions[0].m_full_chunks.load_relaxed() == fresh.chunk_count);
+    CHECK(region_full(fresh, 0) == fresh.chunk_count);
     expect_oracle(system);
 }
 } // namespace
@@ -488,12 +514,12 @@ TEST_CASE("init marks every usable frame free")
 {
     System system(map_one_chunk());
 
-    Tables const tables = system.tables();
+    Tables const tables{system.tables()};
     CHECK(tables.chunk_count == 1);
     CHECK(tables.region_count == 1);
     CHECK(chunk_free(tables, 0) == 512);
     CHECK(chunk_huge(tables, 0) == 0);
-    CHECK(tables.regions[0].m_full_chunks.load_relaxed() == 1);
+    CHECK(region_full(tables, 0) == 1);
     expect_oracle(system);
 }
 
@@ -501,17 +527,17 @@ TEST_CASE("alloc_pages returns contiguous, zeroed, aligned frames")
 {
     System system(map_one_chunk());
 
-    auto const first = system.alloc().alloc_pages(3);
+    auto const first{system.alloc().alloc_pages(3)};
     REQUIRE(first.has_value());
-    u64 const base = first.value().to_u64();
+    u64 const base{first.value().to_u64()};
     CHECK(base % PAGE_SIZE == 0);
     CHECK(all_bytes_are(Span<u8 const>(system.at(base), 3 * K_FRAME), K_ZERO));
     CHECK(system.at(base)[3 * K_FRAME] == K_POISON);
     expect_oracle(system);
 
-    auto const second = system.alloc().alloc_pages(5);
+    auto const second{system.alloc().alloc_pages(5)};
     REQUIRE(second.has_value());
-    u64 const next = second.value().to_u64();
+    u64 const next{second.value().to_u64()};
     CHECK(next == base + (3 * K_FRAME));
     CHECK(all_bytes_are(Span<u8 const>(system.at(next), 5 * K_FRAME), K_ZERO));
     CHECK(system.at(next)[5 * K_FRAME] == K_POISON);
@@ -522,11 +548,11 @@ TEST_CASE("alloc_pages refuses a zero and an over-word count")
 {
     System system(map_one_chunk());
 
-    auto const zero = system.alloc().alloc_pages(0);
+    auto const zero{system.alloc().alloc_pages(0)};
     REQUIRE_FALSE(zero.has_value());
     CHECK(zero.error() == PageError::InvalidCount);
 
-    auto const over = system.alloc().alloc_pages(65);
+    auto const over{system.alloc().alloc_pages(65)};
     REQUIRE_FALSE(over.has_value());
     CHECK(over.error() == PageError::InvalidCount);
 }
@@ -535,12 +561,12 @@ TEST_CASE("Huge2m takes one whole chunk and reports the size")
 {
     System system(map_one_chunk());
 
-    auto const page = system.alloc().alloc_pages(1, PageSize::Huge2m, NodeId{0});
+    auto const page{system.alloc().alloc_pages(1, PageSize::Huge2m, NodeId{.value = 0})};
     REQUIRE(page.has_value());
-    u64 const base = page.value().to_u64();
+    u64 const base{page.value().to_u64()};
     CHECK(base % K_CHUNK == 0);
 
-    Tables const tables = system.tables();
+    Tables const tables{system.tables()};
     CHECK(chunk_free(tables, 0) == 0);
     CHECK(chunk_huge(tables, 0) == 1);
     CHECK(system.alloc().page_size_of(page.value()) == PageSize::Huge2m);
@@ -552,16 +578,18 @@ TEST_CASE("Huge2m has one winner among racing threads")
 {
     System system(map_one_chunk());
 
-    constexpr int K_THREADS = 8;
+    constexpr int K_THREADS{8};
     std::atomic<int> wins{0};
     std::vector<std::thread> workers;
     workers.reserve(static_cast<usize>(K_THREADS));
-    for (int index = 0; index < K_THREADS; ++index)
+    for (int index{0}; index < K_THREADS; ++index)
     {
         workers.emplace_back(
             [&system, &wins] -> void
             {
-                auto const page = system.alloc().alloc_pages(1, PageSize::Huge2m, NodeId{0});
+                auto const page{
+                    system.alloc().alloc_pages(1, PageSize::Huge2m, NodeId{.value = 0}),
+                };
                 if (page.has_value())
                 {
                     wins.fetch_add(1);
@@ -580,13 +608,13 @@ TEST_CASE("Huge1g takes a whole region and reports the size")
 {
     System system(map_one_region());
 
-    auto const page = system.alloc().alloc_pages(1, PageSize::Huge1g, NodeId{0});
+    auto const page{system.alloc().alloc_pages(1, PageSize::Huge1g, NodeId{.value = 0})};
     REQUIRE(page.has_value());
     CHECK(page.value().to_u64() % K_REGION == 0);
 
-    Tables const tables = system.tables();
-    CHECK(tables.regions[0].m_full_chunks.load_relaxed() == 0);
-    CHECK(tables.regions[0].m_flags.load_relaxed() == 1);
+    Tables const tables{system.tables()};
+    CHECK(region_full(tables, 0) == 0);
+    CHECK(region_huge(tables, 0) == 1);
     CHECK(system.alloc().page_size_of(page.value()) == PageSize::Huge1g);
     expect_oracle(system);
 }
@@ -595,16 +623,18 @@ TEST_CASE("Huge1g has one winner among racing threads")
 {
     System system(map_one_region());
 
-    constexpr int K_THREADS = 8;
+    constexpr int K_THREADS{8};
     std::atomic<int> wins{0};
     std::vector<std::thread> workers;
     workers.reserve(static_cast<usize>(K_THREADS));
-    for (int index = 0; index < K_THREADS; ++index)
+    for (int index{0}; index < K_THREADS; ++index)
     {
         workers.emplace_back(
             [&system, &wins] -> void
             {
-                auto const page = system.alloc().alloc_pages(1, PageSize::Huge1g, NodeId{0});
+                auto const page{
+                    system.alloc().alloc_pages(1, PageSize::Huge1g, NodeId{.value = 0}),
+                };
                 if (page.has_value())
                 {
                     wins.fetch_add(1);
@@ -623,18 +653,18 @@ TEST_CASE("an MMIO hole stops a region from ever serving Huge1g")
 {
     System system(map_hole_region());
 
-    Tables const tables = system.tables();
+    Tables const tables{system.tables()};
     CHECK(tables.chunk_count == 512);
     CHECK(tables.region_count == 1);
     CHECK(chunk_free(tables, 256) == 0);
     CHECK(chunk_free(tables, 0) == 512);
-    CHECK(tables.regions[0].m_full_chunks.load_relaxed() == 511);
+    CHECK(region_full(tables, 0) == 511);
 
-    auto const huge = system.alloc().alloc_pages(1, PageSize::Huge1g, NodeId{0});
+    auto const huge{system.alloc().alloc_pages(1, PageSize::Huge1g, NodeId{.value = 0})};
     REQUIRE_FALSE(huge.has_value());
     CHECK(huge.error() == PageError::OutOfMemory);
 
-    auto const chunk = system.alloc().alloc_pages(1, PageSize::Huge2m, NodeId{0});
+    auto const chunk{system.alloc().alloc_pages(1, PageSize::Huge2m, NodeId{.value = 0})};
     REQUIRE(chunk.has_value());
     expect_oracle(system);
 }
@@ -643,7 +673,7 @@ TEST_CASE("free_pages restores the counter exactly")
 {
     System system(map_one_chunk());
 
-    auto const run = system.alloc().alloc_pages(3);
+    auto const run{system.alloc().alloc_pages(3)};
     REQUIRE(run.has_value());
     CHECK(chunk_free(system.tables(), 0) == 509);
     expect_oracle(system);
@@ -657,9 +687,9 @@ TEST_CASE("a double free traps")
 {
     System system(map_one_chunk());
 
-    auto const run = system.alloc().alloc_pages(1);
+    auto const run{system.alloc().alloc_pages(1)};
     REQUIRE(run.has_value());
-    PhysAddr const frame = run.value();
+    PhysAddr const frame{run.value()};
     system.alloc().free_pages(frame, 1);
     CHECK(dies_by_signal([&system, frame] -> void { system.alloc().free_pages(frame, 1); }));
 }
@@ -668,9 +698,9 @@ TEST_CASE("a free count past the allocation traps")
 {
     System system(map_one_chunk());
 
-    auto const run = system.alloc().alloc_pages(1);
+    auto const run{system.alloc().alloc_pages(1)};
     REQUIRE(run.has_value());
-    PhysAddr const frame = run.value();
+    PhysAddr const frame{run.value()};
     CHECK(dies_by_signal([&system, frame] -> void { system.alloc().free_pages(frame, 2); }));
 }
 
@@ -678,19 +708,19 @@ TEST_CASE("concurrent alloc and free pairs keep the oracle")
 {
     System system(map_one_chunk());
 
-    constexpr int K_THREADS = 8;
-    constexpr int K_ITERATIONS = 2000;
+    constexpr int K_THREADS{8};
+    constexpr int K_ITERATIONS{2000};
     std::atomic<u64> successes{0};
     std::vector<std::thread> workers;
     workers.reserve(static_cast<usize>(K_THREADS));
-    for (int index = 0; index < K_THREADS; ++index)
+    for (int index{0}; index < K_THREADS; ++index)
     {
         workers.emplace_back(
             [&system, &successes] -> void
             {
-                for (int round = 0; round < K_ITERATIONS; ++round)
+                for (int round{0}; round < K_ITERATIONS; ++round)
                 {
-                    auto const run = system.alloc().alloc_pages(1);
+                    auto const run{system.alloc().alloc_pages(1)};
                     if (run.has_value())
                     {
                         successes.fetch_add(u64{1});
@@ -707,22 +737,115 @@ TEST_CASE("concurrent alloc and free pairs keep the oracle")
     expect_oracle(system);
 }
 
+namespace
+{
+/// Base-churn round budget per worker in the park-phase race test.
+constexpr int K_BASE_ROUNDS{20000};
+
+/// Churns single base pages until `stop` is set, then parks until `release`.
+auto churn_until_parked(System& system,
+                        std::atomic<bool> const& stop,
+                        std::atomic<int>& parked,
+                        std::atomic<bool> const& release) -> void
+{
+    for (int round{0}; round < K_BASE_ROUNDS && !stop.load(std::memory_order_acquire); ++round)
+    {
+        auto const run{system.alloc().alloc_pages(1)};
+        if (run.has_value())
+        {
+            system.alloc().free_pages(run.value(), 1);
+        }
+    }
+    parked.fetch_add(1, std::memory_order_release);
+    while (!release.load(std::memory_order_acquire))
+    {
+        std::this_thread::yield();
+    }
+}
+
+/// Churns one huge size until `wanted` wins or `max_attempts` tries, freeing
+/// each win into `wins`.
+auto churn_huge_wins(
+    System& system, PageSize size, std::atomic<int>& wins, int wanted, int max_attempts) -> void
+{
+    for (int count{0}, attempts{0}; count < wanted && attempts < max_attempts; ++attempts)
+    {
+        auto const page{system.alloc().alloc_pages(1, size, NodeId{.value = 0})};
+        if (page.has_value())
+        {
+            wins.fetch_add(1);
+            ++count;
+            system.alloc().free_pages(page.value(), 1, size);
+        }
+    }
+}
+} // namespace
+
+TEST_CASE("base churn survives huge page churn")
+{
+    System system(map_one_region());
+
+    constexpr int K_BASE_THREADS{4};
+    constexpr int K_HUGE_WINS_WANTED{3};
+    constexpr int K_HUGE_MAX_ATTEMPTS{1000};
+    std::atomic<bool> stop{false};
+    std::atomic<bool> release{false};
+    std::atomic<int> parked{0};
+    std::atomic<int> huge2m_wins{0};
+    std::atomic<int> huge1g_wins{0};
+    std::vector<std::thread> workers;
+    workers.reserve(static_cast<usize>(K_BASE_THREADS));
+    for (int index{0}; index < K_BASE_THREADS; ++index)
+    {
+        workers.emplace_back([&system, &stop, &parked, &release] -> void
+                             { churn_until_parked(system, stop, parked, release); });
+    }
+    stop.store(true, std::memory_order_release);
+    while (parked.load(std::memory_order_acquire) < K_BASE_THREADS)
+    {
+        std::this_thread::yield();
+    }
+
+    // The park phase makes the interleavings deterministic: the base threads
+    // are stopped and hold nothing, so every huge request wins and the wins
+    // below are assertions, not hopes. The runs still cross the base<->huge
+    // transitions that the churn phase set up.
+    churn_huge_wins(system, PageSize::Huge2m, huge2m_wins, K_HUGE_WINS_WANTED, K_HUGE_MAX_ATTEMPTS);
+    CHECK(huge2m_wins.load() >= K_HUGE_WINS_WANTED);
+    expect_oracle(system);
+
+    churn_huge_wins(system, PageSize::Huge1g, huge1g_wins, K_HUGE_WINS_WANTED, K_HUGE_MAX_ATTEMPTS);
+    CHECK(huge1g_wins.load() >= K_HUGE_WINS_WANTED);
+    expect_oracle(system);
+
+    release.store(true, std::memory_order_release);
+    for (auto& worker : workers)
+    {
+        worker.join();
+    }
+    // The oracle reads at rest: while any worker is still running, an alloc's
+    // bits are cleared before its count CAS lands and the two-word invariant
+    // legitimately diverges for that window.
+    expect_oracle(system);
+    CHECK(system.alloc().alloc_pages(1).has_value());
+}
+
 TEST_CASE("exhaustion and a stale hint")
 {
     System system(map_two_chunks());
 
-    constexpr int K_FRAMES = 2 * 512;
+    constexpr int K_FRAMES{2 * 512};
     std::vector<PhysAddr> pages;
     REQUIRE(fill_frames(system, pages, static_cast<usize>(K_FRAMES)));
 
-    auto const exhausted = system.alloc().alloc_pages(1);
+    auto const exhausted{system.alloc().alloc_pages(1)};
     REQUIRE_FALSE(exhausted.has_value());
     CHECK(exhausted.error() == PageError::OutOfMemory);
     expect_oracle(system);
 
-    PhysAddr const released = pages.back();
+    PhysAddr const released{pages.back()};
     system.alloc().free_pages(released, 1);
-    auto const reused = system.alloc().alloc_pages(1);
+    auto const reused{system.alloc().alloc_pages(1)};
     REQUIRE(reused.has_value());
     CHECK(reused.value().to_u64() == released.to_u64());
     expect_oracle(system);
@@ -732,13 +855,13 @@ TEST_CASE("random alloc and free interleavings match the bitmap oracle")
 {
     System system(map_four_chunks());
 
-    Tables const tables = system.tables();
-    u64 const total_frames = tables.chunk_count * K_FRAMES_PER_CHUNK;
+    Tables const tables{system.tables()};
+    u64 const total_frames{tables.chunk_count * K_FRAMES_PER_CHUNK};
     std::vector<u8> live(static_cast<usize>(total_frames), K_ZERO);
     std::vector<Run> runs;
 
-    u64 state = 0x9E3779B97F4A7C15;
-    int successes = 0;
+    u64 state{0x9E3779B97F4A7C15};
+    int successes{0};
     REQUIRE(run_fuzz(system, live, runs, state, successes, total_frames));
     release_all(system, live, runs);
     verify_drained(system, live, successes);

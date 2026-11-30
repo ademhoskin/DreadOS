@@ -11,6 +11,10 @@ Checks:
   - "modernize-*"
   - "performance-*"
   - "readability-*"
+  # Array::operator[] is the project's documented unchecked accessor
+  # (dreadstd array.hpp); every index is proven before use and .at() would put
+  # a branch on the datapath.
+  - "-cppcoreguidelines-pro-bounds-avoid-unchecked-container-access"
   # Pointer arithmetic, reinterpret_cast and unions are the job in a kernel:
   # MMIO windows, descriptor rings, frame headers and register overlays.
   - "-cppcoreguidelines-pro-bounds-pointer-arithmetic"
@@ -77,3 +81,9 @@ CheckOptions:
     value: CamelCase
   - key: readability-identifier-naming.MacroDefinitionCase
     value: UPPER_CASE
+  # Aggregates name their fields in every braced init, including single-field
+  # ones; the aggregate form is data, not a POD-only courtesy.
+  - key: modernize-use-designated-initializers.IgnoreSingleElementAggregates
+    value: 'false'
+  - key: modernize-use-designated-initializers.RestrictToPODTypes
+    value: 'false'
