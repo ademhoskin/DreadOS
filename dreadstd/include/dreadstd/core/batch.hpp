@@ -157,7 +157,7 @@ public:
 
 private:
     RingBuffer* m_ring;  ///< the ring this cursor writes; not owned
-    Span<u8> m_run{};    ///< the borrow staged bytes go into; empty when none
+    Span<u8> m_run;      ///< the borrow staged bytes go into; empty when none
     usize m_used{};      ///< bytes of `m_run` staged since the last flush
     usize m_offered{};   ///< bytes the last `next` returned, not yet committed
     usize m_frames{};    ///< frames committed since the last flush; below `N`

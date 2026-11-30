@@ -72,7 +72,7 @@ enum class PageSize : u8
 {
     Base4k,  ///< the base page, `PAGE_SIZE` bytes
     Huge2m,  ///< 2 MiB
-    Huge1g   ///< 1 GiB
+    Huge1g,  ///< 1 GiB
 };
 
 /// The size of one page of `size`, in bytes.
@@ -245,8 +245,8 @@ private:
     {
     }
 
-    PhysAddr m_address{};  ///< the first byte of the run
-    usize m_pages{0};      ///< the run's length in `Size` pages; zero means unminted
+    PhysAddr m_address;  ///< the first byte of the run
+    usize m_pages{0};    ///< the run's length in `Size` pages; zero means unminted
 };
 
 template<NodeId Node, PageSize Size, LargePageSource L>

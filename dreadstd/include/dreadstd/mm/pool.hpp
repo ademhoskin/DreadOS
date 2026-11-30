@@ -50,7 +50,7 @@ using dreadstd::core::Unit;
 /// Why `Pool::acquire` returned nothing.
 enum class PoolError : u8
 {
-    Exhausted  ///< every slot is in use
+    Exhausted,  ///< every slot is in use
 };
 
 template<typename T, usize N> class Pool;

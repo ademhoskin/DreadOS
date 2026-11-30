@@ -58,7 +58,7 @@ concept Sortable = Ordered<T> && requires(T& a, T& b) { a = move(b); };
 /// Why a linear search found nothing.
 enum class SearchError : u8
 {
-    NotFound  ///< no element compares equal to the value
+    NotFound,  ///< no element compares equal to the value
 };
 
 namespace detail
@@ -99,7 +99,7 @@ constexpr auto sift_down(Span<T> range, usize root, usize count) noexcept -> Uni
     usize current{root};
     while (true)
     {
-        usize child{current * 2 + 1};
+        usize child{(current * 2) + 1};
         if (child >= count)
         {
             return Unit{};

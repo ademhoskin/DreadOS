@@ -124,7 +124,7 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto isqrt(T value) noexcept
     {
         return value;
     }
-    T current{static_cast<T>(value / T{2} + T{1})};
+    T current{static_cast<T>((value / T{2}) + T{1})};
     T next{static_cast<T>((current + static_cast<T>(value / current)) / T{2})};
     while (next < current)
     {
@@ -150,7 +150,7 @@ public:
     static constexpr i32 k_fraction_bits{16};
 
     /// The raw representation of `1`, which is `2^k_fraction_bits`.
-    static constexpr i32 k_one{1 << k_fraction_bits};
+    static constexpr i32 k_one{static_cast<i32>(u32{1} << static_cast<u32>(k_fraction_bits))};
 
     /// Zero.
     constexpr Q1616() noexcept = default;

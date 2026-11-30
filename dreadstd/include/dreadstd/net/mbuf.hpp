@@ -60,7 +60,7 @@ using dreadstd::core::usize;
 enum class MbufError : u8
 {
     NoHeadroom,  ///< `push_front` asked for more bytes than the headroom holds
-    NoSpace      ///< the headroom plus the requested length exceeds the storage
+    NoSpace,     ///< the headroom plus the requested length exceeds the storage
 };
 
 /// The offloads a packet may carry.
@@ -73,7 +73,7 @@ enum class Offload : u16
     Checksum = 1u << 0u,  ///< the NIC verified the layer-4 checksum
     Tso      = 1u << 1u,  ///< large-send offload was applied to this segment
     Gro      = 1u << 2u,  ///< receive coalescing joined this segment
-    Vlan     = 1u << 3u   ///< a VLAN tag is present in the frame
+    Vlan     = 1u << 3u,  ///< a VLAN tag is present in the frame
 };
 
 /// A packet header over bytes the caller owns.
@@ -227,12 +227,12 @@ public:
     }
 
 private:
-    u8* m_data{};              ///< first byte of the packet; storage + headroom
-    usize m_len{};             ///< packet bytes, not counting the headroom
-    usize m_capacity{};        ///< the whole storage, headroom included
-    usize m_headroom{};        ///< bytes in front of `m_data` available to prepend
-    Flags<Offload> m_flags{};  ///< offloads recorded for this packet
-    Mbuf* m_next{};            ///< next segment of a jumbo packet, or null
+    u8* m_data{};            ///< first byte of the packet; storage + headroom
+    usize m_len{};           ///< packet bytes, not counting the headroom
+    usize m_capacity{};      ///< the whole storage, headroom included
+    usize m_headroom{};      ///< bytes in front of `m_data` available to prepend
+    Flags<Offload> m_flags;  ///< offloads recorded for this packet
+    Mbuf* m_next{};          ///< next segment of a jumbo packet, or null
 };
 
 /// Wraps `storage`, checking the headroom and length that came from outside.

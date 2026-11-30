@@ -1,10 +1,11 @@
-(** Workflow lint, not a YAML validator: it catches a workflow calling a recipe
-    the justfile dropped, and a job that can hang because it has no timeout. *)
+(** Workflow lint, not a YAML validator: it catches a workflow calling a ./dread
+    subcommand that does not exist, and a job that can hang because it has no
+    timeout. *)
 
 val problems : string -> string -> string list -> string list
-(** [problems name text recipes] returns every lint finding for one workflow
+(** [problems name text commands] returns every lint finding for one workflow
     document. The parser already removed comments and resolved structure, so a
-    mention of the justfile elsewhere is not a recipe call.
+    mention of ./dread elsewhere is not a subcommand call.
 
     ocaml-yaml keeps an alias as its anchor name and does not expand it, while
     yaml-cpp does. An alias anywhere in the document is reported as unsupported
@@ -15,5 +16,5 @@ val problems : string -> string -> string list -> string list
     they need no special case. *)
 
 val command : string list -> int
-(** Lints [.forgejo/workflows/*.yml|yaml]; [78] when the directory has no
-    workflow files, [1] when any problem is found. *)
+(** Lints [.forgejo/workflows/*.yml|yaml] against {!Subs.subcommands}; [78] when
+    the directory has no workflow files, [1] when any problem is found. *)

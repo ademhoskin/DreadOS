@@ -13,8 +13,8 @@
 #     labels; they are not in this file and never run on hosted runners.
 #
 # Cadence:
-#   - Push/PR runs the demonstration scope (`just mutate`): one function, minutes.
-#   - A nightly cron (03:00 UTC) runs the full-repo lane (`just mutate-full`),
+#   - Push/PR runs the demonstration scope (`./dread mutate`): one function, minutes.
+#   - A nightly cron (03:00 UTC) runs the full-repo lane (`./dread mutate-full`),
 #     kept off the push path because it mutates every hostable header.
 name: mutation
 
@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Mutation testing (demonstration scope)
-        run: nix develop --command just mutate
+        run: nix develop --command ./dread mutate
 
   mutation-full:
     if: github.event_name == 'schedule'
@@ -42,4 +42,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Mutation testing (full scope)
-        run: nix develop --command just mutate-full
+        run: nix develop --command ./dread mutate-full

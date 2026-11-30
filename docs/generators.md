@@ -1,7 +1,7 @@
 # Generated artifacts: design
 
 Status for what is built and gated lives in `dread gates status` (and
-`just status`), not in this document. This doc states the design and links out;
+`./dread status`), not in this document. This doc states the design and links out;
 it copies no gate result.
 
 ## Problem
@@ -38,7 +38,9 @@ endings, exactly one trailing newline, no timestamps, no absolute paths, no
 locale or environment input. `--write` renders and overwrites the committed
 outputs; `--check` (the default) renders, compares bytes, and names every stale
 file. Outputs are committed files; nothing is generated at build time.
-`bootgen-check` runs `bootgen --check` inside `just check`, so a table edit
+`./dread gen` is `bootgen --write`, `./dread gen --check` is `bootgen --check`,
+and `./dread check` runs that check plus `tidy-umbrella --check` for the
+umbrella units, so a table edit
 without a matching committed output fails the commit gate.
 
 The conventions behind this are in `docs/ocaml.md` (determinism, exit codes,
@@ -117,7 +119,7 @@ The C++ follows `docs/cpp.md`: brace initialization, `Result`-based fallibility,
 no allocation on the encode/decode path, `narrow`/`narrow_cast` for width
 changes. The generated files carry the same provenance banner as bootgen's.
 `--check` and the committed-output contract are identical to bootgen's, and a
-`schema-check` recipe joins `just check` the same way `bootgen-check` did.
+`schema-check` recipe joins `./dread check` the same way `bootgen-check` did.
 
 ## Alternatives considered
 

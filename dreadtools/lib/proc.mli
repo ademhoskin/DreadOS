@@ -2,9 +2,9 @@
 
     No shell is involved: a command is an argv, so a path with a space or a
     quote is passed through unchanged. Every child runs in {!Tree.root}, so a
-    relative path in the justfile and a relative path here mean the same file,
-    and captured output is forced to the C locale so parsing does not depend on
-    the caller's. *)
+    relative path in a workflow subcommand and a relative path here mean the
+    same file, and captured output is forced to the C locale so parsing does not
+    depend on the caller's. *)
 
 type result = {
   status : int;  (** Decoded by {!decode_wait_status}; [-1] when unknown. *)

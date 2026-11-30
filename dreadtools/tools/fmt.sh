@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check or apply clang-format, shfmt, nixfmt and `just --fmt` to this repo.
+# Check or apply clang-format, shfmt and nixfmt to this repo.
 #
 # Usage: fmt.sh [--check|--write]. The default is --check; --write rewrites the
 # targets in place. The formatters come from the pinned devshell.
@@ -79,7 +79,7 @@ else
     )"; then
         printf '%s\n' "$output"
         printf 'clang-format is not clean:\n'
-        printf "run \`just fmt\`\n"
+        printf 'run ./dread fmt\n'
         failed=1
     else
         printf 'PASS  fmt: clean, %d C/C++ file(s)\n' "${#files[@]}"
@@ -91,23 +91,28 @@ scan dreados dreadtools -type f -name '*.sh' \
     ! -path '*/_build/*'
 if [[ ${#files[@]} -eq 0 ]]; then
     printf 'PASS  fmt: no shell scripts\n'
-elif [[ $mode == --write ]]; then
-    need shfmt
-    if ! output=$(shfmt -w -i 4 -ci -- "${files[@]}" 2>&1); then
-        printf '%s\n' "$output"
-        printf 'fmt: shfmt failed\n' >&2
-        exit 1
-    fi
-    printf 'PASS  fmt: formatted %d shell script(s)\n' "${#files[@]}"
 else
-    need shfmt
-    if ! output=$(shfmt -d -i 4 -ci -- "${files[@]}" 2>&1); then
-        printf '%s\n' "$output"
-        printf 'shfmt is not clean:\n'
-        printf "run \`just fmt\`\n"
-        failed=1
+    # The root ./dread shim is a shell script with no extension; add it to the
+    # set the scan found under dreados/ and dreadtools/.
+    files+=(dread)
+    if [[ $mode == --write ]]; then
+        need shfmt
+        if ! output=$(shfmt -w -i 4 -ci -- "${files[@]}" 2>&1); then
+            printf '%s\n' "$output"
+            printf 'fmt: shfmt failed\n' >&2
+            exit 1
+        fi
+        printf 'PASS  fmt: formatted %d shell script(s)\n' "${#files[@]}"
     else
-        printf 'PASS  fmt: clean, %d shell script(s)\n' "${#files[@]}"
+        need shfmt
+        if ! output=$(shfmt -d -i 4 -ci -- "${files[@]}" 2>&1); then
+            printf '%s\n' "$output"
+            printf 'shfmt is not clean:\n'
+            printf 'run ./dread fmt\n'
+            failed=1
+        else
+            printf 'PASS  fmt: clean, %d shell script(s)\n' "${#files[@]}"
+        fi
     fi
 fi
 
@@ -129,30 +134,10 @@ else
     if ! output=$(nixfmt --check "${nix_files[@]}" 2>&1); then
         printf '%s\n' "$output"
         printf 'nixfmt is not clean:\n'
-        printf "run \`just fmt\`\n"
+        printf 'run ./dread fmt\n'
         failed=1
     else
         printf 'PASS  fmt: clean, %d Nix file(s)\n' "${#nix_files[@]}"
-    fi
-fi
-
-if [[ $mode == --write ]]; then
-    need just
-    if ! output=$(just --fmt 2>&1); then
-        printf '%s\n' "$output"
-        printf 'fmt: just --fmt failed\n' >&2
-        exit 1
-    fi
-    printf 'PASS  fmt: formatted justfile\n'
-else
-    need just
-    if ! output=$(just --fmt --check 2>&1); then
-        printf '%s\n' "$output"
-        printf 'justfile is not clean:\n'
-        printf "run \`just fmt\`\n"
-        failed=1
-    else
-        printf 'PASS  fmt: clean, justfile\n'
     fi
 fi
 

@@ -118,11 +118,6 @@ template<typename T> [[nodiscard]] auto as_const_byte_span(Span<T> view) noexcep
 /// cast gate has exactly one site: device registers and page tables arrive as
 /// numbers, and every one of them should look like this call. Not `constexpr`: an
 /// integer-to-pointer conversion is not a constant expression.
-template<ByteViewable T> [[nodiscard]] auto from_address(usize address) noexcept -> T*
-{
-    return reinterpret_cast<T*>(address);
-}
-
 /// Reinterprets the bits of `source` as a `To`.
 ///
 /// @tparam To the destination type; trivially copyable, and the same size as `From`
@@ -141,5 +136,9 @@ template<typename To, ByteViewable From>
 [[nodiscard]] constexpr auto bit_cast(From const& source) noexcept -> To
 {
     return __builtin_bit_cast(To, source);
+}
+template<ByteViewable T> [[nodiscard]] auto from_address(usize address) noexcept -> T*
+{
+    return bit_cast<T*>(address);
 }
 }  // namespace dreadstd::core

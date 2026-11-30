@@ -72,7 +72,7 @@ using dreadstd::net::detail::CreditCounter;
 enum class EndpointError : u8
 {
     NoCredits,  ///< `send` only: every credit is outstanding, so nothing was written
-    Empty       ///< `recv` only: no complete message is queued
+    Empty,      ///< `recv` only: no complete message is queued
 };
 
 /// A typed message endpoint over two caller-owned byte rings and one credit count.

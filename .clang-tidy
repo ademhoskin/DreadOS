@@ -38,8 +38,57 @@ Checks:
   # Hardware constants are named by the datasheet, not by a magic-number rule
   # that would force a constant per register field.
   - "-readability-magic-numbers"
+  # Fixed-size member arrays (Array<T, N>::values) and array-of-literal-size
+  # constructors (StrView from "literal") are the freestanding storage shapes;
+  # std::array and gsl::span do not exist here.
+  - "-cppcoreguidelines-avoid-c-arrays"
+  - "-modernize-avoid-c-arrays"
+  # The C arrays above decay on purpose at exactly one boundary: handing a
+  # Array<T, N> element window to a Span<T>, which is the view type.
+  - "-cppcoreguidelines-pro-bounds-array-to-pointer-decay"
+  # Kernel types delete copies and own no resources (Batch, RingBuffer,
+  # Spinlock, NodePool); a defaulted destructor would make them non-trivially
+  # destructible, which StatVector and the mempool refuse.
+  - "-cppcoreguidelines-special-member-functions"
+  # Datapath primitives take (address, length) and (value, count) pairs by
+  # design; the two parameters are named, and the call sites are the spec.
+  - "-bugprone-easily-swappable-parameters"
+  # Converting constructors are the documented API: Result<T> from T,
+  # Flags from one enumerator, StrView from a literal; implicit is the point.
+  - "-cppcoreguidelines-explicit-constructor"
+  - "-misc-explicit-constructor"
+  # Aggregates are data: Array::values and the wire/register overlays have no
+  # invariant for a class to protect (docs/cpp.md, the aggregate rule).
+  - "-cppcoreguidelines-non-private-member-variables-in-classes"
+  - "-misc-non-private-member-variables-in-classes"
+  # intro_sort recurses with a depth budget that sort_depth computes from the
+  # range length; the bound is documented and tested (dreados/tests/budgets).
+  - "-misc-no-recursion"
+  # A place-value loop always emits at least one digit; the do-while is the
+  # honest shape and the bound is a data property, not a style choice.
+  - "-cppcoreguidelines-avoid-do-while"
+  # <algorithm> and <ranges> are not in the freestanding subset; the loop in
+  # Bitmap::any is the implementation, not a missed standard call.
+  - "-readability-use-anyofallof"
+  # Unit-returning effect calls (sink.write) would every call site need a
+  # cast if marked [[nodiscard]]; Unit already makes ignoring explicit.
+  - "-modernize-use-nodiscard"
+  # The forwarding helper is core::detail::forward, not std::forward (<utility>
+  # is outside the freestanding subset); the checker only recognizes std.
+  - "-cppcoreguidelines-missing-std-forward"
+  # dreadstd's clang-format (IntegerLiteralSeparator) lowercases the suffixes
+  # itself, so this check and the fmt gate would fight; the formatter wins.
+  - "-readability-uppercase-literal-suffix"
+  # Enumerator widths are chosen by the on-the-wire and register layout, not
+  # by the value set; shrinking Mbuf's Offload to one byte changes the ABI.
+  - "-performance-enum-size"
 WarningsAsErrors: '*'
-HeaderFilterRegex: '(kernel|user)/.*'
+# Our headers, not third-party: every diagnostic under these trees is code we
+# own and must fix. dreadstd lives in include/ (and src/ when a compiled file
+# lands); the kernel's own headers are in-tree. The regex is unanchored on
+# purpose: clang-tidy matches it against absolute paths, and external/ and
+# build/ contain neither tree, so they stay out.
+HeaderFilterRegex: '(dreadstd/(include|src)/|dreados/kernel/)'
 FormatStyle: file
 CheckOptions:
   - key: readability-identifier-naming.NamespaceCase

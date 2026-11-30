@@ -22,11 +22,13 @@
 /// integer and no `operator bool`; the exits are `underlying()`, `any()` and `none()`.
 
 #include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::core
 {
 using dreadstd::core::detail::is_enum_v;
 using dreadstd::core::detail::is_same_v;
+using dreadstd::core::usize;
 using dreadstd::core::detail::is_unsigned_v;
 using dreadstd::core::detail::underlying_type_t;
 /// An enumeration whose enumerators are masks and whose underlying type is unsigned.
@@ -142,7 +144,8 @@ public:
     /// @note The spelling that replaces `set & ~flag`, which cannot exist without an all-mask.
     [[nodiscard]] constexpr auto without(E flag) const noexcept -> Flags
     {
-        return from_bits(static_cast<bits_type>(m_bits & ~static_cast<bits_type>(flag)));
+        return from_bits(static_cast<bits_type>(static_cast<usize>(m_bits) &
+                                                ~static_cast<usize>(static_cast<bits_type>(flag))));
     }
 
     /// @param rhs the set to add
@@ -172,7 +175,7 @@ template<FlagEnum E>
 [[nodiscard]] constexpr auto operator|(Flags<E> lhs, Flags<E> rhs) noexcept -> Flags<E>
 {
     return Flags<E>::from_bits(
-        static_cast<typename Flags<E>::bits_type>(lhs.underlying() | rhs.underlying()));
+        static_cast<Flags<E>::bits_type>(lhs.underlying() | rhs.underlying()));
 }
 
 /// @param lhs the left set
@@ -182,7 +185,7 @@ template<FlagEnum E>
 [[nodiscard]] constexpr auto operator&(Flags<E> lhs, Flags<E> rhs) noexcept -> Flags<E>
 {
     return Flags<E>::from_bits(
-        static_cast<typename Flags<E>::bits_type>(lhs.underlying() & rhs.underlying()));
+        static_cast<Flags<E>::bits_type>(lhs.underlying() & rhs.underlying()));
 }
 
 /// @param lhs the left set
@@ -193,8 +196,8 @@ template<FlagEnum E>
 template<FlagEnum E>
 [[nodiscard]] constexpr auto operator|(Flags<E> lhs, E flag) noexcept -> Flags<E>
 {
-    return Flags<E>::from_bits(static_cast<typename Flags<E>::bits_type>(
-        lhs.underlying() | static_cast<typename Flags<E>::bits_type>(flag)));
+    return Flags<E>::from_bits(static_cast<Flags<E>::bits_type>(
+        lhs.underlying() | static_cast<Flags<E>::bits_type>(flag)));
 }
 
 /// @param flag the enumerator to add
@@ -203,8 +206,8 @@ template<FlagEnum E>
 template<FlagEnum E>
 [[nodiscard]] constexpr auto operator|(E flag, Flags<E> rhs) noexcept -> Flags<E>
 {
-    return Flags<E>::from_bits(static_cast<typename Flags<E>::bits_type>(
-        static_cast<typename Flags<E>::bits_type>(flag) | rhs.underlying()));
+    return Flags<E>::from_bits(static_cast<Flags<E>::bits_type>(
+        static_cast<Flags<E>::bits_type>(flag) | rhs.underlying()));
 }
 
 /// @param lhs the left set
@@ -213,8 +216,8 @@ template<FlagEnum E>
 template<FlagEnum E>
 [[nodiscard]] constexpr auto operator&(Flags<E> lhs, E flag) noexcept -> Flags<E>
 {
-    return Flags<E>::from_bits(static_cast<typename Flags<E>::bits_type>(
-        lhs.underlying() & static_cast<typename Flags<E>::bits_type>(flag)));
+    return Flags<E>::from_bits(static_cast<Flags<E>::bits_type>(
+        lhs.underlying() & static_cast<Flags<E>::bits_type>(flag)));
 }
 
 /// @param lhs the left set

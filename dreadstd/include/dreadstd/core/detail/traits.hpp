@@ -46,7 +46,7 @@ template<typename T> struct RemoveCv<T const volatile>
 };
 
 /// @tparam T the type to strip
-template<typename T> using remove_cv_t = typename RemoveCv<T>::type;
+template<typename T> using remove_cv_t = RemoveCv<T>::type;
 
 /// Removes a reference from a type.
 ///
@@ -69,7 +69,7 @@ template<typename T> struct RemoveReference<T&&>
 };
 
 /// @tparam T the type to strip
-template<typename T> using remove_reference_t = typename RemoveReference<T>::type;
+template<typename T> using remove_reference_t = RemoveReference<T>::type;
 
 /// The table behind `is_integral_v`, consulted with qualifiers already removed.
 ///
@@ -180,5 +180,5 @@ template<typename T> inline constexpr bool is_enum_v{__is_enum(T)};
 /// hard error when the argument is concrete. Inside a template it is a
 /// substitution failure, so `requires { typename underlying_type_t<T>; }` answers
 /// `false` for a non-enum rather than failing to compile.
-template<typename T> using underlying_type_t = typename UnderlyingTypeOf<T, is_enum_v<T>>::type;
+template<typename T> using underlying_type_t = UnderlyingTypeOf<T, is_enum_v<T>>::type;
 }  // namespace dreadstd::core::detail

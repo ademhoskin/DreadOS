@@ -27,6 +27,7 @@
 /// -- only that every accepted value is internally consistent.
 
 #include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/detail/utility.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
@@ -35,6 +36,7 @@
 namespace dreadstd::sync
 {
 using dreadstd::core::detail::remove_cv_t;
+using dreadstd::core::detail::forward;
 using dreadstd::core::detail::remove_reference_t;
 using dreadstd::core::usize;
 using dreadstd::core::Unit;
@@ -107,12 +109,12 @@ public:
         for (;;)
         {
             usize const before{m_sequence.load_acquire()};
-            if ((before & 1) != 0)
+            if ((before & usize{1}) != 0)
             {
                 continue;
             }
 
-            auto value{sampler()};
+            auto value{forward<F>(sampler)()};
             // The fence orders the sampler's loads before the second sample: an
             // acquire load alone would let them move after it.
             atomic_thread_fence(Order::Acquire);
@@ -124,6 +126,6 @@ public:
     }
 
 private:
-    Atomic<usize> m_sequence{};  ///< even when idle, odd while a writer is active
+    Atomic<usize> m_sequence;  ///< even when idle, odd while a writer is active
 };
 }  // namespace dreadstd::sync

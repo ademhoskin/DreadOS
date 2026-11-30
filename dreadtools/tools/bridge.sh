@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copy the dune-built OCaml harness to build/<preset>/dread.
 #
-# build/<preset>/dread is the path every justfile recipe invokes; dune keeps
+# build/<preset>/dread is the path every workflow subcommand invokes; dune keeps
 # its own copies under dreadtools/_build and never writes into build/.
 set -euo pipefail
 
@@ -21,4 +21,6 @@ mkdir -p -- "$root/build/$preset"
 # safe: it is a derived artifact, never a source file.
 cp -f -- "$source" "$target"
 chmod +x -- "$target"
-printf 'bridge: %s\n' "$target"
+# The bridge line goes to stderr: the shim's stdout belongs to the invoked
+# command (status --markdown and friends are consumed as their stdout).
+printf 'bridge: %s\n' "$target" >&2

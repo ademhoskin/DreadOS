@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Boot the {preset} x {variant} matrix and assert each boot's markers.
 #
-# The OCaml harness used to do this; the loop is now a just recipe plus this
+# The OCaml harness used to do this; the loop is now a ./dread subcommand plus this
 # script so the harness keeps only the QEMU-decoding logic that needs it.
 set -euo pipefail
 
@@ -82,7 +82,7 @@ if [[ $plan -eq 1 ]]; then
     exit 0
 fi
 
-[[ -x $dread ]] || die "$dread is not executable (run \`just build-debug\`)"
+[[ -x $dread ]] || die "$dread is not executable (run \`./dread build\`)"
 mkdir -p build/iso
 
 for preset in "${presets[@]}"; do

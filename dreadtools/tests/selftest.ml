@@ -441,7 +441,7 @@ let is_regular path =
 let has_marker_ancestor path =
   let rec walk candidate =
     let marked =
-      is_regular (Filename.concat candidate "justfile")
+      is_regular (Filename.concat candidate "dread")
       && is_regular (Filename.concat candidate "CMakeLists.txt")
     in
     if marked then true
@@ -454,7 +454,7 @@ let has_marker_ancestor path =
 let root_resolution () =
   let base = temp_dir "root" in
   mkdir_p (Filename.concat base "nested/deeper");
-  write_file (Filename.concat base "justfile") "\n";
+  write_file (Filename.concat base "dread") "\n";
   write_file (Filename.concat base "CMakeLists.txt") "\n";
   (match
      Tree.find_root ~start:(Filename.concat base "nested/deeper") ~env_root:""
@@ -513,33 +513,37 @@ let root_resolution () =
 (* Workflows, compile database, tidy probe, format targets, process. *)
 
 let workflow_lint () =
-  let recipes = [ "check"; "test-host" ] in
+  let commands = [ "check"; "test" ] in
   let job =
     "jobs:\n\
     \  gate:\n\
     \    runs-on: self-hosted\n\
     \    timeout-minutes: 45\n\
     \    steps:\n\
-    \      - run: just check\n"
+    \      - run: ./dread check\n"
   in
   check "a complete workflow passes"
-    (Workflows.problems "ci.yml" job recipes = []);
+    (Workflows.problems "ci.yml" job commands = []);
   check "a job without runs-on or a timeout fails"
     (Workflows.problems "ci.yml"
-       "jobs:\n  gate:\n    steps:\n      - run: just check\n" recipes
+       "jobs:\n  gate:\n    steps:\n      - run: ./dread check\n" commands
     <> []);
   let unknown =
-    Workflows.problems "ci.yml" (job ^ "      - run: just dropped\n") recipes
+    Workflows.problems "ci.yml"
+      (job ^ "      - run: ./dread dropped\n")
+      commands
   in
-  equal_int "a recipe the justfile dropped fails" 1 (List.length unknown);
-  check "the dropped recipe is named"
+  equal_int "an unknown subcommand fails" 1 (List.length unknown);
+  check "the unknown subcommand is named"
     (match unknown with
     | first :: _ -> Text.contains first "dropped"
     | [] -> false);
-  check "a mention of the justfile is not a recipe call"
+  check "a subcommand with no token is not a call"
+    (Workflows.problems "ci.yml" (job ^ "      - run: ./dread\n") commands = []);
+  check "a mention in a comment is not a call"
     (Workflows.problems "ci.yml"
-       (job ^ "# see the justfile for the recipes\n")
-       recipes
+       (job ^ "# run ./dread check locally\n")
+       commands
     = [])
 
 let compile_database () =
@@ -1273,7 +1277,7 @@ void* p{static_cast<void*>(0)};
     | _ -> false);
   let root = temp_dir "style-exit" in
   mkdir_p (Filename.concat root "dreadstd");
-  write_file (Filename.concat root "justfile") "\n";
+  write_file (Filename.concat root "dread") "\n";
   write_file (Filename.concat root "CMakeLists.txt") "\n";
   let source = Filename.concat root "dreadstd/a.cpp" in
   write_file source
@@ -1365,7 +1369,7 @@ let write_all descriptor bytes =
 
 let in_temp_root config_text thunk =
   let root = temp_dir "yaml" in
-  write_file (Filename.concat root "justfile") "\n";
+  write_file (Filename.concat root "dread") "\n";
   write_file (Filename.concat root "CMakeLists.txt") "\n";
   write_file (Filename.concat root "dread.yaml") config_text;
   let read_fd, write_fd = Unix.pipe () in
@@ -2007,7 +2011,7 @@ let repro_root name =
   mkdir_p (Filename.concat root "dreados/tests/budgets");
   mkdir_p (Filename.concat root "build/gates");
   write_file (Filename.concat root "dreados/tests/budgets/one.txt") "a = 1\n";
-  write_file (Filename.concat root "justfile") "\n";
+  write_file (Filename.concat root "dread") "\n";
   write_file (Filename.concat root "CMakeLists.txt") "\n";
   root
 
@@ -2257,6 +2261,70 @@ let text_checks () =
     | _ -> false);
   remove_tree root
 
+let umbrella_checks () =
+  (* Determinism: the same table renders the same bytes, twice. *)
+  let once =
+    List.map (fun emitter -> emitter.Umbrella.render ()) Umbrella.emitters
+  in
+  check "the umbrella render is deterministic"
+    (List.map (fun emitter -> emitter.Umbrella.render ()) Umbrella.emitters
+    = once);
+  List.iter
+    (fun text ->
+      check "the render ends with one LF"
+        (String.length text > 1
+        && text.[String.length text - 1] = '\n'
+        && text.[String.length text - 2] <> '\n'))
+    once;
+  List.iter
+    (fun emitter ->
+      let text = emitter.Umbrella.render () in
+      let head = Umbrella.banner emitter.Umbrella.relative_path in
+      equal_string
+        (emitter.Umbrella.name ^ " starts with the banner")
+        head
+        (String.sub text 0 (String.length head)))
+    Umbrella.emitters;
+  check "every emitter names its own tree"
+    (List.for_all2
+       (fun emitter path -> Text.contains emitter.Umbrella.relative_path path)
+       Umbrella.emitters
+       [
+         "dreados/tests/umbrella/umbrella_host.cpp";
+         "dreados/tests/umbrella/umbrella_kernel.cpp";
+       ]);
+  List.iter
+    (fun header ->
+      check
+        ("the umbrella includes " ^ header)
+        (List.for_all
+           (fun text -> Text.contains text ("#include <" ^ header ^ ">"))
+           once))
+    [
+      "dreadstd/txt/format.hpp";
+      "dreadstd/mm/mempool.hpp";
+      "dreadstd/sync/irq.hpp";
+      "dreadstd/net/endpoint.hpp";
+    ];
+  check "the umbrella instantiates the main templates"
+    (List.for_all
+       (fun text ->
+         Text.contains text "core::sort"
+         && Text.contains text "namespace dreadstd"
+         && Text.contains text "instantiate"
+         && List.for_all
+              (fun line ->
+                (not (Text.contains line "dreadstd::"))
+                || String.starts_with ~prefix:"namespace" (String.trim line))
+              (Text.lines text))
+       once);
+  check "no render embeds an absolute path"
+    (not
+       (List.exists
+          (fun text ->
+            Text.contains text "/home/" || Text.contains text "/nix/store/")
+          once))
+
 let unit_suites =
   [
     ("exit_codes", exit_codes);
@@ -2279,6 +2347,7 @@ let unit_suites =
     ("shell_helpers", shell_helpers);
     ("text", text_checks);
     ("bootgen", bootgen_checks);
+    ("umbrella", umbrella_checks);
   ]
 
 let run dispatch _arguments =
@@ -2300,9 +2369,9 @@ let run dispatch _arguments =
   let unit_total = !checks in
   (* The unit suites' check count is asserted below; bump it whenever a suite
      grows, which is exactly the gate the C++ port used. *)
-  if unit_total <> 279 then
+  if unit_total <> 292 then
     fail "unit check count"
-      (Printf.sprintf "expected 279, got %d (yaml_config %d)" unit_total
+      (Printf.sprintf "expected 292, got %d (yaml_config %d)" unit_total
          yaml_checks);
   (try golden dispatch run_self ()
    with exn -> fail "golden" ("crashed: " ^ Printexc.to_string exn));

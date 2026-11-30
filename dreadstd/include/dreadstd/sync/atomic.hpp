@@ -41,7 +41,7 @@ enum class Order : u8
     Acquire,  ///< no later access moves before this load
     Release,  ///< no earlier access moves after this store
     AcqRel,   ///< both, for a read-modify-write
-    SeqCst    ///< a single total order across all such operations
+    SeqCst,   ///< a single total order across all such operations
 };
 
 namespace detail

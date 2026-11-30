@@ -208,7 +208,7 @@ public:
         usize const start{head & m_mask};
         usize const first{m_capacity - start};
         usize const count{space < first ? space : first};
-        return Span<u8>(m_buffer.data() + start, count);
+        return {m_buffer.data() + start, count};
     }
 
     /// Publishes the first `count` bytes of the last `writable_span`.
@@ -249,7 +249,7 @@ public:
         usize const start{tail & m_mask};
         usize const first{m_capacity - start};
         usize const count{available < first ? available : first};
-        return Span<u8>(m_buffer.data() + start, count);
+        return {m_buffer.data() + start, count};
     }
 
     /// Frees the first `count` bytes of the last `readable_span`.
@@ -301,6 +301,6 @@ private:
 // sizeof needs the class complete, so the layout claim lives here: buffer,
 // capacity, mask, then the two indices. Reordering members is otherwise
 // invisible to every test.
-static_assert(sizeof(RingBuffer) == sizeof(Span<u8>) + 4 * sizeof(usize),
+static_assert(sizeof(RingBuffer) == sizeof(Span<u8>) + (4 * sizeof(usize)),
               "layout: buffer, capacity, mask, then the two indices");
 }  // namespace dreadstd::core

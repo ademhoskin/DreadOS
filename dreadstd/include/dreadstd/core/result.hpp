@@ -29,18 +29,20 @@
 
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/detail/utility.hpp>
 #include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
 
 namespace dreadstd::core
 {
 using dreadstd::core::detail::is_default_constructible_v;
+using dreadstd::core::detail::forward;
 using dreadstd::core::detail::is_trivially_copyable_v;
 /// Which arm of a `Result` is live.
 enum class ResultState : u8
 {
-    Ok,  ///< the value arm is live
-    Err  ///< the error arm is live
+    Ok,   ///< the value arm is live
+    Err,  ///< the error arm is live
 };
 
 /// A type this library can store inertly: built without lifetime management and copied as bytes.
@@ -203,10 +205,10 @@ public:
     /// constant expression, which is why both exist.
     template<typename F> [[nodiscard]] constexpr auto and_then(F&& f) const noexcept
     {
-        using Next = decltype(f(m_stored.value));
+        using Next = decltype(forward<F>(f)(m_stored.value));
         if (has_value())
         {
-            return static_cast<Next>(f(m_stored.value));
+            return static_cast<Next>(forward<F>(f)(m_stored.value));
         }
         return Next::err(m_stored.error);
     }
@@ -218,10 +220,10 @@ public:
     /// @return a result holding `f(value())`, or this result's error
     template<typename F> [[nodiscard]] constexpr auto transform(F&& f) const noexcept
     {
-        using Next = decltype(f(m_stored.value));
+        using Next = decltype(forward<F>(f)(m_stored.value));
         if (has_value())
         {
-            return Result<Next, E>{static_cast<Next>(f(m_stored.value))};
+            return Result<Next, E>{static_cast<Next>(forward<F>(f)(m_stored.value))};
         }
         return Result<Next, E>::err(m_stored.error);
     }
@@ -237,7 +239,8 @@ private:
     /// @post the stored state is `Err` and the error arm is live
     /// @note The `ErrorTag` parameter is unnamed on purpose: it exists only to select this
     /// overload, and naming it would trip `-Wunused-parameter`.
-    constexpr Result(E error, ErrorTag) noexcept : m_stored{T{}, error, ResultState::Err}
+    constexpr Result(E error, [[maybe_unused]] ErrorTag tag) noexcept
+        : m_stored{T{}, error, ResultState::Err}
     {
     }
 

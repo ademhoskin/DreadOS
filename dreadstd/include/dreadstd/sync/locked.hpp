@@ -145,7 +145,8 @@ public:
         /// @pre the calling thread holds `owner.m_lock`
         /// @note The unnamed `AdoptTag` disambiguates this from the locking
         /// constructor.
-        Guard(Locked& owner, AdoptTag) noexcept __attribute__((acquire_capability(owner)))
+        Guard(Locked& owner, [[maybe_unused]] AdoptTag tag) noexcept
+            __attribute__((acquire_capability(owner)))
             : m_owner{&owner}
         {
         }
@@ -170,7 +171,7 @@ public:
     /// @post the value is `T{}` and the lock is free
     constexpr Locked() noexcept
         requires is_default_constructible_v<T>
-        : m_lock{}, m_value{}
+        : m_value{}
     {
     }
 
@@ -178,7 +179,7 @@ public:
     ///
     /// @param value the initial value, moved in
     /// @post the value equals the argument and the lock is free
-    explicit constexpr Locked(T value) noexcept : m_lock{}, m_value{move(value)}
+    explicit constexpr Locked(T value) noexcept : m_value{move(value)}
     {
     }
 

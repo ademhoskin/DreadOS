@@ -48,8 +48,8 @@ using dreadstd::core::Unit;
 /// Why `Arena::alloc` returned nothing.
 enum class ArenaError : u8
 {
-    Exhausted,        ///< the request, padding included, does not fit in what is left
-    InvalidAlignment  ///< the requested alignment is zero or not a power of two
+    Exhausted,         ///< the request, padding included, does not fit in what is left
+    InvalidAlignment,  ///< the requested alignment is zero or not a power of two
 };
 
 /// A bump allocator over a caller-supplied byte range.

@@ -1,12 +1,38 @@
 let usage =
   {|dread <command> [flags]
 
+workflow subcommands (the ./dread entry point):
+check        the commit gate: fmt-check, style, tidy, budgets, harness, host,
+             kernel, lint, lint-workflows, gen --check
+check-full   check plus the qemu, shape and uapi tiers
+check-strict check-full, then every tier must have proved its claim
+test <tier>  one gate tier, default host: harness budgets host kernel qemu
+             shape uapi kvm dreadstd boot
+bench <name> shape uapi latency uapi-bench tsc
+fmt          dune fmt + fmt.sh --write
+fmt-check    fmt.sh --check + dune build @fmt
+lint         dreadtools @all @fmt + lint.sh
+lint-workflows
+style
+tidy
+gen          bootgen --write; `./dread gen --check` is bootgen --check
+iso          release vmlinux + mkiso
+run          build + iso + qemu --interactive
+build        cmake --preset debug, dune build @all, bridge
+clean        rm -rf build
+status       the gate table
+status-md    the gate table as Markdown
+mutate [config]  mutation lane, default mull.yaml
+mutate-full      mutation lane, mull-full.yaml
+
+harness-side commands (used by CI and the workflow subcommands):
 gates      status [--markdown] [--strict]
 gates      require <tier>
 gates      run <tier> [--strict] -- <command...>
 budgets    [--check]
 workflows
 tidy       [--compile-commands <path>] [--jobs N]
+tidy-umbrella [--write|--check]
 bootgen    [--write|--check]
 style
 qemu       --iso <path> [--expect <marker>]... [--forbid <marker>]... [--exit-code N|--any-exit]
@@ -39,6 +65,7 @@ let rec dispatch argv =
         print_endline usage;
         Error.to_int Error.Pass
       end
+      else if List.mem command Flow.subcommands then Flow.command argv
       else if command = "qemu" then Qemu.command rest
       else if command = "bench" then Bench.command rest
       else if command = "netsock" then Netsock.command rest
@@ -46,6 +73,7 @@ let rec dispatch argv =
       else if command = "budgets" then Budgets.command rest
       else if command = "workflows" then Workflows.command rest
       else if command = "tidy" then Tidy.command rest
+      else if command = "tidy-umbrella" then Umbrella.command rest
       else if command = "style" then Style.command rest
       else if command = "bootgen" then Bootgen.command rest
       else if command = "selftest" then Selftest.run dispatch rest

@@ -23,7 +23,7 @@ template<Integer T> [[nodiscard]] constexpr auto max_value() noexcept -> T
     else
     {
         // Every signed type here is at most 64 bits, so the u64 shift is exact.
-        return u64{(u64{1} << (sizeof(T) * 8 - 1)) - 1};
+        return (u64{1} << ((sizeof(T) * 8) - 1)) - 1;
     }
 }
 

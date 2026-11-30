@@ -33,7 +33,7 @@ let find_root ~start ~env_root =
     in
     let rec walk candidate =
       if
-        is_regular (Filename.concat candidate "justfile")
+        is_regular (Filename.concat candidate "dread")
         && is_regular (Filename.concat candidate "CMakeLists.txt")
       then Some candidate
       else
@@ -57,8 +57,8 @@ let root_cell =
      | None ->
          raise
            (Error.missing
-              "cannot find the repository root: no ancestor has both justfile \
-               and CMakeLists.txt, and DREAD_ROOT is unset"))
+              "cannot find the repository root: no ancestor has both dread and \
+               CMakeLists.txt, and DREAD_ROOT is unset"))
 
 let root () = Lazy.force root_cell
 

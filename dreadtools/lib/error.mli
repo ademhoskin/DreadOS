@@ -1,6 +1,6 @@
 (** Exit codes and the one exception that carries them.
 
-    The exit code is the whole contract a justfile recipe sees: a gate that
+    The exit code is the whole contract a workflow subcommand sees: a gate that
     skipped is a success, a gate that disproved its claim is not, and a missing
     prerequisite is told apart from a broken invocation (EX_CONFIG). *)
 

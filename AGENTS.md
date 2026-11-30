@@ -55,17 +55,21 @@ If the user is implementing, do not implement in parallel.
 
 ## Gates
 
-Intended names; `just check` depends on all of them except the nightly lanes.
+Intended names; `./dread check` depends on all of them except the nightly lanes.
 
 ```sh
-just check          # host tests, fmt, tidy, kernel-flag compile, nm -u, no ctors
-just test-host      # native tests for arch-free code, seconds
-just test-qemu      # boot matrix, debug + release, serial assertions
-just test-shape     # -icount forwarding budget, deterministic
-just bench-latency  # wakeup jitter and forward rate; KVM nightlies
-just iso            # Limine hybrid ISO
-just run            # QEMU with the ISO, local loop
+./dread check        # host tests, fmt, tidy, kernel-flag compile, nm -u, no ctors
+./dread test host    # native tests for arch-free code, seconds
+./dread test qemu    # boot matrix, debug + release, serial assertions
+./dread test shape   # -icount forwarding budget, deterministic
+./dread bench latency  # wakeup jitter and forward rate; KVM nightlies
+./dread iso          # Limine hybrid ISO
+./dread run          # QEMU with the ISO, local loop
 ```
+
+`./dread` is the only workflow entry point; it enters the devshell itself when
+the OCaml toolchain is missing and builds the harness on first use.
+`./dread --help` lists every subcommand.
 
 A claim without a gate is a comment. Budgets are numbers in
 `dreados/tests/budgets/*.txt`, never adjectives.
@@ -116,14 +120,14 @@ apply to it.
 - OCaml 5.4.1, built with dune from `dreadtools/`. Libraries come from the pinned
   devshell; there is no opam and no vendored OCaml dependency.
 - `ocamlformat` is mandatory and pinned by `dreadtools/.ocamlformat`;
-  `dune build @fmt` is part of `just fmt-check`.
+  `dune build @fmt` is part of `./dread fmt-check`.
 - The binary contract is unchanged: dune builds
   `dreadtools/_build/default/bin/dread.exe`, `dreadtools/tools/bridge.sh <preset>`
   installs it at `build/<preset>/dread`, and the exit codes stay `0` pass
   (including `SKIP`), `1` fail, `2` usage, `78` missing prerequisite.
 - `compile_commands.json` omits the include directories the nix cc-wrapper
   injects, so `clang-tidy` is not wrapped and the harness probes the compiler's
-  own search list. That probe needs the devshell, which is why `just tidy` runs
+  own search list. That probe needs the devshell, which is why `./dread tidy` runs
   under `nix develop`.
 
 ## Where things live

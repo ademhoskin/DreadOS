@@ -33,7 +33,7 @@ namespace dreadstd::core
 /// Why a `Bitmap` query found no bit.
 enum class BitmapError : u8
 {
-    NotFound  ///< every bit in the range is clear
+    NotFound,  ///< every bit in the range is clear
 };
 
 /// A set of `N` bits, in 64-bit words.
@@ -104,8 +104,9 @@ public:
             if (bits != u64{})
             {
                 usize const offset{
-                    static_cast<usize>(__builtin_ctzll(static_cast<unsigned long long>(bits)))};
-                return Result<usize, BitmapError>::ok(word * k_word_bits + offset);
+                    static_cast<usize>(__builtin_ctzll(static_cast<unsigned long long>(bits))),
+                };
+                return Result<usize, BitmapError>::ok((word * k_word_bits) + offset);
             }
         }
         return Result<usize, BitmapError>::err(BitmapError::NotFound);

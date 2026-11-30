@@ -77,6 +77,6 @@ template<typename T> struct Padded
     /// aggregate shape: never read or written. Its size is zero when `T` is
     /// already a whole number of lines.
     [[no_unique_address]]
-    detail::LinePadding<(CACHE_LINE - sizeof(T) % CACHE_LINE) % CACHE_LINE> padding{};
+    detail::LinePadding<(CACHE_LINE - (sizeof(T) % CACHE_LINE)) % CACHE_LINE> padding{};
 };
 }  // namespace dreadstd::core

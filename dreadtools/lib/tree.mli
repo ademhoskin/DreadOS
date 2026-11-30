@@ -7,7 +7,7 @@
 
 val root : unit -> string
 (** [$DREAD_ROOT] when set, else the first ancestor of the working directory
-    that holds both a [justfile] and a [CMakeLists.txt]. Resolved once. Raises
+    that holds both a [dread] shim and a [CMakeLists.txt]. Resolved once. Raises
     [Error.Tool_error] with {!Error.Missing} when neither exists. *)
 
 val files : unit -> string list

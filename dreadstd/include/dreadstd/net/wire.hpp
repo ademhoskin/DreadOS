@@ -78,7 +78,7 @@ enum class WireError : u8
     Truncated,   ///< decode: the buffer ended before the field did; nothing was consumed
     BadMagic,    ///< decode: the frame does not start with `WIRE_MAGIC`
     BadVersion,  ///< decode: the frame's version byte is not `WIRE_VERSION`
-    TooLong  ///< encode: the value does not fit the writer's buffer, or the destination is short
+    TooLong,  ///< encode: the value does not fit the writer's buffer, or the destination is short
 };
 
 /// An integer `wire` encodes: a fixed width of 1, 2, 4 or 8 bytes.
@@ -143,8 +143,7 @@ public:
     [[nodiscard]] constexpr auto put_string(Span<char const> text) noexcept
         -> Result<Unit, WireError>
     {
-        if (text.size() > usize{0xFFFF'FFFFu} ||
-            remaining() < sizeof(u32) + text.size())
+        if (text.size() > usize{0xFFFF'FFFFu} || remaining() < sizeof(u32) + text.size())
         {
             return Result<Unit, WireError>::err(WireError::TooLong);
         }
@@ -167,7 +166,7 @@ public:
     /// @return the bytes written so far, the prefix of the buffer to transmit
     [[nodiscard]] constexpr auto written() const noexcept -> Span<u8 const>
     {
-        return Span<u8 const>(m_buffer.data(), m_used);
+        return {m_buffer.data(), m_used};
     }
 
     /// @return the number of bytes still unused

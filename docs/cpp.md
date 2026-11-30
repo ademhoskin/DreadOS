@@ -1,14 +1,14 @@
 # C++ conventions
 
 This consolidates rules already in force. "Gate" means a recorded, machine-checked
-result (`just status` is the only status source). "Review" means a human or agent
+result (`./dread status` is the only status source). "Review" means a human or agent
 catches it; there is no gate. Nothing here invents a gate.
 
 ## Freestanding
 
 The kernel is freestanding: no libc, no C++ standard library, no exceptions, no
 RTTI, no TLS, no global constructors. Every kernel TU compiles with
-(`dreados/CMakeLists.txt`, gate: `just test-kernel`):
+(`dreados/CMakeLists.txt`, gate: `./dread test kernel`):
 
 ```
 -ffreestanding -fno-exceptions -fno-rtti -fno-threadsafe-statics
@@ -27,7 +27,7 @@ TU compiles with `-fno-builtin` or a naive memcpy optimises into a call to itsel
 
 `arch/x86_64/` is the only place with inline assembly, MSRs, port I/O and control
 registers. Everything else must also compile hosted and carry a host test
-(gate: `just test-host`).
+(gate: `./dread test host`).
 
 ## Naming and formatting
 
@@ -40,7 +40,7 @@ registers. Everything else must also compile hosted and carry a host test
 | namespace-scope `constexpr` | `SCREAMING_SNAKE_CASE` | `COM1_BASE_ADDRESS` |
 | namespaces | `dread::...` closed with `}  // namespace dread` | |
 
-Enforced by clang-tidy naming checks inside `just tidy` and `just check`. Public
+Enforced by clang-tidy naming checks inside `./dread tidy` and `./dread check`. Public
 members of an aggregate take no prefix: a config struct has no invariant to
 protect.
 
@@ -55,7 +55,7 @@ Port port{.address = COM1_BASE_ADDRESS};  // aggregates name their fields,
 The `=` forms that are not declarations keep the sign: assignments, compound
 assignment, `= default`, `= delete`, `= 0`, aliases, enumerators and default
 arguments. Namespace alias declarations (`namespace x = y;`) are not variable
-declarations and keep `=`; the scanner excludes them. Gate: `just style` flags
+declarations and keep `=`; the scanner excludes them. Gate: `./dread style` flags
 `T x = v;` in every `.cpp` and `.hpp`
 (headers included for this rule only), and clang-tidy requires designated
 initializers for aggregates.
@@ -63,12 +63,12 @@ initializers for aggregates.
 Headers never write `using`, not even scoped ones: every includer must see the
 same file, so headers spell names fully qualified. In `.cpp` files a `using`
 declaration sits at the narrowest scope covering all its uses, sorted
-case-insensitively. `using namespace` is never allowed. Gate: `just style`
+case-insensitively. `using namespace` is never allowed. Gate: `./dread style`
 enforces the using rules over `.cpp` files only (the scanner's `in_scope`
 accepts `.hpp` findings only for the copy-init rule), so a `using` in a header
 is caught by review, not by the gate.
 
-100 columns, Allman braces, pointers left (`u8* p`). Gate: `just fmt-check`
+100 columns, Allman braces, pointers left (`u8* p`). Gate: `./dread fmt-check`
 (clang-format).
 
 Comments: minimize; a comment earns its place or it does not exist. Comment the
@@ -132,7 +132,7 @@ implicit narrowing to be explicit, so the cast keyword is the review surface.
 `reinterpret_cast` is for MMIO windows, descriptor rings, frame headers and
 register overlays, and for the implementation of `byte_cast`: the places where
 the underlying object really is a byte buffer. It has no type checking, so it
-is gated: `just style` flags `reinterpret_cast<` on every site outside the
+is gated: `./dread style` flags `reinterpret_cast<` on every site outside the
 allowlist `dreadstd/include/dreadstd/core/byte_cast.hpp`,
 `dreados/kernel/arch/x86_64/`, `dreadstd/tests/`, `dreados/tests/` and
 `dreadstd/bench/` (gate, not review). clang-tidy's `pro-type-reinterpret-cast`
@@ -170,7 +170,7 @@ Atomics live in `dreadstd/sync/atomic.hpp` and are built on compiler builtins,
 not `<atomic>`. Lock freedom is asserted for the widths a kernel puts in an
 atomic, so no libatomic call can appear. Atomic operations are not `constexpr`;
 a `static_assert` cannot read one. Memory ordering is explicit at each call
-(`Order`), never the default. Gate: `just test-host` runs `test_atomic.cpp`,
+(`Order`), never the default. Gate: `./dread test host` runs `test_atomic.cpp`,
 `tsan_sync.cpp` and the codegen probes.
 
 ## Datapath rules
@@ -179,7 +179,7 @@ The datapath runs on an isolated CPU that takes no tick, no IPI and no interrupt
 It never allocates, never takes a `Mutex`, never faults, never formats, and makes
 no syscalls. A `Spinlock` section is bounded and contains no calls except leaf
 helpers. A per-CPU pointer is only valid inside a `preempt_guard`. Review plus
-the latency gates (`just bench-latency`, budgets under `dreados/tests/budgets/`);
+the latency gates (`./dread bench latency`, budgets under `dreados/tests/budgets/`);
 a budget row is a number, never an adjective.
 
 ## Headers and TUs
@@ -190,25 +190,25 @@ a budget row is a number, never an adjective.
 Every arch-free source compiles hosted. `HeaderFilterRegex: '(kernel|user)/.*'`
 scopes clang-tidy to the kernel's own headers. No `NOLINT`, ever; a wrong check
 is excluded in `.clang-tidy` with the reason above the exclusion. Gate:
-`just tidy` (under `nix develop`).
+`./dread tidy` (under `nix develop`).
 
 ## Tests and how to run them
 
 | Tier | What | Command |
 | --- | --- | --- |
-| host | arch-free code, native doctest, ASan/UBan option | `just test-host` |
-| kernel-flag compile | every kernel TU with the flag set, `nm -u` empty, no ctors | `just test-kernel` |
-| QEMU | boot matrix, debug + release, serial assertions | `just test-qemu` |
-| shape | `-icount` forwarding budget, deterministic | `just test-shape` |
-| uapi | the user-facing contract tier | `just test-uapi` |
-| latency | wakeup jitter, forward rate (KVM) | `just bench-latency` |
+| host | arch-free code, native doctest, ASan/UBan option | `./dread test host` |
+| kernel-flag compile | every kernel TU with the flag set, `nm -u` empty, no ctors | `./dread test kernel` |
+| QEMU | boot matrix, debug + release, serial assertions | `./dread test qemu` |
+| shape | `-icount` forwarding budget, deterministic | `./dread test shape` |
+| uapi | the user-facing contract tier | `./dread test uapi` |
+| latency | wakeup jitter, forward rate (KVM) | `./dread bench latency` |
 
-Inside `just check`: `fmt-check`, `style`, `tidy`, `budgets`, `test-harness`,
-`test-host`, `test-kernel`, `lint-dreadtools`, `lint-workflows`,
-`bootgen-check`. `just check-full` adds `test-qemu`, `test-shape` and
-`test-uapi`; `just check-strict` requires every tier to have proved its claim,
-not skipped it. `bench-latency` and `bench-uapi` are standalone tiers outside
-both. `just status` is authoritative. Tests are written from the spec before
+Inside `./dread check`: `fmt-check`, `style`, `tidy`, `budgets`, `harness`,
+`host`, `kernel`, `lint`, `lint-workflows` and `bootgen --check`. `./dread
+check-full` adds `test qemu`, `test shape` and `test uapi`; `./dread
+check-strict` requires every tier to have proved its claim, not skipped it.
+`bench latency` and `bench uapi-bench` are standalone tiers outside both.
+`./dread status` is authoritative. Tests are written from the spec before
 the implementation (TDD), and death tests fork and die by signal
 (`DOCTEST_CONFIG_NO_POSIX_SIGNALS`), so do not run them under a debugger's
 signal interception.

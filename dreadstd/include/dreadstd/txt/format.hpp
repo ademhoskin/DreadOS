@@ -74,7 +74,7 @@ concept Sink =
 struct NullSink
 {
     /// Discards the bytes it is given.
-    constexpr auto write(StrView) const noexcept -> Unit
+    static constexpr auto write([[maybe_unused]] StrView text) noexcept -> Unit
     {
         return Unit{};
     }
@@ -111,7 +111,9 @@ template<Integer T>
 constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length, T value) noexcept
     -> void
 {
-    bool negative{false};
+    // The sign is a constant: an unsigned instantiation discards the comparison, so the
+    // ternary below keeps exactly one live arm.
+    bool const negative{!is_unsigned_v<T> && value < T{}};
     u64 magnitude{};
     if constexpr (is_unsigned_v<T>)
     {
@@ -119,7 +121,6 @@ constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length, T
     }
     else
     {
-        negative  = value < T{};
         magnitude = negative ? (~static_cast<u64>(value) + 1u) : static_cast<u64>(value);
     }
 
@@ -185,7 +186,7 @@ constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length, T
 {
     StrView const word{
         value ? StrView{ "true", usize{4}}
-          : StrView{"false", usize{5}}
+          : StrView{"false", usize{5}},
     };
     usize const position{static_cast<usize>(length)};
     Span<char> const out{buffer.data(), ARGUMENT_BUFFER_SIZE};

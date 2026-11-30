@@ -21,7 +21,7 @@ namespace dreadstd::core
 /// Why `checked_nonzero` failed.
 enum class NonZeroError : u8
 {
-    Zero  ///< the value was zero, which the type cannot represent
+    Zero,  ///< the value was zero, which the type cannot represent
 };
 
 /// @tparam T an integer type

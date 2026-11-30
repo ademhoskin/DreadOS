@@ -78,7 +78,9 @@
                   sed -n '/^#include <...> search starts here:/,/^End of search list./p' |
                   sed '1d;$d;s/^ *//' | paste -sd: -
               )"
-              echo "dread: $(clang --version | head -n1)"
+              # stderr: a command run through `nix develop --command` (the
+              # ./dread shim) consumes stdout, e.g. status --markdown.
+              echo "dread: $(clang --version | head -n1)" >&2
             '';
           };
 

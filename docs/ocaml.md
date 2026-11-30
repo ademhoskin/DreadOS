@@ -10,7 +10,7 @@ dependency**. If a feature seems to need a library the devshell does not pin,
 that is a design question, not an `opam install`.
 
 `ocamlformat` is mandatory and pinned by `dreadtools/.ocamlformat` (currently
-`version=0.29.0`). `dune build @fmt` runs inside `just fmt-check`. Never format
+`version=0.29.0`). `dune build @fmt` runs inside `./dread fmt-check`. Never format
 by hand.
 
 ## Doc comments

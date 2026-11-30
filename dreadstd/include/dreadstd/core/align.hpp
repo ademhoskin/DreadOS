@@ -55,8 +55,7 @@ template<usize A, UnsignedInteger T> [[nodiscard]] constexpr auto align_up(T val
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
     static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
                   "A - 1 must fit in T, or the mask truncates and every result is wrong");
-    constexpr T mask{static_cast<T>(A - 1)};
-    return static_cast<T>((value + mask) & static_cast<T>(~mask));
+    return static_cast<T>((static_cast<usize>(value) + A - 1) & ~(A - 1));
 }
 
 /// Rounds `value` down to the previous multiple of `A`.
@@ -71,8 +70,7 @@ template<usize A, UnsignedInteger T> [[nodiscard]] constexpr auto align_down(T v
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
     static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
                   "A - 1 must fit in T, or the mask truncates and every result is wrong");
-    constexpr T mask{static_cast<T>(A - 1)};
-    return static_cast<T>(value & static_cast<T>(~mask));
+    return static_cast<T>(static_cast<usize>(value) & ~(A - 1));
 }
 
 /// @tparam A the alignment; a nonzero power of two, checked at compile time
@@ -85,8 +83,7 @@ template<usize A, UnsignedInteger T>
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
     static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
                   "A - 1 must fit in T, or the mask truncates and every result is wrong");
-    constexpr T mask{static_cast<T>(A - 1)};
-    return static_cast<T>(value & mask) == T{};
+    return (static_cast<usize>(value) & (A - 1)) == 0;
 }
 
 /// @param value the value to measure
@@ -96,7 +93,7 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto bit_width(T value) noex
     T width{};
     while (value != T{})
     {
-        value = static_cast<T>(value >> 1);
+        value = static_cast<T>(value >> T{1});
         width = static_cast<T>(width + 1);
     }
     return width;
@@ -136,9 +133,8 @@ template<usize A, UnsignedInteger T>
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
     static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
                   "A - 1 must fit in T, or the mask truncates and every result is wrong");
-    constexpr T mask{static_cast<T>(A - 1)};
     constexpr T max{static_cast<T>(~T{})};
-    if (value > static_cast<T>(max - mask))
+    if (value > static_cast<T>(max - static_cast<T>(A - 1)))
     {
         return Result<T, ArithmeticError>::err(ArithmeticError::Overflow);
     }

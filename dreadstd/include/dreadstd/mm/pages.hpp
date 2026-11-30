@@ -63,8 +63,8 @@ inline constexpr usize PAGE_SIZE{4096};
 /// Why `PageSource::alloc_pages` returned nothing.
 enum class PageError : u8
 {
-    OutOfMemory,  ///< no run of that many contiguous frames is free
-    InvalidCount  ///< the count is zero, or its size in bytes is not representable
+    OutOfMemory,   ///< no run of that many contiguous frames is free
+    InvalidCount,  ///< the count is zero, or its size in bytes is not representable
 };
 
 /// A physical frame allocator: `count` contiguous, zeroed, `PAGE_SIZE` frames.

@@ -23,14 +23,14 @@ val merge : (string * string list) list -> (string * string) list
     requested. *)
 
 val command : string list -> int
-(** [tidy [--compile-commands <path>]... [--jobs N]]. The flag repeats and the
-    databases are linted as one deduplicated set of units; with no flag the
-    single [build/debug/compile_commands.json] is used. A database that is
-    absent contributes nothing, and if every requested database is absent the
-    gate SKIPs. Each unit is linted with [-p] set to its own database directory.
-    A diagnostic whose file sits under a directory the unit marks [-isystem] is
-    third-party code and does not fail the unit, even when a macro expansion
-    makes clang-tidy report it inside that header. Units run in a bounded pool
-    of at most [N] children (default: the hardware thread count), each with its
-    own captured pipe; the findings are still printed in database order, so the
-    output does not depend on completion order. *)
+(** [tidy [--compile-commands <path>]... [--jobs N] [--verbose]]. The flag
+    repeats and the databases are linted as one deduplicated set of units; with
+    no flag the single [build/debug/compile_commands.json] is used. A database
+    that is absent contributes nothing, and if every requested database is
+    absent the gate SKIPs. Each unit is linted with [-p] set to its own database
+    directory. A diagnostic whose file sits under a directory the unit marks
+    [-isystem] is third-party code and does not fail the unit, even when a macro
+    expansion makes clang-tidy report it inside that header. Units run in a
+    bounded pool of at most [N] children (default: the hardware thread count),
+    each with its own captured pipe; the findings are still printed in database
+    order, so the output does not depend on completion order. *)

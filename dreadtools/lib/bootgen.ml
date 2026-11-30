@@ -409,11 +409,7 @@ let rec mkdir_p path =
     try Unix.mkdir path 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ()
   end
 
-let root () =
-  match Sys.getenv_opt "DREAD_ROOT" with
-  | Some root when root <> "" -> root
-  | _ -> Sys.getcwd ()
-
+let root () = Tree.root ()
 let path relative = Filename.concat (root ()) relative
 
 let write () =

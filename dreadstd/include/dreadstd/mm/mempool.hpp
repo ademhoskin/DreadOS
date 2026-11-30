@@ -64,7 +64,7 @@ using dreadstd::core::Unit;
 /// Why `Mempool::get` returned nothing.
 enum class MempoolError : u8
 {
-    Exhausted  ///< the cache is empty and the backing had nothing to refill it with
+    Exhausted,  ///< the cache is empty and the backing had nothing to refill it with
 };
 
 /// The shape a mempool's backing store must have: a free list of `T`.

@@ -32,7 +32,7 @@ namespace dreadstd::core
 /// Why `NonNull::from` failed.
 enum class NullError : u8
 {
-    Null  ///< the pointer was null, which the type cannot represent
+    Null,  ///< the pointer was null, which the type cannot represent
 };
 
 /// A pointer that is never null.

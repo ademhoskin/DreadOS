@@ -37,7 +37,7 @@ using dreadstd::core::detail::is_unsigned_v;
 /// case that cannot occur.
 enum class ArithmeticError : u8
 {
-    Overflow  ///< the exact result is outside the range of `T`
+    Overflow,  ///< the exact result is outside the range of `T`
 };
 
 /// An integer type this header will do arithmetic on.

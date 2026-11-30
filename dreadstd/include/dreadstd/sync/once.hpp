@@ -22,6 +22,7 @@
 /// a wrong state machine can still pass a single-threaded test.
 
 #include <dreadstd/core/detail/traits.hpp>
+#include <dreadstd/core/detail/utility.hpp>
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/unit.hpp>
 #include <dreadstd/core/widths.hpp>
@@ -31,6 +32,7 @@ namespace dreadstd::sync
 {
 using dreadstd::core::u8;
 using dreadstd::core::Unit;
+using dreadstd::core::detail::forward;
 /// A one-shot initialisation flag.
 ///
 /// Default-construct it before the threads that race to initialise start, then
@@ -76,7 +78,7 @@ public:
             u8 expected{k_uninit};
             if (m_state.compare_exchange(expected, k_running, Order::AcqRel, Order::Acquire))
             {
-                callable();
+                forward<F>(callable)();
                 m_state.store(k_done, Order::Release);
                 return Unit{};
             }
@@ -103,6 +105,6 @@ private:
     static constexpr u8 k_running{1};  ///< one caller is invoking its callable
     static constexpr u8 k_done{2};     ///< the callable finished
 
-    Atomic<u8> m_state{};  ///< the state machine; see the three constants above
+    Atomic<u8> m_state;  ///< the state machine; see the three constants above
 };
 }  // namespace dreadstd::sync

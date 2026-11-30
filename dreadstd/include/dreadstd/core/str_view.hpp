@@ -57,7 +57,7 @@ namespace dreadstd::core
 /// cannot see (design §5.2).
 enum class StrViewError : u8
 {
-    NotFound  ///< `find` reached the end without matching
+    NotFound,  ///< `find` reached the end without matching
 };
 
 /// The iterator `StrView::begin` and `StrView::end` return: a position in a `Span<char const>`
@@ -116,8 +116,8 @@ public:
     }
 
 private:
-    Span<char const> m_data{};  ///< the view being walked
-    usize m_index{};            ///< the byte position
+    Span<char const> m_data;  ///< the view being walked
+    usize m_index{};          ///< the byte position
 };
 
 /// A non-owning view over `size()` bytes.
@@ -286,7 +286,7 @@ public:
     }
 
 private:
-    Span<char const> m_data{};  ///< the bytes; empty only for a default-constructed view
+    Span<char const> m_data;  ///< the bytes; empty only for a default-constructed view
 };
 
 /// @param lhs the left view
@@ -357,7 +357,7 @@ private:
 /// Why a `String` refused a write.
 enum class StringError : u8
 {
-    Full  ///< `capacity` bytes are already stored
+    Full,  ///< `capacity` bytes are already stored
 };
 
 /// A string of at most `N - 1` bytes, held in `N` bytes of storage.

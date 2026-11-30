@@ -46,7 +46,7 @@ using dreadstd::core::detail::is_trivially_copyable_v;
 /// Why `StatVector::push` failed.
 enum class VectorError : u8
 {
-    Full  ///< the vector is at capacity; the element was not stored
+    Full,  ///< the vector is at capacity; the element was not stored
 };
 
 /// A fixed-capacity vector whose length is a runtime value.

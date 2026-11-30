@@ -89,7 +89,8 @@ public:
     [[nodiscard]] static constexpr auto extract(Word word) noexcept -> Word
     {
         static_assert(fits<Word>(), "offset + width must fit the register word");
-        return static_cast<Word>((word & mask<Word>()) >> Offset);
+        return static_cast<Word>((static_cast<usize>(word) & static_cast<usize>(mask<Word>())) >>
+                                 Offset);
     }
 
     /// Places a value into the field's bit positions.
@@ -192,8 +193,10 @@ public:
     template<typename F> auto modify(Order order, T value) noexcept -> Unit
     {
         static_assert(F::template fits<T>(), "the field must fit the register word");
-        T const word{static_cast<T>((read(order) & static_cast<T>(~F::template mask<T>())) |
-                                    F::template encode<T>(value))};
+        T const word{
+            static_cast<T>((read(order) & static_cast<T>(~F::template mask<T>())) |
+                           F::template encode<T>(value)),
+        };
         write(word, order);
         return Unit{};
     }

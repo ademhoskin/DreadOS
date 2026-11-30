@@ -4,57 +4,29 @@ let word_character character =
   || (character >= '0' && character <= '9')
   || character = '_' || character = '-'
 
-let recipe_character character =
-  let lower = character >= 'a' && character <= 'z' in
-  let digit = character >= '0' && character <= '9' in
-  lower || digit || character = '-'
-
-let recipe_shaped token =
+let sub_shaped token =
   String.length token > 0
   && token.[0] >= 'a'
   && token.[0] <= 'z'
-  && String.for_all recipe_character token
+  && String.for_all word_character token
 
 let read_all path =
   try Text.read_file path
   with Sys_error _ -> raise (Error.usage ("cannot read " ^ path))
 
-let recipes_from_just () =
-  if not (Proc.on_path "just") then
-    raise (Error.missing "just is not in PATH (run inside the devshell)");
-  let result = Proc.capture [ "just"; "--summary" ] in
-  if result.Proc.status <> 0 then
-    raise (Error.usage ("`just --summary` failed: " ^ result.Proc.output));
-  let output = result.Proc.output in
-  let length = String.length output in
-  let names = ref [] in
-  let position = ref 0 in
-  while !position < length do
-    while !position < length && not (word_character output.[!position]) do
-      incr position
-    done;
-    let start = !position in
-    while !position < length && word_character output.[!position] do
-      incr position
-    done;
-    if !position > start then
-      names := String.sub output start (!position - start) :: !names
-  done;
-  !names
-
-(** Records every [just <recipe>] call in one [run:] string. The parser already
-    removed comments and resolved the document structure, so a mention of the
-    justfile elsewhere is not a call. *)
-let recipe_calls text recipes found name =
+(** Records every [dread <subcommand>] call in one [run:] string. The parser
+    already removed comments and resolved the document structure, so a mention
+    of ./dread elsewhere is not a call. *)
+let sub_calls text commands found name =
   let length = String.length text in
   let rec walk position =
-    match Text.find_sub text "just" position with
+    match Text.find_sub text "dread" position with
     | None -> ()
     | Some start ->
         let boundary_before =
           start = 0 || not (word_character text.[start - 1])
         in
-        let after = start + 4 in
+        let after = start + 5 in
         let call =
           after < length && (text.[after] = ' ' || text.[after] = '\t')
         in
@@ -70,14 +42,13 @@ let recipe_calls text recipes found name =
         done;
         let token = String.sub text token_start (!cursor - token_start) in
         if
-          call && boundary_before && !cursor > token_start
-          && recipe_shaped token
-          && not (List.mem token recipes)
+          call && boundary_before && !cursor > token_start && sub_shaped token
+          && not (List.mem token commands)
         then
           found :=
-            (name ^ ": calls `just " ^ token ^ "`, which is not a recipe")
+            (name ^ ": calls `dread " ^ token ^ "`, which is not a subcommand")
             :: !found;
-        walk (start + 4)
+        walk (start + 5)
   in
   walk 0
 
@@ -115,7 +86,7 @@ let lookup node key =
       walk m_members
   | _ -> None
 
-let problems name text recipes =
+let problems name text commands =
   let found = ref [] in
   let push problem = found := problem :: !found in
   (match Yaml.yaml_of_string text with
@@ -161,7 +132,7 @@ let problems name text recipes =
                                     (fun step ->
                                       match lookup step "run" with
                                       | Some (`Scalar { Yaml.value; _ }) ->
-                                          recipe_calls value recipes found name
+                                          sub_calls value commands found name
                                       | _ -> ())
                                     steps
                               | _ -> ())
@@ -180,12 +151,12 @@ let command argv =
   let files = Tree.list ".forgejo/workflows" [ ".yml"; ".yaml" ] in
   if files = [] then
     raise (Error.missing ".forgejo/workflows has no workflow files");
-  let recipes = recipes_from_just () in
+  let commands = Subs.subcommands @ Subs.harness_commands in
   let found = ref [] in
   List.iter
     (fun relative ->
       let text = read_all (Filename.concat (Tree.root ()) relative) in
-      let file_problems = problems (Filename.basename relative) text recipes in
+      let file_problems = problems (Filename.basename relative) text commands in
       found := List.rev_append file_problems !found)
     files;
   let found = List.rev !found in

@@ -65,11 +65,11 @@ inline constexpr u32 CRC32C_POLYNOMIAL{0x82F63B78u};
         {
             if ((crc & 1u) != 0u)
             {
-                crc = static_cast<u32>(crc >> 1u) ^ polynomial;
+                crc = (crc >> 1u) ^ polynomial;
             }
             else
             {
-                crc = static_cast<u32>(crc >> 1u);
+                crc = crc >> 1u;
             }
         }
         table[index] = crc;
@@ -88,7 +88,7 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
 /// @return `value` rotated left
 [[nodiscard]] constexpr auto rotl64(u64 value, u32 count) noexcept -> u64
 {
-    return static_cast<u64>(value << count) | (value >> (64u - count));
+    return (value << count) | (value >> (64u - count));
 }
 
 /// @param bytes the buffer
@@ -136,7 +136,7 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
     constexpr u64 PRIME_1{0x9E3779B185EBCA87ull};
     constexpr u64 PRIME_4{0x85EBCA77C2B2AE63ull};
     hash ^= xxh64_round(0u, accumulator);
-    hash  = hash * PRIME_1 + PRIME_4;
+    hash  = (hash * PRIME_1) + PRIME_4;
     return hash;
 }
 
@@ -242,13 +242,13 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
     {
         u64 const stripe{detail::xxh64_round(0u, detail::read_u64_le(data, offset))};
         hash   ^= stripe;
-        hash    = detail::rotl64(hash, 27u) * PRIME_1 + PRIME_4;
+        hash    = (detail::rotl64(hash, 27u) * PRIME_1) + PRIME_4;
         offset += 8u;
     }
     if (offset + 4u <= length)
     {
         hash   ^= static_cast<u64>(detail::read_u32_le(data, offset)) * PRIME_1;
-        hash    = detail::rotl64(hash, 23u) * PRIME_2 + PRIME_3;
+        hash    = (detail::rotl64(hash, 23u) * PRIME_2) + PRIME_3;
         offset += 4u;
     }
     while (offset < length)

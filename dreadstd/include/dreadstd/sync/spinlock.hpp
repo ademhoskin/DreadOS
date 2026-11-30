@@ -121,6 +121,6 @@ public:
     }
 
 private:
-    Atomic<bool> m_held{};  ///< `true` while held, `false` while free
+    Atomic<bool> m_held;  ///< `true` while held, `false` while free
 };
 }  // namespace dreadstd::sync

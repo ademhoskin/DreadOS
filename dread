@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# DreadheadOS workflow entry point. Enters the devshell itself when the OCaml
+# toolchain is missing; the first invocation builds the harness, then this
+# execs it with all arguments. Works from any cwd and without an outer
+# `nix develop`.
+set -euo pipefail
+dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+# The harness resolves the repository root from the caller's cwd or
+# $DREAD_ROOT; anchoring it at the shim makes an unrelated cwd work too.
+export DREAD_ROOT="${DREAD_ROOT:-$dir}"
+
+# The toolchain probe needs the OCaml libraries too: a bare dune on PATH
+# without the devshell's yojson/alcotest fails the build mid-way.
+if ! command -v dune >/dev/null 2>&1 || ! ocamlfind query yojson >/dev/null 2>&1; then
+    if [[ ${DREAD_IN_DEVSHELL:-} == 1 ]]; then
+        printf 'dread: dune is not on PATH inside the devshell\n' >&2
+        exit 78
+    fi
+    DREAD_IN_DEVSHELL=1 exec nix develop "$dir" --command "$dir/dread" "$@"
+fi
+
+(cd -- "$dir/dreadtools" && dune build @all >&2 && bash tools/bridge.sh debug >&2)
+# The shim's own build chatter never touches stdout: commands like
+# `./dread status --markdown` are consumed as their stdout.
+exec "$dir/build/debug/dread" "$@"

@@ -29,7 +29,7 @@ using dreadstd::core::detail::min_value;
 /// Why a narrowing conversion failed.
 enum class NarrowError : u8
 {
-    OutOfRange  ///< the value is not representable in the destination type
+    OutOfRange,  ///< the value is not representable in the destination type
 };
 
 /// Converts `value` to `To` when the value survives the conversion.

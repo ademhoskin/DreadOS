@@ -1,4 +1,5 @@
 let tidy_valued = [ "compile-commands"; "jobs" ]
+let tidy_booleans = [ "verbose" ]
 
 (* The formatter's C++ suffix family (format_check.ml): .c, .cc, .cpp, .cxx,
    .h, .hh, .hpp, .hxx, .inl. Everything else in the database is not a
@@ -219,7 +220,7 @@ let only_system_diagnostics output dirs =
 
 let command argv =
   let parsed =
-    Parsed.parse argv { Parsed.booleans = []; valued = tidy_valued }
+    Parsed.parse argv { Parsed.booleans = tidy_booleans; valued = tidy_valued }
   in
   let requested =
     match Parsed.values parsed "compile-commands" with
@@ -348,6 +349,11 @@ let command argv =
              (string_of_int (List.length failures)
              ^ " translation unit(s) are not tidy"));
       let databases = List.sort_uniq compare (List.map fst plan) in
+      if Parsed.has parsed "verbose" then
+        Array.iter
+          (fun (directory, unit) ->
+            Printf.printf "tidy: %s %s\n" directory unit)
+          units;
       Printf.printf "PASS  tidy: %d %s, %d %s\n" (List.length databases)
         (plural (List.length databases) "database")
         (Array.length units)
