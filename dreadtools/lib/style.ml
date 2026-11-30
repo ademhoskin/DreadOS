@@ -15,7 +15,12 @@ type token = {
   token_kind : token_kind;
 }
 
-type violation = { path : string; line : int; reason : string }
+type violation = {
+  path : string;
+  line : int;
+  reason : string;
+  header : bool; (* true when the finding's rule also applies to headers *)
+}
 
 let is_ident_start character =
   (character >= 'a' && character <= 'z')
@@ -404,6 +409,278 @@ let build_table tokens =
     tokens;
   (table, scopes, declared)
 
+(* Rule: every variable declaration is brace-initialized, so a `=` that
+   copy-initializes a declarator is flagged. The scan is lexical; it looks
+   backwards from each `=` for a declarator and skips the `=` forms that are
+   not declarations.
+
+   Still uncaught after the shapes below are handled:
+   - a declarator past the first `=` of a multi-declarator statement when the
+     earlier declarator carried no flagged `=` (`T a, b = c;`);
+   - an array declarator whose dimension is a named constant or an
+     expression, because an identifier inside the brackets reads as an
+     indexed assignment (`int arr[N] = {};`);
+   - a bitfield whose width is not a decimal literal (`u32 x : Bits = 1;`);
+   - a declarator whose type follows a `)` that is not itself a declarator
+     tail, such as one closing a control condition
+     (`if (c) decltype(x) y = z;`);
+   - a declarator hidden behind a macro expansion. *)
+let copy_init_violations tokens =
+  let count = Array.length tokens in
+  let found = ref [] in
+  let control_word text =
+    List.mem text [ "if"; "for"; "while"; "switch"; "catch" ]
+  in
+  let control_stack = ref [] in
+  let enum_depth = ref 0 in
+  let enum_pending = ref false in
+  let template_pending = ref false in
+  let angle_depth = ref 0 in
+  let poisoned = ref false in
+  (* The index of the last `=` flagged as a declaration; a later declarator
+     after a comma belongs to the same statement until ;, { or }. *)
+  let last_decl_equal = ref (-1) in
+  let is_digit_punct token =
+    token.token_kind = Punct
+    && String.length token.t_text = 1
+    && token.t_text.[0] >= '0'
+    && token.t_text.[0] <= '9'
+  in
+  let matching_paren close =
+    let rec walk index depth =
+      if index < 0 then None
+      else
+        match tokens.(index).t_text with
+        | "(" when depth = 0 -> Some index
+        | "(" -> walk (index - 1) (depth - 1)
+        | ")" -> walk (index - 1) (depth + 1)
+        | _ -> walk (index - 1) depth
+    in
+    walk (close - 1) 0
+  in
+  (* True when the `)` at [close] closes a declarator tail: either another
+     declarator's `)` (a function pointer) or a type-like call that starts a
+     statement (decltype). A control keyword or a member access before the
+     matching `(` makes it an expression, not a declarator. *)
+  let rec declarator_tail close =
+    match matching_paren close with
+    | Some open_paren when open_paren > 0 -> (
+        let before = tokens.(open_paren - 1) in
+        match before.t_text with
+        | ")" -> declarator_tail (open_paren - 1)
+        | text
+          when control_word text || List.mem text [ "else"; "do"; "return" ] ->
+            false
+        | _ when before.token_kind = Ident ->
+            let before_that =
+              if open_paren >= 2 then tokens.(open_paren - 2).t_text else ""
+            in
+            List.mem before_that [ ""; ";"; "{"; "}" ]
+        | _ -> false)
+    | _ -> false
+  in
+  let matching_bracket close =
+    let rec walk index depth =
+      if index < 0 then None
+      else
+        match tokens.(index).t_text with
+        | "[" when depth = 0 -> Some index
+        | "[" -> walk (index - 1) (depth - 1)
+        | "]" -> walk (index - 1) (depth + 1)
+        | _ -> walk (index - 1) depth
+    in
+    walk (close - 1) 0
+  in
+  for i = 0 to count - 1 do
+    let token = tokens.(i) in
+    match token.t_text with
+    | "(" ->
+        let enclosing =
+          match !control_stack with top :: _ -> top | [] -> false
+        in
+        let previous = if i > 0 then tokens.(i - 1).t_text else "" in
+        control_stack := (enclosing || control_word previous) :: !control_stack;
+        poisoned := false
+    | ")" ->
+        (match !control_stack with
+        | _ :: rest -> control_stack := rest
+        | [] -> ());
+        poisoned := false
+    | "{" ->
+        if !enum_pending then begin
+          enum_depth := !enum_depth + 1;
+          enum_pending := false
+        end;
+        poisoned := false;
+        template_pending := false;
+        angle_depth := 0;
+        last_decl_equal := -1
+    | "}" ->
+        if !enum_depth > 0 then enum_depth := !enum_depth - 1;
+        poisoned := false;
+        template_pending := false;
+        angle_depth := 0;
+        last_decl_equal := -1
+    | ";" ->
+        poisoned := false;
+        template_pending := false;
+        angle_depth := 0;
+        enum_pending := false;
+        last_decl_equal := -1
+    | "<" when !template_pending || !angle_depth > 0 ->
+        angle_depth := !angle_depth + 1
+    | ">" when !angle_depth > 0 -> angle_depth := !angle_depth - 1
+    | "enum" -> enum_pending := true
+    | "template" -> template_pending := true
+    | "using" | "concept" | "requires" | "return" | "else" | "do" | "namespace"
+      ->
+        poisoned := true
+    | "=" when !angle_depth > 0 || !enum_depth > 0 -> ()
+    | "=" when match !control_stack with top :: _ -> not top | [] -> false ->
+        () (* a default argument or a call-argument assignment *)
+    | "=" when i > 0 ->
+        let previous = tokens.(i - 1) in
+        let previous_text = previous.t_text in
+        let next_text = if i + 1 < count then tokens.(i + 1).t_text else "" in
+        let next_is_special =
+          List.mem next_text [ "default"; "delete" ]
+          || (i + 1 < count && is_digit_punct tokens.(i + 1))
+        in
+        if
+          List.mem previous_text
+            [
+              "=";
+              "<";
+              ">";
+              "!";
+              "+";
+              "-";
+              "*";
+              "/";
+              "%";
+              "&";
+              "|";
+              "^";
+              "?";
+              "operator";
+            ]
+        then ()
+        else if is_digit_punct previous && not !poisoned then begin
+          (* a bitfield width: digits back to the `:`, then name and type *)
+          let rec skip_digits index =
+            if index >= 0 && is_digit_punct tokens.(index) then
+              skip_digits (index - 1)
+            else index
+          in
+          let colon = skip_digits (i - 2) in
+          if
+            colon >= 2
+            && tokens.(colon).t_text = ":"
+            && tokens.(colon - 1).token_kind = Ident
+            && tokens.(colon - 2).token_kind = Ident
+          then begin
+            found :=
+              ( token.t_line,
+                "copy-initialized declaration; use brace initialization" )
+              :: !found;
+            last_decl_equal := i
+          end
+        end
+        else if
+          previous.token_kind = Ident && (not !poisoned) && next_text <> "="
+        then begin
+          (* next_text <> "=" excludes the first half of ==, whose left side
+             an && chain would otherwise read as a type *)
+          let rec skip_derefs index =
+            if index < 0 then None
+            else if List.mem tokens.(index).t_text [ "*"; "&" ] then
+              skip_derefs (index - 1)
+            else Some index
+          in
+          let flag () =
+            found :=
+              ( token.t_line,
+                "copy-initialized declaration; use brace initialization" )
+              :: !found;
+            last_decl_equal := i
+          in
+          match skip_derefs (i - 2) with
+          | Some index ->
+              let before = tokens.(index) in
+              if
+                (before.token_kind = Ident || before.t_text = ">")
+                && before.t_text <> "::"
+              then flag ()
+              else if
+                before.t_text = "," && !last_decl_equal >= 0
+                && !last_decl_equal < index
+              then
+                (* a further declarator of the same statement *)
+                flag ()
+              else if before.t_text = ")" && not next_is_special then
+                (* decltype-style: the name sits after a declarator tail;
+                   `= 0`, `= default` and `= delete` keep their sign *)
+                if declarator_tail index then flag ()
+          | None -> ()
+        end
+        else if previous_text = "]" && not !poisoned then
+          begin match matching_bracket (i - 1) with
+          | Some bracket when bracket > 0 ->
+              let rec qualifiers index =
+                if index < 0 then false
+                else
+                  match tokens.(index).t_text with
+                  | "&" | "const" -> qualifiers (index - 1)
+                  | "auto" -> true
+                  | _ -> false
+              in
+              let flag () =
+                found :=
+                  ( token.t_line,
+                    "copy-initialized declaration; use brace initialization" )
+                  :: !found;
+                last_decl_equal := i
+              in
+              if qualifiers (bracket - 1) then
+                (* a structured binding *)
+                flag ()
+              else begin
+                (* an indexed assignment carries an expression, so an
+                   identifier, inside the brackets *)
+                let rec has_ident index =
+                  index < i - 1
+                  && (tokens.(index).token_kind = Ident || has_ident (index + 1))
+                in
+                if not (has_ident (bracket + 1)) then begin
+                  (* a typed array declarator: a name or a previous
+                     dimension sits before the bracket, and a type before
+                     the name *)
+                  let before_bracket = tokens.(bracket - 1) in
+                  if
+                    before_bracket.token_kind = Ident
+                    && bracket >= 2
+                    && tokens.(bracket - 2).token_kind = Ident
+                    || before_bracket.t_text = "]"
+                  then flag ()
+                end
+              end
+          | _ -> ()
+          end
+        else if previous_text = ")" && (not !poisoned) && not next_is_special
+        then
+          (* a function-pointer declarator; `= 0`, `= default` and
+             `= delete` keep their sign *)
+          if declarator_tail (i - 1) then begin
+            found :=
+              ( token.t_line,
+                "copy-initialized declaration; use brace initialization" )
+              :: !found;
+            last_decl_equal := i
+          end
+    | _ -> ()
+  done;
+  List.rev !found
+
 let using_prefix text =
   if String.starts_with ~prefix:"dreadstd::" text then
     Some ("dreadstd", String.sub text 10 (String.length text - 10))
@@ -559,6 +836,98 @@ let rec declaration_scope table id =
       | None -> id)
   | File | Namespace _ | Function _ | Block -> id
 
+(* reinterpret_cast is the one cast with no type checking; a token stream hit
+   outside the allowlist is a finding. The token must be the identifier
+   followed by `<`, so a spelled-out mention in a name cannot match. *)
+let reinterpret_violations tokens =
+  let count = Array.length tokens in
+  let found = ref [] in
+  for i = 0 to count - 2 do
+    if
+      tokens.(i).t_text = "reinterpret_cast"
+      && tokens.(i).token_kind = Ident
+      && tokens.(i + 1).t_text = "<"
+    then
+      found :=
+        ( tokens.(i).t_line,
+          "reinterpret_cast outside the byte_cast or arch layer" )
+        :: !found
+  done;
+  List.rev !found
+
+(* reinterpret_cast is allowed only in the audited byte_cast header, the arch
+   register/MMIO layer, and the test and benchmark trees. *)
+let reinterpret_allowed path =
+  String.starts_with ~prefix:"dreadstd/include/dreadstd/core/byte_cast.hpp" path
+  || String.starts_with ~prefix:"dreados/kernel/arch/x86_64/" path
+  || String.starts_with ~prefix:"dreadstd/tests/" path
+  || String.starts_with ~prefix:"dreados/tests/" path
+  || String.starts_with ~prefix:"dreadstd/bench/" path
+
+(* A numeric literal carries its type, so a cast on one is noise: `T{literal}`
+   performs the same conversion or is rejected as narrowing, which is the
+   proof. The operand is read lexically after the `(`: an optional unary
+   minus, then a digit followed by digit characters, digit separators and
+   hexadecimal chunks up to the closing `)`. An identifier or an operator
+   inside the operand makes it an expression and the cast stays. *)
+let literal_cast_targets =
+  [ "u8"; "u16"; "u32"; "u64"; "usize"; "i8"; "i16"; "i32"; "i64"; "isize" ]
+
+let literal_cast_violations tokens =
+  let count = Array.length tokens in
+  let found = ref [] in
+  let digit_punct index =
+    let token = tokens.(index) in
+    token.token_kind = Punct
+    && String.length token.t_text = 1
+    && token.t_text.[0] >= '0'
+    && token.t_text.[0] <= '9'
+  in
+  let hex_chunk token =
+    token.token_kind = Ident
+    && String.for_all
+         (fun character ->
+           (character >= '0' && character <= '9')
+           || (character >= 'a' && character <= 'f')
+           || (character >= 'A' && character <= 'F')
+           || character = 'x' || character = 'X' || character = 'u'
+           || character = 'U' || character = 'l' || character = 'L')
+         token.t_text
+  in
+  for i = 0 to count - 6 do
+    if
+      tokens.(i).t_text = "static_cast"
+      && tokens.(i).token_kind = Ident
+      && tokens.(i + 1).t_text = "<"
+      && tokens.(i + 2).token_kind = Ident
+      && List.mem tokens.(i + 2).t_text literal_cast_targets
+      && tokens.(i + 3).t_text = ">"
+      && tokens.(i + 4).t_text = "("
+    then begin
+      let open_index = i + 4 in
+      let operand = ref (open_index + 1) in
+      if !operand < count && tokens.(!operand).t_text = "-" then incr operand;
+      if !operand < count && digit_punct !operand then begin
+        let cursor = ref (!operand + 1) in
+        while
+          !cursor < count
+          && (digit_punct !cursor
+             || tokens.(!cursor).t_text = "'"
+             || hex_chunk tokens.(!cursor))
+        do
+          incr cursor
+        done;
+        if !cursor < count && tokens.(!cursor).t_text = ")" then
+          found :=
+            ( tokens.(i).t_line,
+              "cast on an integer literal; use T{...}, or narrow_cast for a"
+              ^ " deliberate truncation" )
+            :: !found
+      end
+    end
+  done;
+  List.rev !found
+
 let analyse ~path ~text =
   let sanitized = sanitize text in
   let lines = Array.of_list (Text.split_lines sanitized) in
@@ -586,8 +955,8 @@ let analyse ~path ~text =
             (index, (nearest_named table (Hashtbl.find table scopes.(index))).id))
     tokens;
   let violations = ref [] in
-  let report line reason =
-    violations := { path; line; reason } :: !violations
+  let report ?(header = false) line reason =
+    violations := { path; line; reason; header } :: !violations
   in
   (* A: a qualified name at a use site. *)
   Array.iteri
@@ -762,6 +1131,19 @@ let analyse ~path ~text =
             | _ -> ()
         end)
     indexed;
+  List.iter
+    (fun (line, reason) -> report ~header:true line reason)
+    (copy_init_violations tokens);
+  (* reinterpret_cast has no type checking; it is allowed only in the audited
+     byte_cast header, the arch register layer, and the test and benchmark
+     trees, and is a finding everywhere else. *)
+  if not (reinterpret_allowed path) then
+    List.iter
+      (fun (line, reason) -> report ~header:true line reason)
+      (reinterpret_violations tokens);
+  List.iter
+    (fun (line, reason) -> report ~header:true line reason)
+    (literal_cast_violations tokens);
   List.rev !violations
 
 let read_file path =
@@ -769,7 +1151,10 @@ let read_file path =
   with Sys_error _ -> raise (Error.usage ("cannot read " ^ path))
 
 let skipped_directory name =
-  name = "external" || name = ".git" || name = "node_modules"
+  name = "external" || name = "third_party" || name = ".git"
+  || name = "node_modules"
+  || name = "gen"
+     (* generated by 'dread bootgen --write'; the table owns this file *)
   || String.starts_with ~prefix:"build" name
 
 let is_directory path =
@@ -790,8 +1175,10 @@ let collect_files root =
             | stat when stat.Unix.st_kind = Unix.S_DIR ->
                 if not (skipped_directory name) then walk path child
             | stat when stat.Unix.st_kind = Unix.S_REG ->
-                if Filename.check_suffix name ".cpp" then
-                  found := child :: !found
+                if
+                  Filename.check_suffix name ".cpp"
+                  || Filename.check_suffix name ".hpp"
+                then found := child :: !found
             | _ -> ()
             | exception Unix.Unix_error _ -> ())
           entries
@@ -804,11 +1191,16 @@ let collect_files root =
     [ "dreadstd"; "dreados" ];
   List.sort String.compare !found
 
+(* The copy-initialization rule covers headers too; the using rules stay on
+   the translation units, as specified. *)
+let in_scope relative violation =
+  Filename.check_suffix relative ".cpp" || violation.header
+
 let scan_root ~root =
   List.concat_map
     (fun relative ->
       let text = read_file (Filename.concat root relative) in
-      analyse ~path:relative ~text)
+      List.filter (in_scope relative) (analyse ~path:relative ~text))
     (collect_files root)
 
 let emit violations =
@@ -832,11 +1224,11 @@ let command_in ~root arguments =
     List.concat_map
       (fun relative ->
         let text = read_file (Filename.concat root relative) in
-        analyse ~path:relative ~text)
+        List.filter (in_scope relative) (analyse ~path:relative ~text))
       files
   in
   if violations = [] then begin
-    Printf.printf "PASS  style: %d file(s), using declarations sorted\n"
+    Printf.printf "PASS  style: %d file(s), declarations brace-initialized\n"
       (List.length files);
     Error.to_int Error.Pass
   end

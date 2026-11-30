@@ -55,6 +55,11 @@ Formatting is `just fmt` / `just fmt-check` (clang-format, shfmt, nixfmt and
 `just --fmt`); OCaml formatting is `dune fmt`. Shell lint is
 `just lint-dreadtools` (`bash -n` plus `shellcheck -x`).
 
+`dread bootgen --write` / `--check` regenerates the committed boot plumbing
+from typed OCaml tables: `dreados/kernel/gen/limine_requests.{hpp,cpp}`,
+`dreados/kernel/gen/linker.ld` and `dreados/kernel/gen/limine.conf`. Hand
+edits there are overwritten; `--check` is the staleness gate.
+
 ## Status (2026-11-27)
 
 - `just check` is green. The M0 kernel gate passes: every TU compiles with the

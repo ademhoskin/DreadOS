@@ -631,13 +631,14 @@ let quietly thunk =
 let style_checks () =
   let analyse text = Style.analyse ~path:"x.cpp" ~text in
   let clean text = analyse text = [] in
-  let reported text needle =
+  let reported ?(path = "x.cpp") text needle =
     List.exists
       (fun (violation : Style.violation) ->
         match violation with
         | { Style.reason; _ } -> Text.contains reason needle)
-      (analyse text)
+      (Style.analyse ~path ~text)
   in
+  let count text = List.length (analyse text) in
   check "a namespace-scope block at the narrowest scope passes"
     (clean
        {|#include <dreadstd/core/nums.hpp>
@@ -648,12 +649,12 @@ using dreadstd::core::u32;
 
 void one()
 {
-    u32 value = 0;
+    u32 value{0};
 }
 
 void two()
 {
-    u32 other = 0;
+    u32 other{0};
 }
 }  // namespace
 |});
@@ -680,9 +681,9 @@ namespace dreadstd::platform
 }
 void f()
 {
-    const char* text = "dreadstd::u32";
-    const char letter = 'd';
-    auto raw = R"tag(dreadstd::u32)tag";
+    const char* text{"dreadstd::u32"};
+    const char letter{'d'};
+    auto raw{R"tag(dreadstd::u32)tag"};
 }
 |});
   check "a namespace opener and its closer are not use sites"
@@ -724,7 +725,7 @@ void two() { CreditCounter c; Credits d; }
 void only()
 {
     using dreadstd::u32;
-    u32 value = 0;
+    u32 value{0};
 }
 }
 |});
@@ -813,7 +814,7 @@ void two() { u32 b; }
 void one()
 {
     using dreadstd::u32;
-    u32 value = 0;
+    u32 value{0};
 }
 |});
   check "an outer declaration spanning sibling functions is wider than needed"
@@ -833,6 +834,443 @@ void two() { u32 b; }
   check "a macro that names a using-declaration is not classified"
     (clean {|#define BEGIN_USING using namespace std
 |});
+  (* Copy-initialized declarations. Given a C++ source, when a variable is
+     declared with `=`, then the line is flagged; when the `=` is an
+     assignment, an operator, an alias, an enumerator or a default argument,
+     it is not. *)
+  check "a plain copy-initialized declaration is flagged"
+    (reported {|void one()
+{
+    Packet value = make();
+}
+|} "copy-initialized");
+  check "a const copy-initialized declaration is flagged"
+    (reported
+       {|void one()
+{
+    const Packet value = make();
+    Packet const other = make();
+}
+|}
+       "copy-initialized");
+  check "a constexpr constant with a copy initializer is flagged"
+    (reported {|constexpr usize Limit = 4;
+|} "copy-initialized");
+  check "an auto declaration with a copy initializer is flagged"
+    (reported {|void one()
+{
+    auto count = total();
+}
+|} "copy-initialized");
+  check "a default member initializer with = is flagged"
+    (reported {|struct Packet
+{
+    int length = 0;
+};
+|} "copy-initialized");
+  check "a for-init declaration with = is flagged"
+    (reported
+       {|void one(usize count)
+{
+    for (usize i = 0; i < count; ++i) {
+    }
+}
+|}
+       "copy-initialized");
+  check "an if-init declaration with = is flagged"
+    (reported
+       {|void one()
+{
+    if (auto found = lookup()) {
+    }
+}
+|}
+       "copy-initialized");
+  check "a structured binding with = is flagged"
+    (reported
+       {|void one()
+{
+    auto [low, high] = bounds();
+}
+|}
+       "copy-initialized");
+  check "a copy-initialized lambda is flagged"
+    (reported
+       {|void one()
+{
+    auto const clamp = [](int value) { return value; };
+}
+|}
+       "copy-initialized");
+  check "a pointer and a reference declarator with = is flagged"
+    (reported
+       {|void one(Packet* packet)
+{
+    Packet* copy = packet;
+    Packet& alias = *packet;
+    Packet&& moved = make();
+}
+|}
+       "copy-initialized");
+  check "a plain assignment is not flagged"
+    (not
+       (reported
+          {|void one()
+{
+    Packet value;
+    value = make();
+}
+|}
+          "copy-initialized"));
+  check "a member and an indexed assignment are not flagged"
+    (not
+       (reported
+          {|void one(Packet& packet, Packet& box)
+{
+    packet.length = 0;
+    box[0] = packet;
+    *box.data = 0;
+}
+|}
+          "copy-initialized"));
+  check "compound assignments and comparisons are not flagged"
+    (not
+       (reported
+          {|void one(int value, int limit)
+{
+    value += 2;
+    value *= 3;
+    value <<= 1;
+    value &= limit;
+    if (value == limit) {
+    }
+    if (value <= limit) {
+    }
+    if (value != limit) {
+    }
+    while (value < limit) {
+    }
+}
+|}
+          "copy-initialized"));
+  check "= default, = delete and = 0 are not flagged"
+    (not
+       (reported
+          {|struct Packet
+{
+    Packet() = default;
+    Packet(const Packet&) = delete;
+    Packet& operator=(const Packet&) = default;
+    virtual usize size() const = 0;
+};
+|}
+          "copy-initialized"));
+  check "a using alias is not flagged"
+    (not (reported {|using U32 = dreadstd::core::u32;
+|} "copy-initialized"));
+  check "enumerators are not flagged"
+    (not
+       (reported
+          {|enum class Kind : u32
+{
+    Input = 1,
+    Output = 2,
+};
+|}
+          "copy-initialized"));
+  check "template and function default arguments are not flagged"
+    (not
+       (reported
+          {|template <usize Capacity = 4>
+struct Ring
+{
+    void reset(usize fill = 0);
+};
+|}
+          "copy-initialized"));
+  check "operator definitions are not flagged"
+    (not
+       (reported
+          {|struct Packet
+{
+    bool operator==(const Packet& other) const;
+    Packet& operator=(Packet&& other) = default;
+};
+|}
+          "copy-initialized"));
+  check "strings and comments are not flagged"
+    (not
+       (reported
+          {|void one()
+{
+    // int bogus = 5;
+    sink("int bogus = 5");
+}
+|}
+          "copy-initialized"));
+  check "a control-paren assignment is not flagged"
+    (not
+       (reported
+          {|void one(Source& source)
+{
+    if ((value = source.next())) {
+    }
+}
+|}
+          "copy-initialized"));
+  (* Reviewer-found gaps. Given the shapes below, when style runs, then each
+     declaration is flagged and each non-declaration is not. *)
+  check "a typed array declaration is flagged"
+    (reported
+       {|void one()
+{
+    int arr[3] = {1, 2, 3};
+    char buf[16] = {};
+}
+|}
+       "copy-initialized");
+  check "an indexed assignment on a numeric subscript is not flagged"
+    (not
+       (reported
+          {|void one(Box& box)
+{
+    box[0] = packet;
+    box.at(2) = packet;
+}
+|}
+          "copy-initialized"));
+  check "a bitfield default member initializer is flagged"
+    (reported
+       {|struct B
+{
+    u32 x : 3 = 1;
+    u32 y : 16 = 2;
+};
+|}
+       "copy-initialized");
+  check "a declarator after decltype is flagged"
+    (reported
+       {|void one()
+{
+    decltype(signal) y = signal;
+}
+|}
+       "copy-initialized");
+  check "a function-pointer declarator is flagged"
+    (reported {|void one()
+{
+    void (*fp)(int) = f;
+}
+|} "copy-initialized");
+  check "an assignment to a call result or a parenthesized name is not flagged"
+    (not
+       (reported
+          {|void one(Slots& slots, bool ready)
+{
+    slots.at(0) = packet;
+    if (ready) (value) = 1;
+    if (full()) size = 0;
+}
+|}
+          "copy-initialized"));
+  check "every declarator of a multi-declarator statement is flagged"
+    (count {|int i = 0, j = 1;
+|} = 2);
+  check "every for-init declarator is flagged"
+    (count
+       {|void one()
+{
+    for (int i = 0, n = size(); i < n; ++i) {
+    }
+}
+|}
+    = 2);
+  check "a comma-operator assignment pair is not flagged"
+    (count {|void one()
+{
+    x = 1, y = 2;
+}
+|} = 0);
+  check "a defaulted special member with noexcept is not flagged"
+    (not
+       (reported
+          {|struct NodePool
+{
+    NodePool(NodePool&&) noexcept = default;
+    NodePool& operator=(NodePool&&) noexcept = default;
+};
+|}
+          "copy-initialized"));
+  check "an assignment whose right side compares is not flagged"
+    (not
+       (reported
+          {|void one(Bytes& bytes, Chunk& chunk)
+{
+    clean = clean && byte == chunk.expected;
+    matches = matches && held == chunk.byte;
+}
+|}
+          "copy-initialized"));
+  check "a namespace alias is not flagged"
+    (not
+       (reported {|namespace algo_detail = dreadstd::core::detail;
+|}
+          "copy-initialized"));
+  check "a declaration after a namespace alias is still flagged"
+    (reported
+       {|namespace algo_detail = dreadstd::core::detail;
+
+void one()
+{
+    int value = 0;
+}
+|}
+       "copy-initialized");
+  check "an enum forward declaration does not poison the next block"
+    (reported
+       {|enum Kind : int;
+
+void one()
+{
+    int value = 0;
+}
+|}
+       "copy-initialized");
+  check "an enum forward declaration alone is clean"
+    (clean {|enum Kind : int;
+|});
+  check "the violation carries a structural header-scope flag"
+    (match analyse {|int x = 0;
+|} with
+    | [ { Style.header; _ } ] -> header
+    | _ -> false);
+  check "a using-rule violation is not marked header-scope"
+    (match Style.analyse ~path:"x.hpp" ~text:{|using namespace std;
+|} with
+    | [ violation ] -> not violation.Style.header
+    | _ -> false);
+  (* reinterpret_cast is gated outside its allowlist. Given a source path,
+     when the text uses reinterpret_cast, then it is flagged unless the path
+     is the byte_cast header, the arch layer, tests or bench. *)
+  check "reinterpret_cast in a shipped header is flagged"
+    (reported ~path:"dreadstd/include/dreadstd/net/wire.hpp"
+       {|void f(u8* p)
+{
+    auto* q = reinterpret_cast<u32*>(p);
+}
+|}
+       "reinterpret_cast");
+  check "reinterpret_cast in kernel boot is flagged"
+    (reported ~path:"dreados/kernel/boot/main.cpp"
+       {|void f(void* p)
+{
+    auto* q = reinterpret_cast<Frame*>(p);
+}
+|}
+       "reinterpret_cast");
+  check "reinterpret_cast in a comment or string is not flagged"
+    (not
+       (reported ~path:"dreadstd/include/dreadstd/net/wire.hpp"
+          {|// reinterpret_cast<int>(p) is not allowed here
+void f()
+{
+    sink("reinterpret_cast<int>(p)");
+}
+|}
+          "reinterpret_cast"));
+  check "reinterpret_cast is allowed in byte_cast.hpp"
+    (not
+       (reported ~path:"dreadstd/include/dreadstd/core/byte_cast.hpp"
+          {|template <typename To, typename From>
+To bit_cast(From value)
+{
+    return __builtin_bit_cast(To, reinterpret_cast<int>(0), value);
+}
+|}
+          "reinterpret_cast"));
+  check "reinterpret_cast is allowed in the arch layer, tests and bench"
+    (List.for_all
+       (fun path ->
+         not
+           (reported ~path
+              {|void f(void* p)
+{
+    auto* q = reinterpret_cast<Frame*>(p);
+}
+|}
+              "reinterpret_cast"))
+       [
+         "dreados/kernel/arch/x86_64/io.cpp";
+         "dreadstd/tests/test_x.cpp";
+         "dreados/tests/host/test_x.cpp";
+         "dreadstd/bench/tsc_bench.cpp";
+       ]);
+  check "a reinterpret mention without a template angle is not flagged"
+    (not
+       (reported ~path:"dreadstd/include/dreadstd/net/wire.hpp"
+          {|void f()
+{
+    sink("reinterpret_cast");
+}
+|}
+          "reinterpret_cast"));
+  (* A numeric literal carries its type: a static_cast on an integer literal
+     with one of the integer aliases as the target is a finding, because
+     T{literal} does the same conversion or proves it invalid. *)
+  check "a static_cast on a decimal literal is flagged"
+    (reported {|u8 value{static_cast<u8>(255)};
+|} "literal");
+  check "a static_cast on a hex literal is flagged"
+    (reported {|u16 value{static_cast<u16>(0x8000)};
+|} "literal");
+  check "every integer alias target is flagged"
+    (List.for_all
+       (fun target ->
+         reported
+           (Printf.sprintf {|usize a{static_cast<%s>(1)};
+|} target)
+           "literal")
+       [
+         "u8"; "u16"; "u32"; "u64"; "usize"; "i8"; "i16"; "i32"; "i64"; "isize";
+       ]);
+  check "a negative literal operand is flagged"
+    (reported {|u64 value{static_cast<u64>(-1)};
+|} "literal");
+  check "a digit-separated literal operand is flagged"
+    (reported {|usize value{static_cast<usize>(0xFFFF'FFFF'FFFF'FFFFull)};
+|}
+       "literal");
+  check "a static_cast on a literal in a comment or string is not flagged"
+    (not
+       (reported
+          {|// static_cast<u8>(255) in a comment
+void f()
+{
+    sink("static_cast<u8>(255)");
+}
+|}
+          "literal"));
+  check "a cast with an expression operand is not flagged"
+    (not (reported {|u8 value{static_cast<u8>(3 + index)};
+|} "literal"));
+  check "a cast with an identifier operand is not flagged"
+    (not (reported {|u8 value{static_cast<u8>(count)};
+|} "literal"));
+  check "a char, bool or pointer target is not flagged"
+    (not
+       (reported
+          {|char a{static_cast<char>(0x80)};
+bool b{static_cast<bool>(0)};
+void* p{static_cast<void*>(0)};
+|}
+          "literal"));
+  check "the literal-cast rule applies to headers"
+    (match
+       Style.analyse ~path:"x.hpp" ~text:{|u8 value{static_cast<u8>(255)};
+|}
+     with
+    | [ { Style.header; _ } ] -> header
+    | _ -> false);
   let root = temp_dir "style-exit" in
   mkdir_p (Filename.concat root "dreadstd");
   write_file (Filename.concat root "justfile") "\n";
@@ -843,11 +1281,11 @@ void two() { u32 b; }
 
 void one()
 {
-    u32 value = 0;
+    u32 value{0};
 }
 void two()
 {
-    u32 other = 0;
+    u32 other{0};
 }
 |};
   equal_int "a clean temporary tree exits 0" 0
@@ -858,6 +1296,38 @@ void two()
 }
 |};
   equal_int "a qualified use site makes style exit 1" 1
+    (quietly (fun () -> Style.command_in ~root []));
+  write_file source {|void one()
+{
+    u32 value{0};
+}
+|};
+  (* Given a tree with a clean .cpp and a copy-initialized declaration in a
+     .hpp, when style runs, then the header is scanned and it exits 1. *)
+  let header = Filename.concat root "dreadstd/b.hpp" in
+  write_file header {|struct Packet
+{
+    int length = 0;
+};
+|};
+  equal_int "a header with a copy-init declaration exits 1" 1
+    (quietly (fun () -> Style.command_in ~root []));
+  (* Given the same declaration under third_party/, when style runs, then the
+     directory is skipped and it exits 0. *)
+  write_file header {|struct Packet
+{
+    int length{0};
+};
+|};
+  mkdir_p (Filename.concat root "third_party");
+  write_file
+    (Filename.concat root "third_party/c.hpp")
+    {|struct Packet
+{
+    int length = 0;
+};
+|};
+  equal_int "third_party is skipped" 0
     (quietly (fun () -> Style.command_in ~root []));
   expect_error "an unknown style flag is a usage error" (fun () ->
       ignore (quietly (fun () -> Style.command_in ~root [ "--bogus" ])));
@@ -1659,6 +2129,78 @@ let shell_helpers () =
   equal_int "fmt.sh rejects an unknown flag" 2
     (capture [ "bash"; "dreadtools/tools/fmt.sh"; "--bogus" ])
 
+let bootgen_checks () =
+  (* Determinism: the same table renders the same bytes, twice. *)
+  let hpp_once = Bootgen.render_requests_hpp () in
+  let cpp_once = Bootgen.render_requests_cpp () in
+  let ld_once = Bootgen.render_linker_ld () in
+  let conf_once = Bootgen.render_limine_conf () in
+  check "the hpp render is deterministic"
+    (Bootgen.render_requests_hpp () = hpp_once);
+  check "the cpp render is deterministic"
+    (Bootgen.render_requests_cpp () = cpp_once);
+  check "the linker script render is deterministic"
+    (Bootgen.render_linker_ld () = ld_once);
+  check "the conf render is deterministic"
+    (Bootgen.render_limine_conf () = conf_once);
+  List.iter
+    (fun text ->
+      check "the render ends with one LF"
+        (String.length text > 1
+        && text.[String.length text - 1] = '\n'
+        && text.[String.length text - 2] <> '\n'))
+    [ hpp_once; cpp_once; ld_once; conf_once ];
+  List.iter
+    (fun emitter ->
+      let name = (emitter : Bootgen.emitter).Bootgen.name in
+      let path = (emitter : Bootgen.emitter).Bootgen.relative_path in
+      let text = (emitter : Bootgen.emitter).Bootgen.render () in
+      let head = Bootgen.banner path in
+      equal_string
+        (name ^ " starts with the banner")
+        head
+        (String.sub text 0 (String.length head)))
+    Bootgen.emitters;
+  check "no render embeds an absolute path"
+    (not
+       (List.exists
+          (fun text ->
+            Text.contains text "/home/" || Text.contains text "/nix/store/")
+          [ hpp_once; cpp_once; ld_once; conf_once ]));
+  check "the request table seeds the briefed requests"
+    (List.for_all
+       (fun accessor ->
+         List.exists
+           (fun request -> request.Bootgen.accessor = accessor)
+           Bootgen.requests)
+       [ "cmdline"; "hhdm_offset"; "memmap" ]);
+  check "every request names a limine macro"
+    (List.for_all
+       (fun request ->
+         Text.contains
+           (Bootgen.render_requests_cpp ())
+           request.Bootgen.request_id_macro)
+       Bootgen.requests);
+  check "stack size is not a request"
+    (not
+       (List.exists
+          (fun request ->
+            Text.contains request.Bootgen.request_type "stack_size")
+          Bootgen.requests));
+  let conf = conf_once in
+  check "the conf matches the mkiso.sh table"
+    (Text.contains conf "timeout: 0\n/DreadheadOS\n    protocol: limine\n");
+  check "the linker script keeps the image base"
+    (Text.contains ld_once ". = 0xffffffff80000000;");
+  check "the linker script keeps the entry"
+    (Text.contains ld_once "ENTRY(_start)");
+  check "the limine sections are data-bound and KEEP-pinned"
+    (Text.contains ld_once
+       "    .limine_requests : ALIGN(8)\n\
+       \    {\n\
+       \        KEEP(*(.limine_requests))\n\
+       \    } :data")
+
 let text_checks () =
   let find = Text.find_sub in
   check "find_sub finds at the start" (find "abcabc" "abc" 0 = Some 0);
@@ -1736,6 +2278,7 @@ let unit_suites =
     ("process_helpers", process_helpers);
     ("shell_helpers", shell_helpers);
     ("text", text_checks);
+    ("bootgen", bootgen_checks);
   ]
 
 let run dispatch _arguments =
@@ -1755,11 +2298,11 @@ let run dispatch _arguments =
         with exn -> fail name ("crashed: " ^ Printexc.to_string exn))
     unit_suites;
   let unit_total = !checks in
-  (* 204 unit checks live in the suites above. The parity fixtures and the
-     repro regressions are counted separately below. *)
-  if unit_total <> 204 then
+  (* The unit suites' check count is asserted below; bump it whenever a suite
+     grows, which is exactly the gate the C++ port used. *)
+  if unit_total <> 279 then
     fail "unit check count"
-      (Printf.sprintf "expected 204, got %d (yaml_config %d)" unit_total
+      (Printf.sprintf "expected 279, got %d (yaml_config %d)" unit_total
          yaml_checks);
   (try golden dispatch run_self ()
    with exn -> fail "golden" ("crashed: " ^ Printexc.to_string exn));

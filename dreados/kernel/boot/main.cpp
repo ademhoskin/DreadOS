@@ -2,7 +2,7 @@
 #include <dreadstd/core/str_view.hpp>
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/txt/format.hpp>
-#include <limine.h>
+#include <kernel/gen/limine_requests.hpp>
 
 using dreadstd::core::StrView;
 using dreadstd::core::u32;
@@ -10,15 +10,13 @@ using dreadstd::core::u64;
 
 namespace
 {
-/// Request Limine base revision 6 (README.md).
-constexpr u64 REQUESTED_BASE_REVISION = 6;
 /// Revision 4 has different HHDM and RSDP semantics, so below 5 is unknown.
-constexpr u64 MIN_BASE_REVISION = 5;
+constexpr u64 MIN_BASE_REVISION{5};
 /// 64 KiB, matching the stack arch/x86_64/entry.S switches to.
-constexpr u64 BOOT_STACK_SIZE = 64UL * 1024UL;
+constexpr u64 BOOT_STACK_SIZE{64UL * 1024UL};
 /// isa-debug-exit codes (README.md).
-constexpr u32 EXIT_OK = 0;
-constexpr u32 EXIT_BOOT_FAILED = 2;
+constexpr u32 EXIT_OK{0};
+constexpr u32 EXIT_BOOT_FAILED{2};
 /// The only test M0 implements.
 constexpr StrView SMOKE_TEST{"test=smoke"};
 } // namespace
@@ -26,31 +24,18 @@ constexpr StrView SMOKE_TEST{"test=smoke"};
 extern "C"
 {
     alignas(16) char boot_stack[BOOT_STACK_SIZE];
-    u64 boot_bss_sentinel = 0;
-
-    __attribute__((
-        used, retain, section(".limine_requests_start"))) volatile u64 limine_requests_start[] =
-        LIMINE_REQUESTS_START_MARKER;
-
-    __attribute__((used, retain, section(".limine_requests"))) volatile u64 limine_base_revision[] =
-        LIMINE_BASE_REVISION(REQUESTED_BASE_REVISION);
-
-    __attribute__((
-        used, retain, section(".limine_requests"))) volatile limine_executable_cmdline_request
-        limine_cmdline_request = {
-            .id = LIMINE_EXECUTABLE_CMDLINE_REQUEST_ID,
-            .revision = 0,
-            .response = nullptr,
-    };
-
-    __attribute__((
-        used, retain, section(".limine_requests_end"))) volatile u64 limine_requests_end[] =
-        LIMINE_REQUESTS_END_MARKER;
+    u64 boot_bss_sentinel{0};
 
     [[noreturn]] void early_exit(u32 code);
     void serial_init();
     void serial_putc(char byte);
 } // extern "C"
+
+/// The trap the generated accessors call when a required response is missing.
+extern "C" [[noreturn]] void boot_failed()
+{
+    early_exit(EXIT_BOOT_FAILED);
+}
 
 namespace
 {
@@ -75,7 +60,7 @@ static_assert(Sink<SerialSink>);
 
 auto as_view(const char* text) -> StrView
 {
-    usize length = 0;
+    usize length{0};
     while (text[length] != '\0')
     {
         ++length;
@@ -87,11 +72,11 @@ auto as_view(const char* text) -> StrView
 /// unrecognised test= all return false; the caller exits 2 for every one.
 auto selects_smoke(StrView cmdline) -> bool
 {
-    char const* const start = cmdline.data();
-    char const* const last = start + cmdline.size();
-    for (char const* first = start; first != last;)
+    char const* const start{cmdline.data()};
+    char const* const last{start + cmdline.size()};
+    for (char const* first{start}; first != last;)
     {
-        char const* token_last = first;
+        char const* token_last{first};
         while (token_last != last && *token_last != ' ')
         {
             ++token_last;
@@ -109,21 +94,21 @@ auto selects_smoke(StrView cmdline) -> bool
 
 extern "C" [[noreturn]] void kmain()
 {
+    using dread::bootgen::base_revision_ok;
+    using dread::bootgen::cmdline;
     using dreadstd::txt::printk;
 
     serial_init();
     SerialSink sink{};
     printk(sink, "dread: boot ok");
 
-    if (!LIMINE_LOADED_BASE_REVISION_VALID(limine_base_revision) ||
-        LIMINE_LOADED_BASE_REVISION(limine_base_revision) < MIN_BASE_REVISION)
+    if (!base_revision_ok(MIN_BASE_REVISION))
     {
         early_exit(EXIT_BOOT_FAILED);
     }
 
-    const limine_executable_cmdline_response* response = limine_cmdline_request.response;
-    if (response == nullptr || response->cmdline == nullptr ||
-        !selects_smoke(as_view(response->cmdline)))
+    char const* const cmdline_text{cmdline()};
+    if (cmdline_text == nullptr || !selects_smoke(as_view(cmdline_text)))
     {
         early_exit(EXIT_BOOT_FAILED);
     }

@@ -75,7 +75,7 @@ A claim without a gate is a comment. Budgets are numbers in
 - Freestanding: no libc, no C++ standard library, no exceptions, no RTTI, no
   `operator new`, no TLS, no global constructors. In the kernel build every TU compiles
   with `-ffreestanding -fno-exceptions -fno-rtti -mno-red-zone -mcmodel=kernel
-  -mgeneral-regs-only`. The arch-free sources compile hosted, without the kernel flag
+-mgeneral-regs-only`. The arch-free sources compile hosted, without the kernel flag
   set, for the host tier.
 - The kernel defines exactly these and nothing else may be undefined: `memcpy`,
   `memmove`, `memset`, `memcmp`, `__stack_chk_fail`, `__stack_chk_guard`.
@@ -86,6 +86,11 @@ A claim without a gate is a comment. Budgets are numbers in
 - The datapath never allocates, never takes a `Mutex`, never faults, never formats.
   A `Spinlock` section is bounded and contains no calls except leaf helpers.
 - A per-CPU pointer is only valid inside a `preempt_guard`.
+- Every variable declaration is brace-initialized: `T x{v};` and value-init
+  `T x{};`, never `T x = v;`. Aggregates name their fields in braced inits.
+  The `=` forms that are not declarations keep the sign: assignments, compound
+  assignment, `= default`, `= delete`, `= 0`, aliases, enumerators and default
+  arguments.
 - No 128-bit division, no VLAs, no recursion past a documented bound, no virtual call on
   the packet path.
 - **No `NOLINT`, ever.** If a check is wrong here, exclude it in `.clang-tidy` with the
@@ -124,6 +129,8 @@ apply to it.
 ## Where things live
 
 - `README.md` — the current overview, layout and status entry point.
+- `docs/cpp.md` and `docs/ocaml.md` — the C++ and OCaml convention documents; read them instead of re-deriving style and conversion rules.
+- `docs/generators.md` — the design doc for generated artifacts: what `dread bootgen` builds today and the proposed `dread schema` IDL.
 - `dread gates status` — the only status source. Do not mirror status elsewhere.
 - `dreados/kernel/` — boot, arch and memory management; drivers and the network stack as they land.
 - `dreados/tests/budgets/` — the recorded budget numbers and each gate's threshold.

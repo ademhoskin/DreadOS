@@ -19,7 +19,7 @@ status-md: build-debug
     build/debug/dread gates status --markdown
 
 # Everything a commit must pass. SKIP is allowed while the tree is pre-alpha.
-check: fmt-check style tidy budgets test-harness test-host test-kernel lint-dreadtools lint-workflows
+check: fmt-check style tidy budgets test-harness test-host test-kernel lint-dreadtools lint-workflows bootgen-check
 
 # The gate for tiers whose kernel variants exist; each milestone moves its gate here as it lands.
 check-full: check test-qemu test-shape test-uapi
@@ -55,6 +55,9 @@ style: build-debug
 
 budgets: build-debug
     build/debug/dread gates run budgets -- build/debug/dread budgets --check
+
+bootgen-check: build-debug
+    build/debug/dread bootgen --check
 
 test-harness: build-debug
     build/debug/dread gates run harness -- bash -c 'cd dreadtools && dune build --no-buffer --force @runtest && ../build/debug/dread selftest'

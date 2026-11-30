@@ -7,6 +7,7 @@ gates      run <tier> [--strict] -- <command...>
 budgets    [--check]
 workflows
 tidy       [--compile-commands <path>] [--jobs N]
+bootgen    [--write|--check]
 style
 qemu       --iso <path> [--expect <marker>]... [--forbid <marker>]... [--exit-code N|--any-exit]
            [--serial <path>] [--smp N] [--mem <size>] [--icount] [--kvm] [--trace]
@@ -46,6 +47,7 @@ let rec dispatch argv =
       else if command = "workflows" then Workflows.command rest
       else if command = "tidy" then Tidy.command rest
       else if command = "style" then Style.command rest
+      else if command = "bootgen" then Bootgen.command rest
       else if command = "selftest" then Selftest.run dispatch rest
       else begin
         Printf.eprintf "dread: unknown command '%s'\n\n%s\n" command usage;

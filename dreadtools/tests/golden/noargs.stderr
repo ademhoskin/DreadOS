@@ -6,6 +6,7 @@ gates      run <tier> [--strict] -- <command...>
 budgets    [--check]
 workflows
 tidy       [--compile-commands <path>] [--jobs N]
+bootgen    [--write|--check]
 style
 qemu       --iso <path> [--expect <marker>]... [--forbid <marker>]... [--exit-code N|--any-exit]
            [--serial <path>] [--smp N] [--mem <size>] [--icount] [--kvm] [--trace]
