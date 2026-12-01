@@ -131,6 +131,7 @@ template<typename T>
 /// the cast gate has exactly one site: device registers and page tables arrive
 /// as numbers, and every one of them should look like this call. Not
 /// `constexpr`: an integer-to-pointer conversion is not a constant expression.
+
 /// Reinterprets the bits of `source` as a `To`.
 ///
 /// @tparam To the destination type; trivially copyable, and the same size as
