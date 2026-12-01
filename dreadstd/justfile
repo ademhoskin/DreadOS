@@ -37,10 +37,22 @@ kernel_flags := "-mno-red-zone -mcmodel=kernel -mgeneral-regs-only -O3"
 # The compiler the probe gates use: one that adds no flags of its own. The nix
 # cc-wrapper appends -fzero-call-used-regs=used-gpr after every flag this file
 # passes, and that spills a return value in every function, so the same probe
-# reports an 8-byte frame in the devshell and 0 with a plain clang: a table taken
-# through the wrapper would describe the wrapper, not the code. The devshell
-# exports the unwrapped path; outside one this is the plain clang++ on PATH.
-probe_cxx := `printenv DREADSTD_PROBE_CXX || echo clang++` + " -std=c++23"
+# reports an 8-byte frame through the wrapper and 0 with a plain clang: a
+# table taken through the wrapper would describe the wrapper, not the code.
+#
+# The stack-usage budgets in tests/budgets/stack.txt were recorded on
+# clang-unwrapped (no cc-wrapper hardening), which dreadstd's own devshell
+# exports as DREADSTD_PROBE_CXX. Measuring with the wrapped compiler instead
+# adds 8 bytes to every frame and the budgets cannot hold, so
+# there is no silent fallback: resolve from the environment, then from this
+# flake's devshell, and fail with a clear message when neither has it.
+probe_cxx := if `printenv DREADSTD_PROBE_CXX || true` != "" {
+    `printenv DREADSTD_PROBE_CXX` + " -std=c++23"
+} else if `nix develop -c bash -c 'printenv DREADSTD_PROBE_CXX || true' || true` != "" {
+    `nix develop -c bash -c 'printenv DREADSTD_PROBE_CXX'` + " -std=c++23"
+} else {
+    error("DREADSTD_PROBE_CXX is missing: the stack budgets were recorded on clang-unwrapped, which dreadstd's devshell exports; enter `nix develop` in dreadstd/ so check-stack measures on the same compiler")
+}
 
 # The instantiation every gate above needs. A header at -fsyntax-only is not
 # checked: a template body is diagnosed where it is instantiated, so this TU is
@@ -55,14 +67,19 @@ probe_tu := "tests/kernel_tu.cpp"
 # the list on one line.
 cpp_sources := `find include examples tests bench -type f \( -name '*.hpp' -o -name '*.cpp' \) 2>/dev/null | tr '\n' ' '`
 
-# cmake-format comes from the devshell (`nix develop`) when there is one, and
-# from Neovim's mason directory otherwise: mason's bin dir is on nvim's PATH but
-# not on the shell's. Resolving at parse time means `just check` works in both
-# environments without the caller having to remember which one they are in.
-cmake_format := if `command -v cmake-format || true` == "" {
-    home_directory() / ".local/share/nvim/mason/bin/cmake-format"
-} else {
+# cmake-format comes from the dreadstd devshell (this directory's flake). The
+# root devshell and the gate's nested shell do not carry it on PATH, and
+# Neovim's mason copy cannot import `cmakelang`, so there is no silent
+# fallback: resolve from PATH first, then from this flake's devshell, and fail
+# with a clear message when neither can find it. Resolving at parse time means
+# `just check` works in every context without the caller remembering which
+# environment they are in.
+cmake_format := if `command -v cmake-format || true` != "" {
     "cmake-format"
+} else if `nix develop -c bash -c 'command -v cmake-format || true' || true` != "" {
+    `nix develop -c bash -c 'command -v cmake-format'`
+} else {
+    error("cmake-format is missing: it is not on PATH and not in the dreadstd devshell; enter `nix develop` in dreadstd/ or install cmake-format (the harness's missing-prerequisite exit is 78)")
 }
 
 # Headers that opt into strict conversion warnings, by name (tests/test_<name>.cpp
@@ -91,6 +108,10 @@ configure:
     # remove. Comparing the cached path with the current one and wiping is
     # cheaper than debugging a mystery.
     want="$(command -v clang++ || true)"
+    if [[ -z $want ]]; then
+        echo "error: clang++ is not on PATH; enter the devshell (nix develop), which provides clang" >&2
+        exit 78
+    fi
     have="$(sed -n 's/^CMAKE_CXX_COMPILER:FILEPATH=//p' build/CMakeCache.txt 2>/dev/null || true)"
     if [[ -n $have && -n $want && $have != "$want" ]]; then
         echo "compiler changed: ${have} -> ${want}" >&2
