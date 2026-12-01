@@ -1,9 +1,10 @@
-// Tests for dreadstd::core::defer and dreadstd::core::scope_exit -- run a callable at scope exit.
+// Tests for dreadstd::core::defer and dreadstd::core::scope_exit -- run a
+// callable at scope exit.
 //
 // Written from the header's contract: the action runs exactly once, on
 // destruction or on `release()`, and a moved-from guard runs nothing. A death
-// test cannot prove "exactly once" in a normal binary -- the failure is a second
-// call, not a crash -- so every case below counts calls instead.
+// test cannot prove "exactly once" in a normal binary -- the failure is a
+// second call, not a crash -- so every case below counts calls instead.
 //
 // The compile-time half is the type's shape: move-only, not assignable, and
 // constrained to a callable whose `operator()` is `noexcept`.
@@ -21,7 +22,8 @@ using dreadstd::core::usize;
 
 namespace
 {
-/// A callable with the required shape, and a name a `static_assert` can mention.
+/// A callable with the required shape, and a name a `static_assert` can
+/// mention.
 struct NoexceptAction
 {
     u32* counter;  ///< incremented when the action runs
@@ -69,7 +71,8 @@ template<typename F>
 concept MoveConstructible = requires(F&& other) { F(static_cast<F&&>(other)); };
 
 template<typename F>
-concept MoveAssignable = requires(F& target, F&& source) { target = static_cast<F&&>(source); };
+concept MoveAssignable =
+    requires(F& target, F&& source) { target = static_cast<F&&>(source); };
 
 template<typename F>
 concept DefaultConstructible = requires { F{}; };
@@ -79,12 +82,15 @@ concept DefaultConstructible = requires { F{}; };
 // The callable constraint: noexcept, and only noexcept
 // ---------------------------------------------------------------------------
 
-static_assert(IsGuard<NoexceptAction>, "a noexcept callable is the accepted shape");
+static_assert(IsGuard<NoexceptAction>,
+              "a noexcept callable is the accepted shape");
 static_assert(IsGuard<EmptyAction>);
 static_assert(!IsGuard<ThrowingAction>, "a callable that may throw is refused");
 
-static_assert(Deferable<NoexceptAction>, "defer is the constructor call sites use");
-static_assert(!Deferable<ThrowingAction>, "and it refuses the throwing callable too");
+static_assert(Deferable<NoexceptAction>,
+              "defer is the constructor call sites use");
+static_assert(!Deferable<ThrowingAction>,
+              "and it refuses the throwing callable too");
 
 // A `noexcept` function pointer is a callable of the same shape.
 static_assert(Deferable<decltype(&free_action)>);
@@ -95,17 +101,21 @@ static_assert(Deferable<decltype(&free_action)>);
 
 using Guard = ScopeExit<NoexceptAction>;
 
-static_assert(!CopyConstructible<Guard>, "a guard is the only owner of its action");
+static_assert(!CopyConstructible<Guard>,
+              "a guard is the only owner of its action");
 static_assert(MoveConstructible<Guard>, "ownership moves");
-static_assert(!MoveAssignable<Guard>, "a closure is not assignable; an assignment has no policy");
-static_assert(!DefaultConstructible<Guard>, "a guard without an action is not a guard");
+static_assert(!MoveAssignable<Guard>,
+              "a closure is not assignable; an assignment has no policy");
+static_assert(!DefaultConstructible<Guard>,
+              "a guard without an action is not a guard");
 
 // The callable is stored inline: one flag on top of it, plus that flag's
 // padding. An empty callable costs one byte, so the guard is two.
 static_assert(sizeof(ScopeExit<EmptyAction>) == 2,
               "an empty callable and the active flag, nothing else");
-static_assert(sizeof(ScopeExit<NoexceptAction>) == 2 * sizeof(usize),
-              "a pointer-sized callable plus the flag, padded to the pointer alignment");
+static_assert(
+    sizeof(ScopeExit<NoexceptAction>) == 2 * sizeof(usize),
+    "a pointer-sized callable plus the flag, padded to the pointer alignment");
 static_assert(alignof(ScopeExit<NoexceptAction>) == alignof(NoexceptAction),
               "the guard adds no alignment");
 

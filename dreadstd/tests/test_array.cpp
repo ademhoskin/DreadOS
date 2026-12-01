@@ -1,17 +1,17 @@
 // Tests for dreadstd::core::array -- the fixed-extent aggregate (T7.02).
 //
-// Two halves. The compile-time half is `static_assert`: the type is an aggregate,
-// its size is the raw array's, and the accessors work in a constant expression --
-// a template that lost those properties would fail to build rather than quietly
-// becoming a runtime cost. The runtime half covers element lifetime (each element
-// constructed once and destroyed once) and the one trapping case, `at()` with an
-// index past the end, which kills the process and is therefore observed from
-// outside with the shared fork helper.
+// Two halves. The compile-time half is `static_assert`: the type is an
+// aggregate, its size is the raw array's, and the accessors work in a constant
+// expression -- a template that lost those properties would fail to build
+// rather than quietly becoming a runtime cost. The runtime half covers element
+// lifetime (each element constructed once and destroyed once) and the one
+// trapping case, `at()` with an index past the end, which kills the process and
+// is therefore observed from outside with the shared fork helper.
 //
-// The trap test runs in whatever configuration the suite is built with, which is
-// Release with NDEBUG defined. `at()` therefore traps with NDEBUG set, not only
-// in a debug build; if the check became conditional on NDEBUG again, this test
-// would fail rather than pass vacuously.
+// The trap test runs in whatever configuration the suite is built with, which
+// is Release with NDEBUG defined. `at()` therefore traps with NDEBUG set, not
+// only in a debug build; if the check became conditional on NDEBUG again, this
+// test would fail rather than pass vacuously.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/widths.hpp>
@@ -34,24 +34,29 @@ constexpr Array<u32, 3> THREE{
     .values = {1, 2, 3}
 };
 
-// `constinit`, not `constexpr`: the property here is that the aggregate needs no
-// runtime initializer, which is exactly what a user-declared constructor would
-// have taken away. A `constinit` variable is not readable in a constant
+// `constinit`, not `constexpr`: the property here is that the aggregate needs
+// no runtime initializer, which is exactly what a user-declared constructor
+// would have taken away. A `constinit` variable is not readable in a constant
 // expression, so its values are checked at run time instead.
 constinit Array<u32, 4> const CONSTINIT_NUMBERS{
     .values = {10, 20, 30, 40}
 };
 
 // --- an aggregate, and it stays one ----------------------------------------
-static_assert(std::is_aggregate_v<Array<u32, 3>>,
-              "no user-declared constructor: brace init, constinit and static_assert");
-static_assert(std::is_trivially_copyable_v<Array<u32, 3>>, "and nothing to copy but the elements");
-static_assert(std::is_standard_layout_v<Array<u64, 2>>, "the elements come first and only");
+static_assert(
+    std::is_aggregate_v<Array<u32, 3>>,
+    "no user-declared constructor: brace init, constinit and static_assert");
+static_assert(std::is_trivially_copyable_v<Array<u32, 3>>,
+              "and nothing to copy but the elements");
+static_assert(std::is_standard_layout_v<Array<u64, 2>>,
+              "the elements come first and only");
 
 // --- the elements, and nothing else ---------------------------------------
 static_assert(sizeof(Array<u32, 3>) == 3 * sizeof(u32),
-              "an array is exactly its elements: there is nowhere for a heap handle to hide");
-static_assert(sizeof(Array<u8, 1>) == sizeof(u8), "a one-element array adds no bytes");
+              "an array is exactly its elements: there is nowhere for a heap "
+              "handle to hide");
+static_assert(sizeof(Array<u8, 1>) == sizeof(u8),
+              "a one-element array adds no bytes");
 static_assert(alignof(Array<u64, 2>) == alignof(u64), "and no alignment");
 
 // --- the accessors are constant expressions -------------------------------
@@ -64,7 +69,8 @@ constexpr auto sum_with_range_for() -> u32
     }
     return total;
 }
-static_assert(sum_with_range_for() == 6, "range-for over an array works in a constant expression");
+static_assert(sum_with_range_for() == 6,
+              "range-for over an array works in a constant expression");
 
 constexpr auto accessors_work() -> bool
 {
@@ -78,11 +84,14 @@ constexpr auto accessors_work() -> bool
            numbers.size() == 2 &&
            numbers.data() == &numbers[0];
 }
-static_assert(accessors_work(), "operator[], at, front, back, size and data are constexpr");
+static_assert(accessors_work(),
+              "operator[], at, front, back, size and data are constexpr");
 static_assert(THREE.front() == 1 && THREE.back() == 3,
               "the const overloads of front and back are constexpr");
-static_assert(THREE.end() - THREE.begin() == 3, "const begin/end span exactly N elements");
-static_assert(THREE.data() == THREE.begin(), "data and begin name the same element");
+static_assert(THREE.end() - THREE.begin() == 3,
+              "const begin/end span exactly N elements");
+static_assert(THREE.data() == THREE.begin(),
+              "data and begin name the same element");
 
 // --- exactly N live elements ----------------------------------------------
 /// Counts constructions and destructions, so "each element exactly once" is
@@ -180,8 +189,8 @@ TEST_CASE("at() past the end TRAPS")
 
 TEST_CASE("at() on the last element is in range")
 {
-    // The exact boundary must NOT trap: an off-by-one check that rejects the last
-    // live element is as wrong as one that accepts one past it.
+    // The exact boundary must NOT trap: an off-by-one check that rejects the
+    // last live element is as wrong as one that accepts one past it.
     CHECK_FALSE(dreadstd_test::dies_by_signal(
         []() -> void
         {

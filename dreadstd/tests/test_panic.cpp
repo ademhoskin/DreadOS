@@ -1,16 +1,16 @@
-// Tests for dreadstd::core::panic, dreadstd::core::source_location and the panic hook -- reporting
-// an unrecoverable failure and stopping the machine.
+// Tests for dreadstd::core::panic, dreadstd::core::source_location and the
+// panic hook -- reporting an unrecoverable failure and stopping the machine.
 //
-// A panic does not return, so every case that reaches it runs in a forked child:
-// the parent can wait for it and read a pipe the hook wrote through, which is
-// the only way to see both "the hook ran" and "the machine stopped" from one
-// run. The halt is stubbed at the bottom of this file, the way a platform
-// defines it, and traps so the parent sees a signal-death rather than a clean
-// exit.
+// A panic does not return, so every case that reaches it runs in a forked
+// child: the parent can wait for it and read a pipe the hook wrote through,
+// which is the only way to see both "the hook ran" and "the machine stopped"
+// from one run. The halt is stubbed at the bottom of this file, the way a
+// platform defines it, and traps so the parent sees a signal-death rather than
+// a clean exit.
 //
 // The location half is checked against the line the `panic` call is written on:
-// the default argument is supposed to be evaluated at the call site, and a value
-// captured anywhere else would make every report name panic.hpp.
+// the default argument is supposed to be evaluated at the call site, and a
+// value captured anywhere else would make every report name panic.hpp.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/detail/traits.hpp>
@@ -30,9 +30,10 @@ using dreadstd::core::contract_violation;
 using dreadstd::core::SourceLocation;
 using dreadstd::core::u32;
 
-// The platform's half of `platform::halt`: this hosted test is the platform, and
-// it dies the way the library expects a halt to. Declared by dreadstd, defined here
-// and in tests/kernel_tu.cpp for the same reason: the library never defines it.
+// The platform's half of `platform::halt`: this hosted test is the platform,
+// and it dies the way the library expects a halt to. Declared by dreadstd,
+// defined here and in tests/kernel_tu.cpp for the same reason: the library
+// never defines it.
 namespace dreadstd::core::platform
 {
 [[noreturn]] auto halt() noexcept -> Unit
@@ -79,7 +80,8 @@ CallRecord g_record{};
 /// Copies a view's bytes into a fixed buffer, truncating at `capacity`.
 ///
 /// @return how many bytes were copied
-auto copy_view(char* destination, usize capacity, StrView source) noexcept -> usize
+auto copy_view(char* destination, usize capacity, StrView source) noexcept
+    -> usize
 {
     usize const count{source.size() < capacity ? source.size() : capacity};
     for (usize index{0}; index < count; ++index)
@@ -103,7 +105,8 @@ auto copy_view(char* destination, usize capacity, StrView source) noexcept -> us
 /// Copies a NUL-terminated compiler string into a fixed buffer.
 ///
 /// @return how many bytes were copied, terminator excluded
-auto copy_c_string(char* destination, usize capacity, char const* source) noexcept -> usize
+auto copy_c_string(char* destination, usize capacity,
+                   char const* source) noexcept -> usize
 {
     usize const size{c_string_size(source)};
     usize const count{size < capacity ? size : capacity};
@@ -115,7 +118,8 @@ auto copy_c_string(char* destination, usize capacity, char const* source) noexce
 }
 
 /// @return whether a recorded byte range is exactly `expected`
-[[nodiscard]] auto equals(char const* text, usize size, char const* expected) noexcept -> bool
+[[nodiscard]] auto equals(char const* text, usize size,
+                          char const* expected) noexcept -> bool
 {
     usize index{0};
     for (; index < size && expected[index] != '\0'; ++index)
@@ -129,7 +133,8 @@ auto copy_c_string(char* destination, usize capacity, char const* source) noexce
 }
 
 /// @return whether a recorded byte range ends in `suffix`
-[[nodiscard]] auto ends_with(char const* text, usize size, char const* suffix) noexcept -> bool
+[[nodiscard]] auto ends_with(char const* text, usize size,
+                             char const* suffix) noexcept -> bool
 {
     usize suffix_size{0};
     while (suffix[suffix_size] != '\0')
@@ -153,12 +158,14 @@ auto copy_c_string(char* destination, usize capacity, char const* source) noexce
 /// The hook under test: records the call, then lets `panic` halt.
 auto recording_hook(StrView message, SourceLocation where) noexcept -> Unit
 {
-    g_record              = CallRecord{};
-    g_record.message_size = copy_view(g_record.message.data(), MESSAGE_CAPACITY, message);
-    g_record.file_size    = copy_c_string(g_record.file.data(), FILE_CAPACITY, where.file);
-    g_record.function_size =
-        copy_c_string(g_record.function.data(), FUNCTION_CAPACITY, where.function);
-    g_record.line = where.line;
+    g_record = CallRecord{};
+    g_record.message_size =
+        copy_view(g_record.message.data(), MESSAGE_CAPACITY, message);
+    g_record.file_size =
+        copy_c_string(g_record.file.data(), FILE_CAPACITY, where.file);
+    g_record.function_size = copy_c_string(g_record.function.data(),
+                                           FUNCTION_CAPACITY, where.function);
+    g_record.line          = where.line;
 
     ssize_t const written{write(g_pipe_write, &g_record, sizeof g_record)};
     (void)written;
@@ -208,7 +215,8 @@ auto run_child(panic_hook hook, void (*body)()) -> ChildRun
 
     close(fds[1]);
     ssize_t const got{read(fds[0], &result.record, sizeof result.record)};
-    result.record_received = got >= 0 && static_cast<usize>(got) == sizeof result.record;
+    result.record_received =
+        got >= 0 && static_cast<usize>(got) == sizeof result.record;
     close(fds[0]);
 
     int status{0};
@@ -248,7 +256,8 @@ static_assert(is_same_v<panic_hook, Unit (*)(StrView, SourceLocation) noexcept>,
               "a hook is a noexcept function pointer and nothing more");
 static_assert(sizeof(panic_hook) == sizeof(void*), "installation is one store");
 static_assert(noexcept(panic(StrView{"x"})), "the report path cannot unwind");
-static_assert(noexcept(set_panic_hook(nullptr)), "installing a hook cannot fail");
+static_assert(noexcept(set_panic_hook(nullptr)),
+              "installing a hook cannot fail");
 }  // namespace
 
 TEST_CASE("source_location::current() names the call site")
@@ -274,13 +283,16 @@ TEST_CASE("a panic with no hook installed still halts")
 
 TEST_CASE("the installed hook reports the message and the call site")
 {
-    ChildRun const outcome{run_child(recording_hook, panic_from_named_function)};
+    ChildRun const outcome{
+        run_child(recording_hook, panic_from_named_function)};
 
     REQUIRE(outcome.spawned);
     CHECK(outcome.halted);
     REQUIRE(outcome.record_received);
-    CHECK(equals(outcome.record.message.data(), outcome.record.message_size, "named panic"));
-    CHECK(ends_with(outcome.record.file.data(), outcome.record.file_size, "test_panic.cpp"));
+    CHECK(equals(outcome.record.message.data(), outcome.record.message_size,
+                 "named panic"));
+    CHECK(ends_with(outcome.record.file.data(), outcome.record.file_size,
+                    "test_panic.cpp"));
     CHECK(equals(outcome.record.function.data(), outcome.record.function_size,
                  "panic_from_named_function"));
     CHECK(outcome.record.line == NAMED_PANIC_LINE);
@@ -288,7 +300,8 @@ TEST_CASE("the installed hook reports the message and the call site")
 
 TEST_CASE("clearing the hook stops reporting but not the halt")
 {
-    ChildRun const outcome{run_child(recording_hook, panic_after_clearing_hook)};
+    ChildRun const outcome{
+        run_child(recording_hook, panic_after_clearing_hook)};
 
     REQUIRE(outcome.spawned);
     CHECK(outcome.halted);
@@ -297,13 +310,16 @@ TEST_CASE("clearing the hook stops reporting but not the halt")
 
 TEST_CASE("a located contract violation routes through panic")
 {
-    ChildRun const outcome{run_child(recording_hook, violate_contract_with_location)};
+    ChildRun const outcome{
+        run_child(recording_hook, violate_contract_with_location)};
 
     REQUIRE(outcome.spawned);
     CHECK(outcome.halted);
     REQUIRE(outcome.record_received);
-    CHECK(equals(outcome.record.message.data(), outcome.record.message_size, "contract violation"));
-    CHECK(ends_with(outcome.record.file.data(), outcome.record.file_size, "test_panic.cpp"));
+    CHECK(equals(outcome.record.message.data(), outcome.record.message_size,
+                 "contract violation"));
+    CHECK(ends_with(outcome.record.file.data(), outcome.record.file_size,
+                    "test_panic.cpp"));
     CHECK(equals(outcome.record.function.data(), outcome.record.function_size,
                  "violate_contract_with_location"));
     CHECK(outcome.record.line == CONTRACT_LINE);

@@ -1,7 +1,8 @@
 // Tests for dreadstd::core::endian -- host-to-storage byte-order conversion.
 //
-// Written from the slice's agreed signatures before include/dreadstd/core/endian.hpp
-// existed. A failure here points at a body, not at a test.
+// Written from the slice's agreed signatures before
+// include/dreadstd/core/endian.hpp existed. A failure here points at a body,
+// not at a test.
 //
 // The expectations are built from `__builtin_bswap16/32/64` and from the host
 // order the compiler reports, so they do not repeat the implementation's own
@@ -54,13 +55,15 @@ template<typename T> constexpr auto reversed(T value) -> T
     }
 }
 
-/// What `to_le` and `from_le` must return: the identity on a little-endian host.
+/// What `to_le` and `from_le` must return: the identity on a little-endian
+/// host.
 template<typename T> constexpr auto le_expected(T value) -> T
 {
     return HOST_IS_LITTLE_ENDIAN ? value : reversed(value);
 }
 
-/// What `to_be` and `from_be` must return: the reversal on a little-endian host.
+/// What `to_be` and `from_be` must return: the reversal on a little-endian
+/// host.
 template<typename T> constexpr auto be_expected(T value) -> T
 {
     return HOST_IS_LITTLE_ENDIAN ? reversed(value) : value;
@@ -88,10 +91,11 @@ template<typename T> constexpr auto endpoints_hold() -> bool
 
 /// Every function returns its argument's own type, with no widening.
 template<typename T>
-inline constexpr bool returns_same_type_v{is_same_v<decltype(to_le(T{})), T> &&
-                                          is_same_v<decltype(from_le(T{})), T> &&
-                                          is_same_v<decltype(to_be(T{})), T> &&
-                                          is_same_v<decltype(from_be(T{})), T>};
+inline constexpr bool returns_same_type_v{
+    is_same_v<decltype(to_le(T{})), T> &&
+    is_same_v<decltype(from_le(T{})), T> &&
+    is_same_v<decltype(to_be(T{})), T> &&
+    is_same_v<decltype(from_be(T{})), T>};
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -101,27 +105,38 @@ inline constexpr bool returns_same_type_v{is_same_v<decltype(to_le(T{})), T> &&
 // A little-endian host must leave `to_le` alone and reverse for `to_be`; a
 // big-endian host is the mirror image. The guard keeps the assertion meaningful
 // on whichever host compiles the test instead of assuming x86-64.
-static_assert(!HOST_IS_LITTLE_ENDIAN || to_le(u32{0x01020304}) == u32{0x01020304});
-static_assert(!HOST_IS_LITTLE_ENDIAN || from_le(u32{0x01020304}) == u32{0x01020304});
-static_assert(!HOST_IS_LITTLE_ENDIAN || to_be(u32{0x01020304}) == u32{0x04030201});
-static_assert(!HOST_IS_LITTLE_ENDIAN || from_be(u32{0x01020304}) == u32{0x04030201});
-static_assert(HOST_IS_LITTLE_ENDIAN || to_be(u32{0x01020304}) == u32{0x01020304});
-static_assert(HOST_IS_LITTLE_ENDIAN || from_be(u32{0x01020304}) == u32{0x01020304});
-static_assert(HOST_IS_LITTLE_ENDIAN || to_le(u32{0x01020304}) == u32{0x04030201});
+static_assert(!HOST_IS_LITTLE_ENDIAN ||
+              to_le(u32{0x01020304}) == u32{0x01020304});
+static_assert(!HOST_IS_LITTLE_ENDIAN ||
+              from_le(u32{0x01020304}) == u32{0x01020304});
+static_assert(!HOST_IS_LITTLE_ENDIAN ||
+              to_be(u32{0x01020304}) == u32{0x04030201});
+static_assert(!HOST_IS_LITTLE_ENDIAN ||
+              from_be(u32{0x01020304}) == u32{0x04030201});
+static_assert(HOST_IS_LITTLE_ENDIAN ||
+              to_be(u32{0x01020304}) == u32{0x01020304});
+static_assert(HOST_IS_LITTLE_ENDIAN ||
+              from_be(u32{0x01020304}) == u32{0x01020304});
+static_assert(HOST_IS_LITTLE_ENDIAN ||
+              to_le(u32{0x01020304}) == u32{0x04030201});
 
 // Every width compared against the builtin that spells its reversal, at a value
 // whose bytes are all distinct where the width allows it.
 static_assert(!HOST_IS_LITTLE_ENDIAN ||
-              to_be(u16{0x1234}) == static_cast<u16>(__builtin_bswap16(0x1234)));
+              to_be(u16{0x1234}) ==
+                  static_cast<u16>(__builtin_bswap16(0x1234)));
 static_assert(!HOST_IS_LITTLE_ENDIAN ||
-              to_be(u32{0x12345678}) == static_cast<u32>(__builtin_bswap32(0x12345678u)));
+              to_be(u32{0x12345678}) ==
+                  static_cast<u32>(__builtin_bswap32(0x12345678u)));
 static_assert(!HOST_IS_LITTLE_ENDIAN ||
               to_be(u64{0x123456789ABCDEF0}) ==
                   static_cast<u64>(__builtin_bswap64(0x123456789ABCDEF0ull)));
 static_assert(!HOST_IS_LITTLE_ENDIAN ||
-              from_be(u16{0x1234}) == static_cast<u16>(__builtin_bswap16(0x1234)));
+              from_be(u16{0x1234}) ==
+                  static_cast<u16>(__builtin_bswap16(0x1234)));
 static_assert(!HOST_IS_LITTLE_ENDIAN ||
-              from_be(u32{0x12345678}) == static_cast<u32>(__builtin_bswap32(0x12345678u)));
+              from_be(u32{0x12345678}) ==
+                  static_cast<u32>(__builtin_bswap32(0x12345678u)));
 static_assert(!HOST_IS_LITTLE_ENDIAN ||
               from_be(u64{0x123456789ABCDEF0}) ==
                   static_cast<u64>(__builtin_bswap64(0x123456789ABCDEF0ull)));
@@ -131,9 +146,12 @@ static_assert(!HOST_IS_LITTLE_ENDIAN ||
 // ---------------------------------------------------------------------------
 
 static_assert(endpoints_hold<u8>(), "u8 endpoints through all four functions");
-static_assert(endpoints_hold<u16>(), "u16 endpoints through all four functions");
-static_assert(endpoints_hold<u32>(), "u32 endpoints through all four functions");
-static_assert(endpoints_hold<u64>(), "u64 endpoints through all four functions");
+static_assert(endpoints_hold<u16>(),
+              "u16 endpoints through all four functions");
+static_assert(endpoints_hold<u32>(),
+              "u32 endpoints through all four functions");
+static_assert(endpoints_hold<u64>(),
+              "u64 endpoints through all four functions");
 
 // Each function is directly usable in a `static_assert`, not merely through the
 // helper above.
@@ -150,17 +168,27 @@ static_assert(from_be(u16{0xFFFF}) == be_expected(u16{0xFFFF}));
 // that fails with concrete arguments is a hard error in clang, while the same
 // call through a template parameter is the substitution failure a
 // `requires`-expression turns into `false`.
-template<typename T> inline constexpr bool accepts_to_le{requires { to_le(T{}); }};
-template<typename T> inline constexpr bool accepts_from_le{requires { from_le(T{}); }};
-template<typename T> inline constexpr bool accepts_to_be{requires { to_be(T{}); }};
-template<typename T> inline constexpr bool accepts_from_be{requires { from_be(T{}); }};
+template<typename T>
+inline constexpr bool accepts_to_le{requires { to_le(T{}); }};
+template<typename T>
+inline constexpr bool accepts_from_le{requires { from_le(T{}); }};
+template<typename T>
+inline constexpr bool accepts_to_be{requires { to_be(T{}); }};
+template<typename T>
+inline constexpr bool accepts_from_be{requires { from_be(T{}); }};
 
-static_assert(accepts_to_le<u8> && accepts_to_le<u16> && accepts_to_le<u32> && accepts_to_le<u64>);
+static_assert(accepts_to_le<u8> &&
+              accepts_to_le<u16> &&
+              accepts_to_le<u32> &&
+              accepts_to_le<u64>);
 static_assert(accepts_from_le<u8> &&
               accepts_from_le<u16> &&
               accepts_from_le<u32> &&
               accepts_from_le<u64>);
-static_assert(accepts_to_be<u8> && accepts_to_be<u16> && accepts_to_be<u32> && accepts_to_be<u64>);
+static_assert(accepts_to_be<u8> &&
+              accepts_to_be<u16> &&
+              accepts_to_be<u32> &&
+              accepts_to_be<u64>);
 static_assert(accepts_from_be<u8> &&
               accepts_from_be<u16> &&
               accepts_from_be<u32> &&
@@ -169,9 +197,15 @@ static_assert(!accepts_to_le<int> &&
               !accepts_to_le<bool> &&
               !accepts_to_le<char> &&
               !accepts_to_le<char16_t>);
-static_assert(!accepts_from_le<int> && !accepts_from_le<bool> && !accepts_from_le<char>);
-static_assert(!accepts_to_be<int> && !accepts_to_be<bool> && !accepts_to_be<char>);
-static_assert(!accepts_from_be<int> && !accepts_from_be<bool> && !accepts_from_be<char>);
+static_assert(!accepts_from_le<int> &&
+              !accepts_from_le<bool> &&
+              !accepts_from_le<char>);
+static_assert(!accepts_to_be<int> &&
+              !accepts_to_be<bool> &&
+              !accepts_to_be<char>);
+static_assert(!accepts_from_be<int> &&
+              !accepts_from_be<bool> &&
+              !accepts_from_be<char>);
 
 // And the type of the result is the type of the argument at every width.
 static_assert(returns_same_type_v<u8> &&

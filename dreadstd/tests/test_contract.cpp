@@ -1,5 +1,5 @@
-// Tests for dreadstd::core::contract_violation -- the trap behind every precondition
-// check in the library.
+// Tests for dreadstd::core::contract_violation -- the trap behind every
+// precondition check in the library.
 //
 // These are HOSTED tests: they run on this machine with a normal toolchain.
 // The library itself must stay freestanding, which is checked separately. The

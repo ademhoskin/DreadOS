@@ -3,14 +3,15 @@
 // The type is defined as much by what it refuses as by what it offers: no
 // conversion to or from the word, no word arithmetic, no complement, no
 // truthiness, no comparison against a number, no mixing of two enumerations.
-// No passing test can prove an expression is rejected -- a TU that compiles says
-// nothing about a call that must not -- so this file is compiled *expecting
-// failure*. `just ctest` builds it once per guard via the CMake loop and treats
-// the compiler's refusal as the pass: `WILL_FAIL` inverts the exit status.
+// No passing test can prove an expression is rejected -- a TU that compiles
+// says nothing about a call that must not -- so this file is compiled
+// *expecting failure*. `just ctest` builds it once per guard via the CMake loop
+// and treats the compiler's refusal as the pass: `WILL_FAIL` inverts the exit
+// status.
 //
 // Exactly one `CASE_*` macro is defined per test run, so each refusal is proven
-// on its own rather than the first one masking the rest. Delete a constraint and
-// one of these compiles; ctest then fails.
+// on its own rather than the first one masking the rest. Delete a constraint
+// and one of these compiles; ctest then fails.
 
 #include <dreadstd/core/flags.hpp>
 
@@ -52,7 +53,8 @@ auto main() -> int
     return static_cast<int>(Flags<NotAnEnum>{}.any());
 #elif defined(CASE_FLAGS_MIXED_ENUMS)
     // Two enumerations never combine, whichever side the conversion is on.
-    return static_cast<int>((Flags<Perm>{Perm::read} | Flags<Reg>{Reg::on}).any());
+    return static_cast<int>(
+        (Flags<Perm>{Perm::read} | Flags<Reg>{Reg::on}).any());
 #elif defined(CASE_FLAGS_COMPARE_WORD)
     // The word is not a number to compare against.
     return static_cast<int>(Flags<Perm>{} == 3u);
@@ -63,7 +65,8 @@ auto main() -> int
     // Nor to add.
     return static_cast<int>((Flags<Perm>{} + Flags<Perm>{}).any());
 #elif defined(CASE_FLAGS_COMPLEMENT)
-    // There is no all-mask, so there is no complement: `without` is the spelling.
+    // There is no all-mask, so there is no complement: `without` is the
+    // spelling.
     return static_cast<int>((~Flags<Perm>{}).any());
 #elif defined(CASE_FLAGS_BOOL)
     // No `operator bool`: the question is `any()` or `none()`.

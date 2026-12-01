@@ -4,8 +4,8 @@
 /// @brief Power-of-two alignment and bit logarithms.
 ///
 /// The alignment is a template parameter, so a wrong power of two fails a
-/// `static_assert` instead of computing garbage; `align_up` is the unchecked hot
-/// path and `checked_align_up` is the fallible form. Every function takes
+/// `static_assert` instead of computing garbage; `align_up` is the unchecked
+/// hot path and `checked_align_up` is the fallible form. Every function takes
 /// `UnsignedInteger`, because a signed alignment rounds the wrong way.
 ///
 /// @unc `align_up` has a precondition and does not check it:
@@ -34,7 +34,8 @@ namespace detail
 /// @return whether `value` is nonzero and has exactly one bit set
 /// @note The type is unsigned, so `value - 1` cannot go negative; `0` is
 /// excluded by the first test.
-template<UnsignedInteger T> [[nodiscard]] constexpr auto is_power_of_two(T value) noexcept -> bool
+template<UnsignedInteger T>
+[[nodiscard]] constexpr auto is_power_of_two(T value) noexcept -> bool
 {
     constexpr T zero{};
     return value != zero && (value & static_cast<T>(value - 1)) == zero;
@@ -50,11 +51,13 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto is_power_of_two(T value
 /// leaving the range of `T`
 /// @note The precondition is not checked. Use `checked_align_up` when `value`
 /// is not known to satisfy it.
-template<usize A, UnsignedInteger T> [[nodiscard]] constexpr auto align_up(T value) noexcept -> T
+template<usize A, UnsignedInteger T>
+[[nodiscard]] constexpr auto align_up(T value) noexcept -> T
 {
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
-    static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
-                  "A - 1 must fit in T, or the mask truncates and every result is wrong");
+    static_assert(
+        A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
+        "A - 1 must fit in T, or the mask truncates and every result is wrong");
     return static_cast<T>((static_cast<usize>(value) + A - 1) & ~(A - 1));
 }
 
@@ -65,11 +68,13 @@ template<usize A, UnsignedInteger T> [[nodiscard]] constexpr auto align_up(T val
 /// @param value the value to round
 /// @return the greatest multiple of `A` that is not greater than `value`
 /// @note Cannot overflow: rounding down never leaves the range of `T`.
-template<usize A, UnsignedInteger T> [[nodiscard]] constexpr auto align_down(T value) noexcept -> T
+template<usize A, UnsignedInteger T>
+[[nodiscard]] constexpr auto align_down(T value) noexcept -> T
 {
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
-    static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
-                  "A - 1 must fit in T, or the mask truncates and every result is wrong");
+    static_assert(
+        A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
+        "A - 1 must fit in T, or the mask truncates and every result is wrong");
     return static_cast<T>(static_cast<usize>(value) & ~(A - 1));
 }
 
@@ -81,14 +86,16 @@ template<usize A, UnsignedInteger T>
 [[nodiscard]] constexpr auto is_aligned(T value) noexcept -> bool
 {
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
-    static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
-                  "A - 1 must fit in T, or the mask truncates and every result is wrong");
+    static_assert(
+        A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
+        "A - 1 must fit in T, or the mask truncates and every result is wrong");
     return (static_cast<usize>(value) & (A - 1)) == 0;
 }
 
 /// @param value the value to measure
 /// @return the number of bits needed to represent `value`; `0` for `0`
-template<UnsignedInteger T> [[nodiscard]] constexpr auto bit_width(T value) noexcept -> T
+template<UnsignedInteger T>
+[[nodiscard]] constexpr auto bit_width(T value) noexcept -> T
 {
     T width{};
     while (value != T{})
@@ -104,7 +111,8 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto bit_width(T value) noex
 /// @note `log2_floor(0)` is defined as 0 rather than left undefined: no bit is
 /// set, and 0 is the value that lets a shift loop terminate without a branch.
 /// `bit_width(0) == 0` is how a caller tells "zero" from "one".
-template<UnsignedInteger T> [[nodiscard]] constexpr auto log2_floor(T value) noexcept -> T
+template<UnsignedInteger T>
+[[nodiscard]] constexpr auto log2_floor(T value) noexcept -> T
 {
     return value == T{} ? T{} : static_cast<T>(bit_width(value) - 1);
 }
@@ -113,7 +121,8 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto log2_floor(T value) noe
 /// @return the smallest `k` with `2^k >= value`; `0` when `value` is 0 or 1
 /// @note For `value > 1` this is `bit_width(value - 1)`, which is why the
 /// result never overflows `T` even when `2^floor(log2(value))` is the top bit.
-template<UnsignedInteger T> [[nodiscard]] constexpr auto log2_ceil(T value) noexcept -> T
+template<UnsignedInteger T>
+[[nodiscard]] constexpr auto log2_ceil(T value) noexcept -> T
 {
     return value <= T{1} ? T{} : bit_width(static_cast<T>(value - 1));
 }
@@ -128,11 +137,13 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto log2_ceil(T value) noex
 /// @note This is `align_up` with the precondition turned into a value, for
 /// callers whose input comes from outside the program.
 template<usize A, UnsignedInteger T>
-[[nodiscard]] constexpr auto checked_align_up(T value) noexcept -> Result<T, ArithmeticError>
+[[nodiscard]] constexpr auto checked_align_up(T value) noexcept
+    -> Result<T, ArithmeticError>
 {
     static_assert(detail::is_pow2(A), "A must be a nonzero power of two");
-    static_assert(A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
-                  "A - 1 must fit in T, or the mask truncates and every result is wrong");
+    static_assert(
+        A - 1 <= static_cast<usize>(static_cast<T>(~T{0})),
+        "A - 1 must fit in T, or the mask truncates and every result is wrong");
     constexpr T max{static_cast<T>(~T{})};
     if (value > static_cast<T>(max - static_cast<T>(A - 1)))
     {

@@ -3,24 +3,25 @@
 /// @file locked.hpp
 /// @brief A value bundled with its spin lock, reachable only through a guard.
 ///
-/// `Locked<T>` owns a `Spinlock` and a `T`, and the only way to reach the `T` is a `Guard` from
-/// `lock()` or `try_lock()`. There is no public accessor, so a call site that forgets to lock
-/// does not compile: the invariant lives in the type. One holder at a time; the guard is neither
-/// copyable nor movable, so one destructor unlocks once. The underlying acquire exchange and
-/// release store are the ordering, which `Locked` does not extend. A holder must not block on the
-/// panic path; see `Spinlock`.
+/// `Locked<T>` owns a `Spinlock` and a `T`, and the only way to reach the `T`
+/// is a `Guard` from `lock()` or `try_lock()`. There is no public accessor, so
+/// a call site that forgets to lock does not compile: the invariant lives in
+/// the type. One holder at a time; the guard is neither copyable nor movable,
+/// so one destructor unlocks once. The underlying acquire exchange and release
+/// store are the ordering, which `Locked` does not extend. A holder must not
+/// block on the panic path; see `Spinlock`.
 ///
 /// @unc Re-entrance and deadlock are not detected: locking the same `Locked`
 /// twice spins forever on the inner spinlock, and two `Locked` objects taken in
 /// opposite orders deadlock exactly as their raw locks would. A `Guard` stored
-/// past the lifetime of its `Locked` dereferences freed storage. The value's own
-/// invariants are outside the lock's reach -- a `T` that is itself shared, or a
-/// reference stored in `T` that escapes the guard, is the caller's contract.
-/// `try_lock` returning an empty guard is a value, not a trap, but callers who
-/// do not check it get a default-constructed `T`-free guard whose dereference is
-/// undefined behaviour; the type cannot make a failed try-lock evident at the
-/// dereference. The thread-safety attributes mark `Locked` as a mutex and the
-/// guard as scoped, which catches an accessor added later without
+/// past the lifetime of its `Locked` dereferences freed storage. The value's
+/// own invariants are outside the lock's reach -- a `T` that is itself shared,
+/// or a reference stored in `T` that escapes the guard, is the caller's
+/// contract. `try_lock` returning an empty guard is a value, not a trap, but
+/// callers who do not check it get a default-constructed `T`-free guard whose
+/// dereference is undefined behaviour; the type cannot make a failed try-lock
+/// evident at the dereference. The thread-safety attributes mark `Locked` as a
+/// mutex and the guard as scoped, which catches an accessor added later without
 /// `requires_capability`, but the current guarantee against direct access is
 /// the private member, not the analyzer.
 
@@ -55,8 +56,8 @@ public:
     /// nor movable, so there is exactly one unlock and no moved-from state that
     /// could unlock twice.
     ///
-    /// @note Default construction is private: an empty guard is produced only by
-    /// a failed `try_lock`, and `operator bool` is the question that
+    /// @note Default construction is private: an empty guard is produced only
+    /// by a failed `try_lock`, and `operator bool` is the question that
     /// distinguishes it.
     class [[clang::scoped_lockable]] Guard
     {
@@ -109,9 +110,9 @@ public:
         /// guard
         /// @pre the pointer must not be dereferenced when `operator bool` is
         /// false
-        /// @note The named form for a call site that wants a pointer rather than
-        /// the operators; it is the same borrow, with the same lifetime -- the
-        /// guard, not the `Locked`.
+        /// @note The named form for a call site that wants a pointer rather
+        /// than the operators; it is the same borrow, with the same lifetime --
+        /// the guard, not the `Locked`.
         [[nodiscard]] auto get() const noexcept -> T*
         {
             return m_owner == nullptr ? nullptr : &m_owner->m_value;
@@ -132,7 +133,8 @@ public:
         ///
         /// @param owner the locked value
         /// @post the inner lock is held
-        explicit Guard(Locked& owner) noexcept __attribute__((acquire_capability(owner)))
+        explicit Guard(Locked& owner) noexcept
+            __attribute__((acquire_capability(owner)))
             : m_owner{&owner}
         {
             m_owner->m_lock.lock();
@@ -162,7 +164,9 @@ public:
             return Unit{};
         }
 
-        Locked* m_owner{nullptr};  ///< the owner while held, `nullptr` when empty
+        Locked* m_owner{
+            nullptr,
+        };  ///< the owner while held, `nullptr` when empty
     };
 
     /// A `Locked` holding a default-constructed `T`.
@@ -200,7 +204,8 @@ public:
     /// @return a guard that holds the lock
     /// @pre the calling thread does not already hold this lock
     /// @note Never on a panic path: this waits, and a panic path may not.
-    [[nodiscard]] auto __attribute__((acquire_capability())) lock() noexcept -> Guard
+    [[nodiscard]] auto __attribute__((acquire_capability())) lock() noexcept
+        -> Guard
     {
         return Guard{*this};
     }
@@ -211,7 +216,8 @@ public:
     /// thread held it; `operator bool` is the question
     /// @note The non-blocking form, for a panic path or a caller that has other
     /// work to do. The empty result is a value, not a trap.
-    [[nodiscard]] auto __attribute__((try_acquire_capability(true))) try_lock() noexcept -> Guard
+    [[nodiscard]] auto __attribute__((try_acquire_capability(true)))
+    try_lock() noexcept -> Guard
     {
         if (!m_lock.try_lock())
         {

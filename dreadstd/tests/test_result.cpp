@@ -1,4 +1,5 @@
-// Tests for dreadstd::core::Result -- value-or-error with no allocation and no throwing.
+// Tests for dreadstd::core::Result -- value-or-error with no allocation and no
+// throwing.
 //
 // The interesting properties are compile-time facts (layout, triviality, the
 // constraint) and one runtime property that cannot be observed in-process: a
@@ -52,21 +53,26 @@ using R = Result<int, Err>;
 
 // The tag must be free: a u64 payload that already carries 8 bytes of alignment
 // has room for a one-byte state.
-static_assert(sizeof(Result<std::uint64_t, Err>) == 16, "the tag costs nothing");
+static_assert(sizeof(Result<std::uint64_t, Err>) == 16,
+              "the tag costs nothing");
 static_assert(sizeof(Result<std::uint32_t, Err>) == 8, "the tag costs nothing");
 
 // No destructor is what makes the type memcpy-able and literal. If this fails,
-// someone added a member with a destructor and the constexpr guarantees are gone.
-static_assert(std::is_trivially_copyable_v<R>, "a Result must stay memcpy-able");
+// someone added a member with a destructor and the constexpr guarantees are
+// gone.
+static_assert(std::is_trivially_copyable_v<R>,
+              "a Result must stay memcpy-able");
 static_assert(std::is_trivially_destructible_v<R>, "no destructor");
 
-// The constraint rejects anything that is not trivially copyable, on both sides.
+// The constraint rejects anything that is not trivially copyable, on both
+// sides.
 static_assert(IsResult<int, Err>);
 static_assert(!IsResult<std::string, Err>, "T must be trivially copyable");
 static_assert(!IsResult<int, std::string>, "E must be trivially copyable");
 
 // Both arms always exist, so both must be default constructible. This is the
-// price of storing them without a union: the inactive arm still holds an object.
+// price of storing them without a union: the inactive arm still holds an
+// object.
 struct NoDefault
 {
     NoDefault() = delete;
@@ -78,7 +84,8 @@ struct NoDefault
 static_assert(std::is_trivially_copyable_v<NoDefault>);
 static_assert(!IsResult<NoDefault, Err>, "T must be default constructible");
 
-// The whole point of the representation: overflow checks are compile-time facts.
+// The whole point of the representation: overflow checks are compile-time
+// facts.
 static_assert(*add_checked(2, 3) == 5);
 static_assert(add_checked(2, 3).has_value());
 static_assert(!add_checked(0x7FFFFFFF, 1).has_value());
@@ -244,18 +251,24 @@ constexpr auto checked_scale_identity(int value) -> Result<int, Err>
 /// Three fallible steps chained without a branch at each one.
 constexpr auto chained(int start) -> Result<int, Err>
 {
-    return checked_scale(start, 3).and_then(checked_increment).and_then(checked_scale_identity);
+    return checked_scale(start, 3)
+        .and_then(checked_increment)
+        .and_then(checked_scale_identity);
 }
 }  // namespace
 
 static_assert(*chained(7) == 22, "7 * 3 + 1, each step propagated");
-static_assert(!chained(0x40000000).has_value(), "the middle step overflows and the chain stops");
-static_assert(chained(0x40000000).error() == Err::full, "and the first error is the one reported");
+static_assert(!chained(0x40000000).has_value(),
+              "the middle step overflows and the chain stops");
+static_assert(chained(0x40000000).error() == Err::full,
+              "and the first error is the one reported");
 
 // `transform` maps the value and leaves the error arm alone, still constexpr.
-static_assert(*Result<int, Err>{5}.transform([](int v) -> int { return v * 2; }) == 10);
-static_assert(
-    !Result<int, Err>::err(Err::oom).transform([](int v) -> int { return v * 2; }).has_value());
+static_assert(*Result<int, Err>{5}.transform([](int v) -> int
+                                             { return v * 2; }) == 10);
+static_assert(!Result<int, Err>::err(Err::oom)
+                   .transform([](int v) -> int { return v * 2; })
+                   .has_value());
 
 TEST_CASE("DREADSTD_TRY propagates at run time")
 {
@@ -264,10 +277,12 @@ TEST_CASE("DREADSTD_TRY propagates at run time")
     auto const three_calls{[](int a, int b, int c) -> R
                            {
                                int const x{DREADSTD_TRY(checked_scale(a, b))};
-                               // DREADSTD_TRY yields the value, not the result, so the transform
-                               // chains inside it rather than on it.
-                               return DREADSTD_TRY(checked_increment(x).transform(
-                                   [c](int y) -> int { return y + c; }));
+                               // DREADSTD_TRY yields the value, not the result,
+                               // so the transform chains inside it rather than
+                               // on it.
+                               return DREADSTD_TRY(
+                                   checked_increment(x).transform(
+                                       [c](int y) -> int { return y + c; }));
                            }};
 
     CHECK(*three_calls(2, 3, 4) == 11);

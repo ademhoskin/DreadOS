@@ -5,11 +5,12 @@
 // assertion. The arena hands out `Span<u8>`, so a test can compare the returned
 // pointers and write through them; nothing here constructs an object.
 //
-// The storage is `alignas(4096)` on purpose. The header aligns the cursor, which
-// is an offset into the span, so an absolute alignment claim only holds when the
-// span's own first byte is aligned at least as strictly as the strictest request
-// -- the alignment test below would otherwise be asserting the base's alignment,
-// not the arena's rounding.
+// The storage is `alignas(4096)` on purpose. The header aligns the cursor,
+// which is an offset into the span, so an absolute alignment claim only holds
+// when the span's own first byte is aligned at least as strictly as the
+// strictest request
+// -- the alignment test below would otherwise be asserting the base's
+// alignment, not the arena's rounding.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/span.hpp>
@@ -27,8 +28,8 @@ using dreadstd::core::usize;
 
 namespace
 {
-/// Large enough that every alignment case below -- up to a 4 KiB boundary -- has
-/// room for its allocations plus the padding each one spends.
+/// Large enough that every alignment case below -- up to a 4 KiB boundary --
+/// has room for its allocations plus the padding each one spends.
 constexpr usize ARENA_STORAGE{32'768};
 
 /// The strictest alignment any case asks for, so the buffer's own alignment
@@ -171,8 +172,8 @@ TEST_CASE("the alignment padding before a block is spent, not reclaimed")
 
     auto const first{a.alloc(1, 64)};
     REQUIRE(first.has_value());
-    // The cursor starts at offset zero, which is already a multiple of 64, so the
-    // first block needs no padding and the cursor is one byte in.
+    // The cursor starts at offset zero, which is already a multiple of 64, so
+    // the first block needs no padding and the cursor is one byte in.
     CHECK(a.used() == 1);
 
     auto const second{a.alloc(1, 64)};
@@ -193,7 +194,8 @@ TEST_CASE("a later allocation starts where the previous one ended")
     CHECK(offset_from(first->data(), second->data()) == 10);
 }
 
-TEST_CASE("the alignment is an offset, so a misaligned base gives a misaligned span")
+TEST_CASE(
+    "the alignment is an offset, so a misaligned base gives a misaligned span")
 {
     // The header says the cursor is rounded, not the address. Handing it a base
     // one byte into the buffer makes that visible: the offset is a multiple of
@@ -211,7 +213,8 @@ TEST_CASE("the alignment is an offset, so a misaligned base gives a misaligned s
 // Failure
 // ---------------------------------------------------------------------------
 
-TEST_CASE("a failed allocation leaves the cursor and the remaining bytes untouched")
+TEST_CASE(
+    "a failed allocation leaves the cursor and the remaining bytes untouched")
 {
     Arena a{fresh_arena()};
 
@@ -259,7 +262,8 @@ TEST_CASE("an aligned request spends padding before it checks the payload fits")
     CHECK(a.remaining() == 7);
 }
 
-TEST_CASE("aligned allocations that fill the arena leave no room for a final request")
+TEST_CASE(
+    "aligned allocations that fill the arena leave no room for a final request")
 {
     // 1 + (7 padding + 7 payload) = 15 of 16 bytes. One byte is free, but
     // reaching the next 8-byte boundary from offset 15 costs that byte of
@@ -312,14 +316,15 @@ TEST_CASE("an alignment the capacity cannot reach is reported as exhaustion")
     Array<u8, 64> buffer{};
     Arena a{Span<u8>(buffer.data(), sizeof(buffer))};
 
-    // From offset zero a 128-byte alignment needs no padding, so it succeeds even
-    // though the buffer is 64 bytes: padding is the only cost, not the alignment.
+    // From offset zero a 128-byte alignment needs no padding, so it succeeds
+    // even though the buffer is 64 bytes: padding is the only cost, not the
+    // alignment.
     auto const first{a.alloc(8, 128)};
     REQUIRE(first.has_value());
     CHECK(a.used() == 8);
 
-    // With the cursor past zero the padding no longer fits, and that is the same
-    // answer as any other request that does not fit.
+    // With the cursor past zero the padding no longer fits, and that is the
+    // same answer as any other request that does not fit.
     auto const block{a.alloc(8, 128)};
     REQUIRE_FALSE(block.has_value());
     CHECK(block.error() == ArenaError::Exhausted);
@@ -430,11 +435,13 @@ TEST_CASE("live spans never overlap and every byte in them is writable")
     {
         for (usize byte{0}; byte < BLOCK; ++byte)
         {
-            CHECK(blocks[index][byte] == static_cast<u8>(index * BLOCK + byte + 1));
+            CHECK(blocks[index][byte] ==
+                  static_cast<u8>(index * BLOCK + byte + 1));
         }
         if (index + 1 < COUNT)
         {
-            CHECK(offset_from(blocks[index].data(), blocks[index + 1].data()) >= BLOCK);
+            CHECK(offset_from(blocks[index].data(), blocks[index + 1].data()) >=
+                  BLOCK);
         }
     }
 }
@@ -461,10 +468,13 @@ constexpr auto an_oversized_request_changes_nothing() -> bool
     Array<u8, 8> buffer{};
     Arena a{Span<u8>(buffer.data(), sizeof(buffer))};
     auto const block{a.alloc(9, 1)};
-    return !block.has_value() && block.error() == ArenaError::Exhausted && a.used() == 0;
+    return !block.has_value() &&
+           block.error() == ArenaError::Exhausted &&
+           a.used() == 0;
 }
 }  // namespace
 
 static_assert(used_after_one_aligned_block() == 8,
               "an aligned block from offset zero costs itself");
-static_assert(an_oversized_request_changes_nothing(), "a refused request leaves the cursor alone");
+static_assert(an_oversized_request_changes_nothing(),
+              "a refused request leaves the cursor alone");

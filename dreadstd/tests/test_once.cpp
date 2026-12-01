@@ -1,12 +1,12 @@
-// Tests for dreadstd::sync::once -- exactly one callable execution, with no lock and no
-// allocation.
+// Tests for dreadstd::sync::once -- exactly one callable execution, with no
+// lock and no allocation.
 //
-// The single-threaded cases prove the two obvious paths: the first call runs and
-// every later call does not. The concurrent case is a detector for the state
-// machine: a broken compare-exchange that lets two callers win runs the counter
-// twice, and a missing release/acquire edge can let a waiter return before the
-// initialisation is visible. ThreadSanitizer drives the same shape in
-// tests/tsan_sync.cpp, where a downgraded ordering can actually be reported.
+// The single-threaded cases prove the two obvious paths: the first call runs
+// and every later call does not. The concurrent case is a detector for the
+// state machine: a broken compare-exchange that lets two callers win runs the
+// counter twice, and a missing release/acquire edge can let a waiter return
+// before the initialisation is visible. ThreadSanitizer drives the same shape
+// in tests/tsan_sync.cpp, where a downgraded ordering can actually be reported.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -44,15 +44,21 @@ struct ThrowingAction
 };
 
 template<typename F>
-concept CallableOnce =
-    requires(Once& flag, F&& action) { flag.call_once(static_cast<F&&>(action)); };
+concept CallableOnce = requires(Once& flag, F&& action) {
+    flag.call_once(static_cast<F&&>(action));
+};
 
-static_assert(!std::is_copy_constructible_v<Once>, "two flags would run two callables");
+static_assert(!std::is_copy_constructible_v<Once>,
+              "two flags would run two callables");
 static_assert(!std::is_copy_assignable_v<Once>, "same, on assignment");
-static_assert(std::is_default_constructible_v<Once>, "an uninitialised flag needs no argument");
-static_assert(std::is_trivially_destructible_v<Once>, "a flag owns nothing to release");
-static_assert(CallableOnce<NoexceptAction>, "a noexcept callable is the accepted shape");
-static_assert(!CallableOnce<ThrowingAction>, "a throwing callable would leave the state running");
+static_assert(std::is_default_constructible_v<Once>,
+              "an uninitialised flag needs no argument");
+static_assert(std::is_trivially_destructible_v<Once>,
+              "a flag owns nothing to release");
+static_assert(CallableOnce<NoexceptAction>,
+              "a noexcept callable is the accepted shape");
+static_assert(!CallableOnce<ThrowingAction>,
+              "a throwing callable would leave the state running");
 }  // namespace
 
 TEST_CASE("the first call runs and every later call does not")
@@ -99,7 +105,8 @@ TEST_CASE("many threads racing produce exactly one execution")
                   while (!start.load_acquire())
                   {
                   }
-                  flag.call_once([&runs]() noexcept -> void { (void)runs.fetch_add_acq_rel(1); });
+                  flag.call_once([&runs]() noexcept -> void
+                                 { (void)runs.fetch_add_acq_rel(1); });
               }};
 
     Array<std::thread, THREAD_COUNT> threads{};

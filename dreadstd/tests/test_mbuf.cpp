@@ -1,9 +1,10 @@
-// Tests for dreadstd::net::mbuf -- the single-owner packet header over caller storage.
+// Tests for dreadstd::net::mbuf -- the single-owner packet header over caller
+// storage.
 //
-// Written from the header's contract. The headroom arithmetic is the interesting
-// part: push_front may refuse but must never move the packet when it does, and
-// pop_front may not run the length or the headroom under. The trap paths use the
-// fork helper because a violated precondition kills the process.
+// Written from the header's contract. The headroom arithmetic is the
+// interesting part: push_front may refuse but must never move the packet when
+// it does, and pop_front may not run the length or the headroom under. The trap
+// paths use the fork helper because a violated precondition kills the process.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/flags.hpp>
@@ -44,9 +45,11 @@ auto prepend(Mbuf& segment, u8 base, usize count) -> void
 
 static_assert(std::is_trivially_copyable_v<Mbuf>,
               "the header is copied as bytes; the pool owns the storage");
-static_assert(std::is_default_constructible_v<Mbuf>, "which is what a Result payload needs");
+static_assert(std::is_default_constructible_v<Mbuf>,
+              "which is what a Result payload needs");
 static_assert(std::is_same_v<decltype(Mbuf{}.data()), u8*>);
-static_assert(std::is_same_v<decltype(static_cast<Mbuf const*>(nullptr)->data()), u8 const*>);
+static_assert(std::is_same_v<
+              decltype(static_cast<Mbuf const*>(nullptr)->data()), u8 const*>);
 
 // ---------------------------------------------------------------------------
 // Headroom: push_front grows the packet forward, pop_front gives it back
@@ -114,11 +117,13 @@ TEST_CASE("checked_mbuf reports a length that does not fit its storage")
     CHECK(exact->cap() == 64);
     CHECK(exact->headroom() == 16);
 
-    auto too_long{checked_mbuf(Span<u8>{storage.data(), storage.size()}, 16, 49)};
+    auto too_long{
+        checked_mbuf(Span<u8>{storage.data(), storage.size()}, 16, 49)};
     REQUIRE_FALSE(too_long.has_value());
     CHECK(too_long.error() == MbufError::NoSpace);
 
-    auto too_much_headroom{checked_mbuf(Span<u8>{storage.data(), storage.size()}, 65, 0)};
+    auto too_much_headroom{
+        checked_mbuf(Span<u8>{storage.data(), storage.size()}, 65, 0)};
     REQUIRE_FALSE(too_much_headroom.has_value());
     CHECK(too_much_headroom.error() == MbufError::NoSpace);
 }

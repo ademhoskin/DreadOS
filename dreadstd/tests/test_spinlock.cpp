@@ -1,23 +1,24 @@
-// Tests for dreadstd::sync::spinlock -- test-and-set over one atomic flag, `try_lock`, and
-// the interrupt-safe pair.
+// Tests for dreadstd::sync::spinlock -- test-and-set over one atomic flag,
+// `try_lock`, and the interrupt-safe pair.
 //
 // Single-threaded cases first, because they are deterministic: the free/held
 // transitions, the re-entrance the header says is not detected, and the
-// interrupt pair observed through a fake architecture. The concurrent cases come
-// after, and they run two shapes: `try_lock` from a second thread while this one
-// holds (deterministic -- the answer cannot depend on timing), and four threads
-// incrementing one plain counter under the lock (a detector: a broken lock loses
-// increments, but the absence of a loss is not a proof of atomicity -- the
-// release/acquire edges rest on `Atomic`'s constant-order helpers).
+// interrupt pair observed through a fake architecture. The concurrent cases
+// come after, and they run two shapes: `try_lock` from a second thread while
+// this one holds (deterministic -- the answer cannot depend on timing), and
+// four threads incrementing one plain counter under the lock (a detector: a
+// broken lock loses increments, but the absence of a loss is not a proof of
+// atomicity -- the release/acquire edges rest on `Atomic`'s constant-order
+// helpers).
 //
-// The interrupt-order cases use the fake architecture to inspect the lock at the
-// moment each masking call runs, so "disable before lock" and "unlock before
-// restore" are observed rather than asserted in prose.
+// The interrupt-order cases use the fake architecture to inspect the lock at
+// the moment each masking call runs, so "disable before lock" and "unlock
+// before restore" are observed rather than asserted in prose.
 //
 // Contention here is not seen by ThreadSanitizer: `just check-tsan` builds
-// tests/tsan_ring.cpp only. These tests link Threads::Threads through the shared
-// `tests` target, so they race for real, but a downgraded ordering would not be
-// reported by them on x86-64 (TSO).
+// tests/tsan_ring.cpp only. These tests link Threads::Threads through the
+// shared `tests` target, so they race for real, but a downgraded ordering would
+// not be reported by them on x86-64 (TSO).
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/widths.hpp>
@@ -39,15 +40,18 @@ using dreadstd::core::Array;
 using dreadstd::sync::IrqArch;
 
 // Non-copyable: two lock objects over one flag would each believe they own it.
-static_assert(!std::is_copy_constructible_v<Spinlock>, "a copied lock is two owners of one flag");
+static_assert(!std::is_copy_constructible_v<Spinlock>,
+              "a copied lock is two owners of one flag");
 static_assert(!std::is_copy_assignable_v<Spinlock>, "same, on assignment");
 // No destructor and no state to destroy: a lock can be a namespace-scope object
 // with no initializer emitted for it.
-static_assert(std::is_default_constructible_v<Spinlock>, "an unlocked lock needs no argument");
-static_assert(std::is_trivially_destructible_v<Spinlock>, "a lock owns nothing to release");
+static_assert(std::is_default_constructible_v<Spinlock>,
+              "an unlocked lock needs no argument");
+static_assert(std::is_trivially_destructible_v<Spinlock>,
+              "a lock owns nothing to release");
 
-/// The lock the fake architecture inspects. Set by the interrupt-order cases and
-/// cleared afterwards; `nullptr` means "do not inspect", which is what the
+/// The lock the fake architecture inspects. Set by the interrupt-order cases
+/// and cleared afterwards; `nullptr` means "do not inspect", which is what the
 /// concept queries below leave it as.
 Spinlock* g_observed_lock{nullptr};
 
@@ -85,7 +89,8 @@ auto record(char kind) -> void
     }
 }
 
-/// @return whether the observed lock is free, leaving it exactly as it was found
+/// @return whether the observed lock is free, leaving it exactly as it was
+/// found
 /// @note `try_lock` on a lock this thread already holds returns `false` without
 /// changing anything, so the answer is the lock's state either way.
 [[nodiscard]] auto observed_lock_is_free() -> bool
@@ -102,8 +107,8 @@ auto record(char kind) -> void
     return true;
 }
 
-/// The architecture under test: masking is a call to the lock's observer, so the
-/// order between masking and locking is what the tests read back.
+/// The architecture under test: masking is a call to the lock's observer, so
+/// the order between masking and locking is what the tests read back.
 struct FakeArch
 {
     /// @return `SAVED_STATE`
@@ -123,7 +128,8 @@ struct FakeArch
     }
 };
 
-static_assert(IrqArch<FakeArch>, "the irq-save pair needs the architecture concept");
+static_assert(IrqArch<FakeArch>,
+              "the irq-save pair needs the architecture concept");
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -156,7 +162,8 @@ TEST_CASE("lock and unlock leave the lock free for the next acquirer")
 // The interrupt-safe pair: mask, then lock; unlock, then restore
 // ---------------------------------------------------------------------------
 
-TEST_CASE("lock_irqsave masks before locking and unlock_irqsave restores after unlocking")
+TEST_CASE("lock_irqsave masks before locking and unlock_irqsave restores after "
+          "unlocking")
 {
     Spinlock lock{};
     reset_observations();
@@ -195,11 +202,13 @@ TEST_CASE("try_lock from another thread fails while this one holds the lock")
     lock.lock();
 
     bool worker_acquired{true};
-    std::thread worker([&lock, &worker_acquired] -> void { worker_acquired = lock.try_lock(); });
+    std::thread worker([&lock, &worker_acquired] -> void
+                       { worker_acquired = lock.try_lock(); });
     worker.join();
 
-    // Deterministic: this thread holds the lock across the whole of the worker's
-    // run, so the answer cannot depend on which thread got there first.
+    // Deterministic: this thread holds the lock across the whole of the
+    // worker's run, so the answer cannot depend on which thread got there
+    // first.
     CHECK_FALSE(worker_acquired);
     lock.unlock();
 }
@@ -231,7 +240,7 @@ TEST_CASE("mutual exclusion: four threads increment one plain counter")
     third.join();
     fourth.join();
 
-    // A lock that is not mutually exclusive loses increments here; a correct one
-    // cannot. This is a detector, not a proof of the ordering.
+    // A lock that is not mutually exclusive loses increments here; a correct
+    // one cannot. This is a detector, not a proof of the ordering.
     CHECK(counter == THREAD_COUNT * INCREMENTS);
 }

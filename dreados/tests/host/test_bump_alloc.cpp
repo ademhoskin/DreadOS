@@ -48,21 +48,24 @@ constexpr u8 K_POISON{0xAA};
 /// @return whether every byte in `bytes` equals `value`
 [[nodiscard]] auto all_bytes_are(Span<u8 const> bytes, u8 value) -> bool
 {
-    return std::ranges::all_of(bytes, [value](u8 byte) { return byte == value; });
+    return std::ranges::all_of(bytes,
+                               [value](u8 byte) { return byte == value; });
 }
 
 /// One region and the heap block that stands in for its HHDM mapping.
 ///
 /// `m_bytes` is the virtual address of physical 0, so the byte at physical `p`
-/// is `m_bytes[p]`; sizing the block at `K_START_PHYS + K_FRAMES * PAGE_SIZE` makes
-/// the whole region addressable that way. Poisoned before `over` runs, so a
-/// handed-out frame that is not zeroed fails the assertion.
+/// is `m_bytes[p]`; sizing the block at `K_START_PHYS + K_FRAMES * PAGE_SIZE`
+/// makes the whole region addressable that way. Poisoned before `over` runs, so
+/// a handed-out frame that is not zeroed fails the assertion.
 class Region
 {
 public:
     Region()
-        : m_bytes(static_cast<usize>(K_START_PHYS) + (K_FRAMES * PAGE_SIZE), K_POISON)
-        , m_alloc(BumpAllocator::over(PhysAddr::from_u64(K_START_PHYS), K_FRAMES, m_bytes.data()))
+        : m_bytes(static_cast<usize>(K_START_PHYS) + (K_FRAMES * PAGE_SIZE),
+                  K_POISON)
+        , m_alloc(BumpAllocator::over(
+              PhysAddr::from_u64(K_START_PHYS), K_FRAMES, m_bytes.data()))
     {
     }
 
@@ -84,13 +87,20 @@ private:
 
 // The shape obligations are compile-time: they either hold for every run or the
 // suite does not build.
-static_assert(PageSource<BumpAllocator>, "BumpAllocator is a dreadstd page source");
-static_assert(std::is_same_v<decltype(BumpAllocator::free_pages(PhysAddr{}, usize{})), Unit>,
-              "free_pages reports a value-less success, per PageSource");
-static_assert(!std::is_copy_constructible_v<BumpAllocator>, "a page source is not copyable");
-static_assert(!std::is_copy_assignable_v<BumpAllocator>, "a page source is not copy-assignable");
-static_assert(!std::is_move_constructible_v<BumpAllocator>, "a page source is not movable");
-static_assert(!std::is_move_assignable_v<BumpAllocator>, "a page source is not move-assignable");
+static_assert(PageSource<BumpAllocator>,
+              "BumpAllocator is a dreadstd page source");
+static_assert(
+    std::is_same_v<decltype(BumpAllocator::free_pages(PhysAddr{}, usize{})),
+                   Unit>,
+    "free_pages reports a value-less success, per PageSource");
+static_assert(!std::is_copy_constructible_v<BumpAllocator>,
+              "a page source is not copyable");
+static_assert(!std::is_copy_assignable_v<BumpAllocator>,
+              "a page source is not copy-assignable");
+static_assert(!std::is_move_constructible_v<BumpAllocator>,
+              "a page source is not movable");
+static_assert(!std::is_move_assignable_v<BumpAllocator>,
+              "a page source is not move-assignable");
 } // namespace
 
 TEST_CASE("over() accepts an aligned, non-empty region")
@@ -107,7 +117,8 @@ TEST_CASE("over() traps when the start is not page-aligned")
         [] -> void
         {
             std::vector<u8> backing(2 * PAGE_SIZE, u8{0});
-            (void)BumpAllocator::over(PhysAddr::from_u64(PAGE_SIZE / 2), 1, backing.data());
+            (void)BumpAllocator::over(
+                PhysAddr::from_u64(PAGE_SIZE / 2), 1, backing.data());
         }));
 }
 
@@ -133,7 +144,8 @@ TEST_CASE("alloc_pages(0) is InvalidCount and leaves the cursor alone")
     CHECK(region.alloc().allocated_frames() == usize{0});
 }
 
-TEST_CASE("alloc_pages past the remaining frames is OutOfMemory and leaves the cursor alone")
+TEST_CASE("alloc_pages past the remaining frames is OutOfMemory and leaves the "
+          "cursor alone")
 {
     Region region;
 
@@ -145,7 +157,8 @@ TEST_CASE("alloc_pages past the remaining frames is OutOfMemory and leaves the c
     CHECK(region.alloc().allocated_frames() == usize{0});
 }
 
-TEST_CASE("alloc_pages returns contiguous, page-aligned frames and only moves forward")
+TEST_CASE("alloc_pages returns contiguous, page-aligned frames and only moves "
+          "forward")
 {
     Region region;
 
@@ -164,18 +177,21 @@ TEST_CASE("alloc_pages returns contiguous, page-aligned frames and only moves fo
     CHECK(region.alloc().allocated_frames() == usize{5});
 }
 
-TEST_CASE("every handed-out frame is zeroed and nothing past the run is touched")
+TEST_CASE(
+    "every handed-out frame is zeroed and nothing past the run is touched")
 {
     Region region;
 
     auto const first{region.alloc().alloc_pages(3)};
     REQUIRE(first.has_value());
-    CHECK(all_bytes_are(Span<u8 const>(region.at(first.value()), 3 * PAGE_SIZE), u8{0}));
+    CHECK(all_bytes_are(Span<u8 const>(region.at(first.value()), 3 * PAGE_SIZE),
+                        u8{0}));
     CHECK(region.at(first.value())[3 * PAGE_SIZE] == K_POISON);
 
     auto const second{region.alloc().alloc_pages(2)};
     REQUIRE(second.has_value());
-    CHECK(all_bytes_are(Span<u8 const>(region.at(second.value()), 2 * PAGE_SIZE), u8{0}));
+    CHECK(all_bytes_are(
+        Span<u8 const>(region.at(second.value()), 2 * PAGE_SIZE), u8{0}));
     CHECK(region.at(second.value())[2 * PAGE_SIZE] == K_POISON);
 }
 
@@ -235,16 +251,22 @@ TEST_CASE("the next allocation starts past the carve")
     REQUIRE(next.has_value());
     CHECK(next.value().to_u64() == carve.value().to_u64() + (2 * PAGE_SIZE));
     CHECK(next.value().to_u64() % PAGE_SIZE == 0);
-    CHECK(all_bytes_are(Span<u8 const>(region.at(next.value()), PAGE_SIZE), u8{0}));
+    CHECK(all_bytes_are(Span<u8 const>(region.at(next.value()), PAGE_SIZE),
+                        u8{0}));
     CHECK(region.at(next.value())[PAGE_SIZE] == K_POISON);
-    CHECK(all_bytes_are(Span<u8 const>(region.at(carve.value()) + PAGE_SIZE, PAGE_SIZE), K_POISON));
+    CHECK(all_bytes_are(
+        Span<u8 const>(region.at(carve.value()) + PAGE_SIZE, PAGE_SIZE),
+        K_POISON));
 }
 
-TEST_CASE("take_carve_out past the remaining bytes is OutOfMemory and leaves the account alone")
+TEST_CASE("take_carve_out past the remaining bytes is OutOfMemory and leaves "
+          "the account alone")
 {
     Region region;
 
-    auto const result{region.alloc().take_carve_out((K_FRAMES * PAGE_SIZE) + 1)};
+    auto const result{
+        region.alloc().take_carve_out((K_FRAMES * PAGE_SIZE) + 1),
+    };
 
     REQUIRE_FALSE(result.has_value());
     CHECK(result.error() == PageError::OutOfMemory);
@@ -252,7 +274,8 @@ TEST_CASE("take_carve_out past the remaining bytes is OutOfMemory and leaves the
     CHECK(region.alloc().allocated_frames() == usize{0});
 }
 
-TEST_CASE("take_carve_out of exactly the remaining bytes succeeds and exhausts the region")
+TEST_CASE("take_carve_out of exactly the remaining bytes succeeds and exhausts "
+          "the region")
 {
     Region region;
 
@@ -270,5 +293,9 @@ TEST_CASE("take_carve_out of exactly the remaining bytes succeeds and exhausts t
 TEST_CASE("free_pages traps")
 {
     CHECK(dies_by_signal(
-        [] -> void { (void)BumpAllocator::free_pages(PhysAddr::from_u64(K_START_PHYS), 1); }));
+        [] -> void
+        {
+            (void)BumpAllocator::free_pages(PhysAddr::from_u64(K_START_PHYS),
+                                            1);
+        }));
 }

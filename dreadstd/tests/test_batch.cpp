@@ -1,9 +1,10 @@
 // Tests for dreadstd::core::batch -- the N-frame cursor over a RingBuffer.
 //
 // Written from the header's contract: a burst is staged and published once, the
-// bytes a commit publishes are exactly the bytes it was handed, and a burst that
-// is not full is invisible to the consumer until it is flushed. The trap paths
-// use the fork helper because "the process dies" cannot be asserted in-process.
+// bytes a commit publishes are exactly the bytes it was handed, and a burst
+// that is not full is invisible to the consumer until it is flushed. The trap
+// paths use the fork helper because "the process dies" cannot be asserted
+// in-process.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/batch.hpp>
@@ -204,7 +205,8 @@ TEST_CASE("a commit past the view next returned traps")
         }));
 }
 
-TEST_CASE("a commit exactly the size of the view does not trap, spending it does")
+TEST_CASE(
+    "a commit exactly the size of the view does not trap, spending it does")
 {
     Array<u8, 16> storage{};
     RingBuffer ring{

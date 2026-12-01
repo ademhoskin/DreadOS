@@ -1,8 +1,10 @@
-// The live half of DREADSTD_DEBUG_ASSERT (T2.03): with no NDEBUG, the check exists,
-// it evaluates its argument exactly once, and a false argument kills the process.
+// The live half of DREADSTD_DEBUG_ASSERT (T2.03): with no NDEBUG, the check
+// exists, it evaluates its argument exactly once, and a false argument kills
+// the process.
 //
-// NDEBUG IS UNDEFINED HERE, BEFORE THE FIRST INCLUDE. The suite is built Release,
-// which defines it, so without this the macro under test would expand to
+// NDEBUG IS UNDEFINED HERE, BEFORE THE FIRST INCLUDE. The suite is built
+// Release, which defines it, so without this the macro under test would expand
+// to
 // `((void)0)` and every case below would pass for the wrong reason -- a check
 // that never existed looks exactly like one that held. This works because the
 // macro is per-translation-unit, which is also why the pattern is confined to
@@ -25,7 +27,8 @@ TEST_CASE("a true debug assert is silent")
 
 TEST_CASE("a false debug assert TRAPS")
 {
-    CHECK(dreadstd_test::dies_by_signal([]() -> void { DREADSTD_DEBUG_ASSERT(false); }));
+    CHECK(dreadstd_test::dies_by_signal([]() -> void
+                                        { DREADSTD_DEBUG_ASSERT(false); }));
 }
 
 TEST_CASE("the argument is evaluated in a debug build, exactly once")
@@ -40,13 +43,15 @@ TEST_CASE("a runtime condition is what traps, not just a literal")
     // A `false` literal can be diagnosed at compile time, so the trap is also
     // reached through a value the compiler cannot fold into a constant.
     int value{0};
-    CHECK(dreadstd_test::dies_by_signal([value]() -> void { DREADSTD_DEBUG_ASSERT(value != 0); }));
+    CHECK(dreadstd_test::dies_by_signal(
+        [value]() -> void { DREADSTD_DEBUG_ASSERT(value != 0); }));
 }
 
 TEST_CASE("the expansion is a statement, so it needs no braces")
 {
-    // The whole expansion is one parenthesised expression statement, which is what
-    // lets it be used where a statement goes without a `do { } while (0)` wrapper.
+    // The whole expansion is one parenthesised expression statement, which is
+    // what lets it be used where a statement goes without a `do { } while (0)`
+    // wrapper.
     bool checked{false};
     if (true)
     {

@@ -1,9 +1,10 @@
 // Tests for dreadstd::net::descriptor_ring -- the NIC descriptor ring.
 //
-// Written from the header's contract: a descriptor is touched once per packet, a
-// burst is N acquires and one publish, and the descriptor a call hands out is the
-// one the counters say. The prefetch is invisible to the language, so its tests
-// assert what it must *not* do -- write, publish, or move the counters on its own
+// Written from the header's contract: a descriptor is touched once per packet,
+// a burst is N acquires and one publish, and the descriptor a call hands out is
+// the one the counters say. The prefetch is invisible to the language, so its
+// tests assert what it must *not* do -- write, publish, or move the counters on
+// its own
 // -- rather than trying to observe a cache miss that no test can see.
 
 #include <dreadstd/core/array.hpp>
@@ -47,8 +48,9 @@ static_assert(!std::is_copy_constructible_v<DescriptorRing<PacketDescriptor>>,
               "copying a ring would fork its counters");
 static_assert(!std::is_copy_assignable_v<DescriptorRing<PacketDescriptor>>,
               "assigning a ring would fork its counters");
-static_assert(!std::is_default_constructible_v<DescriptorRing<PacketDescriptor>>,
-              "a ring needs storage, so it has no default state");
+static_assert(
+    !std::is_default_constructible_v<DescriptorRing<PacketDescriptor>>,
+    "a ring needs storage, so it has no default state");
 
 // ---------------------------------------------------------------------------
 // Empty and full are the two boundaries
@@ -238,8 +240,8 @@ TEST_CASE("a prefetch does not change observable ordering")
     CHECK(ring.vacant() == 4);
 
     // Reading does not publish, consume, reorder, or write: `ready` twice hands
-    // out the same descriptor, and the descriptors still carry the ids they went
-    // in with.
+    // out the same descriptor, and the descriptors still carry the ids they
+    // went in with.
     REQUIRE(ring.ready() == &storage[0]);
     REQUIRE(ring.ready() == &storage[0]);
     REQUIRE(ring.ready() == &storage[0]);
@@ -249,8 +251,8 @@ TEST_CASE("a prefetch does not change observable ordering")
         CHECK(slot.id == expected++);
     }
 
-    // The prefetch of the next free slot, made by the acquire calls above and by
-    // the one below, writes nothing.
+    // The prefetch of the next free slot, made by the acquire calls above and
+    // by the one below, writes nothing.
     for (PacketDescriptor const& slot : free_side)
     {
         CHECK(slot.buffer == 0);
@@ -304,7 +306,8 @@ TEST_CASE("an empty extent traps")
         []() -> void
         {
             Array<PacketDescriptor, 1> storage{};
-            DescriptorRing<PacketDescriptor> ring{Span<PacketDescriptor>(storage.data(), usize{0})};
+            DescriptorRing<PacketDescriptor> ring{
+                Span<PacketDescriptor>(storage.data(), usize{0})};
         }));
 }
 

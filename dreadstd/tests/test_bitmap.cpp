@@ -116,7 +116,8 @@ static_assert(set_and_test(), "set makes test true; the other bits stay clear");
 static_assert(clear_leaves_neighbours(), "clear removes one bit");
 static_assert(word_edges(), "bit 0 and bit 63 both work");
 static_assert(find_first_across_words(), "find_first crosses a word boundary");
-static_assert(empty_answers(), "an all-zero bitmap is none(), not any(), NotFound");
+static_assert(empty_answers(),
+              "an all-zero bitmap is none(), not any(), NotFound");
 static_assert(clear_all_empties(), "clear_all clears every word");
 static_assert(copy_preserves(), "a copy carries the same bits");
 static_assert(set_is_idempotent(), "setting a set bit is not an error");
@@ -126,11 +127,16 @@ static_assert(set_is_idempotent(), "setting a set bit is not an error");
 // ---------------------------------------------------------------------------
 
 static_assert(sizeof(Bitmap<1>) == sizeof(u64), "one bit still costs one word");
-static_assert(sizeof(Bitmap<64>) == sizeof(u64), "a full word is the same one word");
-static_assert(sizeof(Bitmap<65>) == 2 * sizeof(u64), "one bit past a word costs a second");
-static_assert(sizeof(Bitmap<128>) == 2 * sizeof(u64), "two full words, no more");
-static_assert(alignof(Bitmap<65>) == alignof(u64), "the words set the alignment");
-static_assert(is_trivially_copyable_v<Bitmap<64>>, "a bitmap is copied as bytes");
+static_assert(sizeof(Bitmap<64>) == sizeof(u64),
+              "a full word is the same one word");
+static_assert(sizeof(Bitmap<65>) == 2 * sizeof(u64),
+              "one bit past a word costs a second");
+static_assert(sizeof(Bitmap<128>) == 2 * sizeof(u64),
+              "two full words, no more");
+static_assert(alignof(Bitmap<65>) == alignof(u64),
+              "the words set the alignment");
+static_assert(is_trivially_copyable_v<Bitmap<64>>,
+              "a bitmap is copied as bytes");
 static_assert(is_trivially_copyable_v<Bitmap<130>>);
 
 // ---------------------------------------------------------------------------

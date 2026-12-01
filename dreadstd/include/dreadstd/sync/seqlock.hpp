@@ -3,12 +3,14 @@
 /// @file seqlock.hpp
 /// @brief A reader-fast, writer-rarely sequence lock over one counter.
 ///
-/// One writer increments the sequence to odd with a release operation, updates the protected data,
-/// then increments to even with another release. A reader samples the sequence, reads the data,
-/// fences, and samples again: a changed or odd value means it retried, so an accepted value was
-/// never observed mid-update. One writer, many readers; the data is the caller's, sampled by the
-/// callable passed to `read`. No allocation, no lock, no call except that sampler, so a writer is
-/// safe in interrupt context; a reader retries while a writer is active.
+/// One writer increments the sequence to odd with a release operation, updates
+/// the protected data, then increments to even with another release. A reader
+/// samples the sequence, reads the data, fences, and samples again: a changed
+/// or odd value means it retried, so an accepted value was never observed
+/// mid-update. One writer, many readers; the data is the caller's, sampled by
+/// the callable passed to `read`. No allocation, no lock, no call except that
+/// sampler, so a writer is safe in interrupt context; a reader retries while a
+/// writer is active.
 ///
 /// @unc The abstract machine, not the algorithm: the protected data is written
 /// by the writer and read by readers without an atomic operation or a lock, so
@@ -18,12 +20,13 @@
 /// target can tear and detect -- a plain struct of machine words -- and the
 /// `tests/tsan_sync.cpp` stress case therefore uses atomics in the payload so
 /// ThreadSanitizer is checking the protocol rather than reporting the race the
-/// protocol is designed around. A reader that is preempted mid-sample can starve
-/// while the writer runs, and nothing bounds the retry count. Two writers, a
-/// writer that faults between `begin_write` and `end_write`, or a caller that
-/// lets the sequence counter wrap past an odd value are not detected. A reader
-/// callback that has side effects has them once per attempt, not once per
-/// `read`, and no `read` is guaranteed to be the last one after a write finishes
+/// protocol is designed around. A reader that is preempted mid-sample can
+/// starve while the writer runs, and nothing bounds the retry count. Two
+/// writers, a writer that faults between `begin_write` and `end_write`, or a
+/// caller that lets the sequence counter wrap past an odd value are not
+/// detected. A reader callback that has side effects has them once per attempt,
+/// not once per `read`, and no `read` is guaranteed to be the last one after a
+/// write finishes
 /// -- only that every accepted value is internally consistent.
 
 #include <dreadstd/core/detail/traits.hpp>

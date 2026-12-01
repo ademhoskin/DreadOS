@@ -3,12 +3,13 @@
 /// @file irq.hpp
 /// @brief Scope-based interrupt masking through a caller-supplied architecture.
 ///
-/// dreadstd names no interrupt register, so the caller supplies `Arch`: `disable()` masks
-/// interrupts and returns the previous state as a `u64`, `restore(state)` puts it back.
-/// `IrqGuard` is the scope. It restores exactly once, in reverse nesting order, because an inner
-/// guard's `restore` must reinstate the exact state its `disable()` returned rather than unmask.
-/// No locks, no allocation, no calls beyond `Arch`: usable in interrupt and NMI context, provided
-/// `Arch` does not block.
+/// dreadstd names no interrupt register, so the caller supplies `Arch`:
+/// `disable()` masks interrupts and returns the previous state as a `u64`,
+/// `restore(state)` puts it back. `IrqGuard` is the scope. It restores exactly
+/// once, in reverse nesting order, because an inner guard's `restore` must
+/// reinstate the exact state its `disable()` returned rather than unmask. No
+/// locks, no allocation, no calls beyond `Arch`: usable in interrupt and NMI
+/// context, provided `Arch` does not block.
 ///
 /// @unc Nothing verifies that interrupts are actually
 /// masked: that needs a read-back of a hardware register, which is exactly the
@@ -85,6 +86,7 @@ public:
     auto operator=(IrqGuard&&) -> IrqGuard& = delete;
 
 private:
-    u64 m_state;  ///< what `A::disable()` returned, restored once by the destructor
+    u64 m_state;  ///< what `A::disable()` returned, restored once by the
+                  ///< destructor
 };
 }  // namespace dreadstd::sync

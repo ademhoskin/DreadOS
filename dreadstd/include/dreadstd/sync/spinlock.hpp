@@ -3,12 +3,14 @@
 /// @file spinlock.hpp
 /// @brief A test-and-set lock: acquire, release, and an interrupt-safe pair.
 ///
-/// One `Atomic<bool>`, taken with an acquire exchange that reports whether it was already held and
-/// released with a release store; the spin loop loads relaxed so a waiter does not invalidate the
-/// holder's line. It is never fair and records no owner, which is what makes it usable in an
-/// interrupt handler. `lock()` spins, so it is never on the panic path; `try_lock()` is.
-/// `lock_irqsave`/`unlock_irqsave` pair the lock with `Arch::disable()`/`restore(state)` through
-/// `IrqArch`, disabling before locking and restoring only after unlocking.
+/// One `Atomic<bool>`, taken with an acquire exchange that reports whether it
+/// was already held and released with a release store; the spin loop loads
+/// relaxed so a waiter does not invalidate the holder's line. It is never fair
+/// and records no owner, which is what makes it usable in an interrupt handler.
+/// `lock()` spins, so it is never on the panic path; `try_lock()` is.
+/// `lock_irqsave`/`unlock_irqsave` pair the lock with
+/// `Arch::disable()`/`restore(state)` through `IrqArch`, disabling before
+/// locking and restoring only after unlocking.
 ///
 /// @unc Re-entrance: test-and-set cannot see who holds it,
 /// so a second `lock()` from the thread that already holds it spins forever,

@@ -1,23 +1,27 @@
 #pragma once
 
 /// @file pool.hpp
-/// @brief A fixed free list over `N` inline objects, with an optional RAII owner.
+/// @brief A fixed free list over `N` inline objects, with an optional RAII
+/// owner.
 ///
-/// `Pool<T, N>` owns `T[N]` inline and hands out pointers into it: `try_acquire` is the hot path
-/// and returns `nullptr` when empty, `acquire` spells the same question as a `Result`, and
-/// `release` returns a slot. Nothing allocates, and the storage is the pool object itself, so
-/// capacity is a compile-time constant and a lifetime the caller can see.
+/// `Pool<T, N>` owns `T[N]` inline and hands out pointers into it:
+/// `try_acquire` is the hot path and returns `nullptr` when empty, `acquire`
+/// spells the same question as a `Result`, and `release` returns a slot.
+/// Nothing allocates, and the storage is the pool object itself, so capacity is
+/// a compile-time constant and a lifetime the caller can see.
 ///
-/// `Pooled<T>` releases on destruction. Take one with `Pool::adopt` and the slot returns on every
-/// exit path, including an early return; `release()` on the `Pooled` gives the raw pointer back
-/// instead. It is move-only, so exactly one object releases a slot, and its size is two pointers.
+/// `Pooled<T>` releases on destruction. Take one with `Pool::adopt` and the
+/// slot returns on every exit path, including an early return; `release()` on
+/// the `Pooled` gives the raw pointer back instead. It is move-only, so exactly
+/// one object releases a slot, and its size is two pointers.
 ///
-/// The free list is a plain index stack with no atomics, so a `Pool` is not thread-safe: two cores
-/// acquiring from one pool race on the stack. That is the intended shape, since a per-core pool
-/// needs no synchronisation; sharing one across cores needs an external lock or one pool per core.
-/// Acquisition does not construct: `T[N]` is constructed with the pool, `acquire` returns a pointer
-/// to one of those live objects, and `release` does not destroy it, so a slot keeps the previous
-/// borrower's state for the caller to reset.
+/// The free list is a plain index stack with no atomics, so a `Pool` is not
+/// thread-safe: two cores acquiring from one pool race on the stack. That is
+/// the intended shape, since a per-core pool needs no synchronisation; sharing
+/// one across cores needs an external lock or one pool per core. Acquisition
+/// does not construct: `T[N]` is constructed with the pool, `acquire` returns a
+/// pointer to one of those live objects, and `release` does not destroy it, so
+/// a slot keeps the previous borrower's state for the caller to reset.
 ///
 /// @unc Double release. `release(p)` on a pointer that is also wrapped in a
 /// `Pooled<T>` pushes the same slot twice, and nothing detects it: the next two
@@ -101,8 +105,8 @@ protected:
 ///
 /// Construct one with `Pool::adopt`; there is no public constructor, so a
 /// `Pooled<T>` cannot be built from an arbitrary pointer and cannot release
-/// memory the pool does not own. Move-only: a move transfers the slot and leaves
-/// the source empty.
+/// memory the pool does not own. Move-only: a move transfers the slot and
+/// leaves the source empty.
 ///
 /// @tparam T the slot type
 template<typename T> class Pooled
@@ -114,7 +118,8 @@ public:
     /// Takes the slot from `other`, which stops owning it.
     ///
     /// @param other the owner to move from
-    Pooled(Pooled&& other) noexcept : m_pool{other.m_pool}, m_item{exchange(other.m_item, nullptr)}
+    Pooled(Pooled&& other) noexcept
+        : m_pool{other.m_pool}, m_item{exchange(other.m_item, nullptr)}
     {
         other.m_pool = nullptr;
     }
@@ -180,7 +185,8 @@ private:
 
     /// @param base the pool the slot belongs to
     /// @param item the acquired slot
-    Pooled(detail::PoolBase<T>* base, T* item) noexcept : m_pool{base}, m_item{item}
+    Pooled(detail::PoolBase<T>* base, T* item) noexcept
+        : m_pool{base}, m_item{item}
     {
     }
 
@@ -213,9 +219,11 @@ private:
 template<typename T, usize N> class Pool final : private detail::PoolBase<T>
 {
 public:
-    static_assert(N > 0, "a pool has at least one slot; an empty pool is not a pool");
-    static_assert(is_default_constructible_v<T>,
-                  "the pool owns T[N] inline, so every slot is constructed with it");
+    static_assert(N > 0,
+                  "a pool has at least one slot; an empty pool is not a pool");
+    static_assert(
+        is_default_constructible_v<T>,
+        "the pool owns T[N] inline, so every slot is constructed with it");
 
     /// A pool with every slot free.
     ///
@@ -253,8 +261,8 @@ public:
     /// @return the slot, or `PoolError::Exhausted`
     /// @note The checked spelling of `try_acquire`. The success arm is a raw
     /// pointer, not a `Pooled<T>`: `Result` stores both arms and requires a
-    /// trivially copyable one, which a move-only owner with a destructor is not.
-    /// Wrap the pointer with `adopt` when the slot should be released
+    /// trivially copyable one, which a move-only owner with a destructor is
+    /// not. Wrap the pointer with `adopt` when the slot should be released
     /// automatically.
     [[nodiscard]] auto acquire() noexcept -> Result<T*, PoolError>
     {
@@ -268,7 +276,8 @@ public:
 
     /// Returns a slot to the free list.
     ///
-    /// @param item a pointer from `try_acquire` or `acquire`, currently acquired
+    /// @param item a pointer from `try_acquire` or `acquire`, currently
+    /// acquired
     /// @pre `item` came from this pool and is not already free
     /// @warning Calling this on a pointer that is also held by a `Pooled<T>`
     /// pushes the slot twice: the next two acquisitions hand out the same
@@ -281,7 +290,8 @@ public:
 
     /// Wraps an acquired pointer so its slot returns on destruction.
     ///
-    /// @param item a pointer from `try_acquire` or `acquire`, currently acquired
+    /// @param item a pointer from `try_acquire` or `acquire`, currently
+    /// acquired
     /// @return an owner of that slot
     /// @pre `item` came from this pool and is not already wrapped
     [[nodiscard]] auto adopt(T* item) noexcept -> Pooled<T>
@@ -297,6 +307,7 @@ private:
     }
 
     Array<T, N> m_storage{};         ///< the slots, constructed with the pool
-    Array<usize, N> m_free_stack{};  ///< the free-index stack; entries above the count are stale
+    Array<usize, N> m_free_stack{};  ///< the free-index stack; entries above
+                                     ///< the count are stale
 };
 }  // namespace dreadstd::mm

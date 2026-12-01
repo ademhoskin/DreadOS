@@ -1,7 +1,8 @@
-// Tests for dreadstd::sync::atomic -- atomics over the compiler builtins, not `<atomic>`.
+// Tests for dreadstd::sync::atomic -- atomics over the compiler builtins, not
+// `<atomic>`.
 //
-// **Atomic operations are not `constexpr`.** `Atomic` holds its initial value in
-// a constant expression, but `load`, `store`, `exchange`, `fetch_add` and
+// **Atomic operations are not `constexpr`.** `Atomic` holds its initial value
+// in a constant expression, but `load`, `store`, `exchange`, `fetch_add` and
 // `compare_exchange` run only at runtime; a `static_assert` cannot read an
 // atomic. The compile-time assertions below are about types and lock freedom,
 // and every value check is a runtime `CHECK`. Nothing here pretends otherwise.
@@ -28,17 +29,24 @@ using dreadstd::core::u8;
 // Compile-time: the widths are always lock-free, so no libatomic call appears
 // ---------------------------------------------------------------------------
 
-static_assert(__atomic_always_lock_free(sizeof(u8), nullptr), "u8 atomics are lock-free");
-static_assert(__atomic_always_lock_free(sizeof(u16), nullptr), "u16 atomics are lock-free");
-static_assert(__atomic_always_lock_free(sizeof(u32), nullptr), "u32 atomics are lock-free");
-static_assert(__atomic_always_lock_free(sizeof(u64), nullptr), "u64 atomics are lock-free");
-static_assert(__atomic_always_lock_free(sizeof(void*), nullptr), "pointer atomics are lock-free");
+static_assert(__atomic_always_lock_free(sizeof(u8), nullptr),
+              "u8 atomics are lock-free");
+static_assert(__atomic_always_lock_free(sizeof(u16), nullptr),
+              "u16 atomics are lock-free");
+static_assert(__atomic_always_lock_free(sizeof(u32), nullptr),
+              "u32 atomics are lock-free");
+static_assert(__atomic_always_lock_free(sizeof(u64), nullptr),
+              "u64 atomics are lock-free");
+static_assert(__atomic_always_lock_free(sizeof(void*), nullptr),
+              "pointer atomics are lock-free");
 
 // A trivially copyable value is the input contract; the wrapper itself stays
 // one value wide, so a load is a load, not a copy through a lock.
 static_assert(sizeof(Atomic<u8>) == sizeof(u8), "the wrapper adds no storage");
-static_assert(sizeof(Atomic<u64>) == sizeof(u64), "the wrapper adds no storage");
-static_assert(std::is_trivially_copyable_v<u64>, "the value contract the header asserts");
+static_assert(sizeof(Atomic<u64>) == sizeof(u64),
+              "the wrapper adds no storage");
+static_assert(std::is_trivially_copyable_v<u64>,
+              "the value contract the header asserts");
 
 // The constraint is a concept, so the refusals are assertable: a type that is
 // not lock-free at its size, and a type whose alignment cannot carry an atomic
@@ -48,9 +56,13 @@ struct Packed
     u64 whole;
 } __attribute__((packed));
 
-static_assert(AtomicValue<u8> && AtomicValue<u16> && AtomicValue<u32> && AtomicValue<u64>);
+static_assert(AtomicValue<u8> &&
+              AtomicValue<u16> &&
+              AtomicValue<u32> &&
+              AtomicValue<u64>);
 static_assert(AtomicValue<void*>);
-static_assert(!AtomicValue<Packed>, "under-aligned 8-byte type must be refused");
+static_assert(!AtomicValue<Packed>,
+              "under-aligned 8-byte type must be refused");
 static_assert(!AtomicValue<u8[3]>, "a 3-byte type is not lock-free");
 
 // The mapping is the part a test can pin: every enumerator must reach its own
@@ -146,7 +158,8 @@ TEST_CASE("compare_exchange succeeds and leaves expected alone")
 {
     Atomic<u32> value{u32{1}};
     u32 expected{1};
-    CHECK(value.compare_exchange(expected, u32{2}, Order::AcqRel, Order::Acquire));
+    CHECK(value.compare_exchange(expected, u32{2}, Order::AcqRel,
+                                 Order::Acquire));
     CHECK(expected == u32{1});
     CHECK(value.load(Order::Acquire) == u32{2});
 }
@@ -155,7 +168,8 @@ TEST_CASE("compare_exchange fails and updates expected with the observed value")
 {
     Atomic<u32> value{u32{3}};
     u32 expected{1};
-    CHECK(!value.compare_exchange(expected, u32{2}, Order::AcqRel, Order::Acquire));
+    CHECK(!value.compare_exchange(expected, u32{2}, Order::AcqRel,
+                                  Order::Acquire));
     CHECK(expected == u32{3});
     CHECK(value.load(Order::Acquire) == u32{3});
 }
@@ -166,7 +180,8 @@ TEST_CASE("compare_exchange works on a pointer")
     Atomic<int*> value{nullptr};
 
     int* expected{nullptr};
-    CHECK(value.compare_exchange(expected, &target, Order::AcqRel, Order::Acquire));
+    CHECK(value.compare_exchange(expected, &target, Order::AcqRel,
+                                 Order::Acquire));
     CHECK(expected == nullptr);
     CHECK(value.load(Order::Acquire) == &target);
 

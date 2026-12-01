@@ -34,7 +34,8 @@ using dreadstd::core::Array;
 using dreadstd::core::u8;
 using dreadstd::core::usize;
 
-/// Written by every loop and read once, so the optimizer cannot delete the work.
+/// Written by every loop and read once, so the optimizer cannot delete the
+/// work.
 u64 volatile g_sink{0};
 
 inline constexpr usize ARMS{8};
@@ -51,7 +52,8 @@ auto fill_tags(bool skewed) -> void
 {
     for (u32 i{0}; i < TAGS; ++i)
     {
-        g_tags[i] = static_cast<u8>(skewed ? ((i % 10) < 8 ? 0 : (i % ARMS)) : (i % ARMS));
+        g_tags[i] = static_cast<u8>(skewed ? ((i % 10) < 8 ? 0 : (i % ARMS))
+                                           : (i % ARMS));
     }
 }
 
@@ -281,7 +283,8 @@ auto main() -> int
     for (u32 mode{0}; mode < 2; ++mode)
     {
         fill_tags(mode != 0);
-        std::printf("\n%s distribution\n", mode == 0 ? "uniform" : "skewed (80% arm 0)");
+        std::printf("\n%s distribution\n",
+                    mode == 0 ? "uniform" : "skewed (80% arm 0)");
 
         auto const t_tagged2{time_ns(
             [&] -> void
@@ -358,7 +361,9 @@ auto main() -> int
         std::printf("  eight arms virtual     %6.2f ns/op\n", t_virtual8);
     }
 
-    std::printf("\nlayout: Tagged2=%zu ProtoVariant2=%zu Tagged8=%zu ProtoVariant8=%zu\n",
-                sizeof(Tagged2), sizeof(ProtoVariant2), sizeof(Tagged8), sizeof(ProtoVariant8));
+    std::printf("\nlayout: Tagged2=%zu ProtoVariant2=%zu Tagged8=%zu "
+                "ProtoVariant8=%zu\n",
+                sizeof(Tagged2), sizeof(ProtoVariant2), sizeof(Tagged8),
+                sizeof(ProtoVariant8));
     return 0;
 }

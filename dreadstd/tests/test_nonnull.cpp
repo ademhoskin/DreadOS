@@ -3,8 +3,8 @@
 // Written from the header's contract: every case is a sentence from the @file
 // block or a member's @pre/@return, turned into an assertion. The compile-time
 // half covers the layout, triviality and the refusals (no default construction,
-// no null comparison, no conversion, no arithmetic); the runtime half covers the
-// trapping constructor, which a passing test cannot observe in-process.
+// no null comparison, no conversion, no arithmetic); the runtime half covers
+// the trapping constructor, which a passing test cannot observe in-process.
 
 #include <dreadstd/core/nonnull.hpp>
 #include <dreadstd/core/result.hpp>
@@ -50,29 +50,38 @@ concept HasArithmetic = requires(N nonnull) { nonnull + 1; };
 // Layout and storage properties
 // ---------------------------------------------------------------------------
 
-static_assert(sizeof(NonNull<u32>) == sizeof(u32*), "the invariant costs no bytes");
-static_assert(sizeof(NonNull<Sample>) == sizeof(Sample*), "the pointee's size is irrelevant");
-static_assert(alignof(NonNull<u32>) == alignof(u32*), "and it brings only the pointer's alignment");
-static_assert(std::is_trivially_copyable_v<NonNull<u32>>, "memcpy-able, like the pointer it wraps");
-static_assert(std::is_trivially_destructible_v<NonNull<u32>>, "no destructor work");
+static_assert(sizeof(NonNull<u32>) == sizeof(u32*),
+              "the invariant costs no bytes");
+static_assert(sizeof(NonNull<Sample>) == sizeof(Sample*),
+              "the pointee's size is irrelevant");
+static_assert(alignof(NonNull<u32>) == alignof(u32*),
+              "and it brings only the pointer's alignment");
+static_assert(std::is_trivially_copyable_v<NonNull<u32>>,
+              "memcpy-able, like the pointer it wraps");
+static_assert(std::is_trivially_destructible_v<NonNull<u32>>,
+              "no destructor work");
 
 // No default constructor: there is no non-null value to default to, which is
 // also why NonNull cannot be a Result payload.
-static_assert(!HasDefaultConstruction<NonNull<u32>>, "a NonNull cannot be default constructed");
+static_assert(!HasDefaultConstruction<NonNull<u32>>,
+              "a NonNull cannot be default constructed");
 
 // The constructor is explicit and the type refuses the surrounding pointer
 // vocabulary: no implicit conversion in, no comparison with null, no bool
 // conversion, no arithmetic.
-static_assert(std::is_constructible_v<NonNull<u32>, u32*>, "explicit construction is allowed");
+static_assert(std::is_constructible_v<NonNull<u32>, u32*>,
+              "explicit construction is allowed");
 static_assert(!std::is_convertible_v<u32*, NonNull<u32>>, "but not implicitly");
 static_assert(!ComparesWithNull<NonNull<u32>>,
               "nullptr is not a value a NonNull can be compared to");
-static_assert(!ConvertsToBool<NonNull<u32>>, "no operator bool: the type is not a predicate");
+static_assert(!ConvertsToBool<NonNull<u32>>,
+              "no operator bool: the type is not a predicate");
 static_assert(!HasArithmetic<NonNull<u32>>, "no pointer arithmetic");
 
 // `from` takes and returns a pointer: Result requires a default-constructible
 // payload, and NonNull deliberately has none.
-static_assert(std::is_same_v<decltype(NonNull<u32>::from(nullptr)), Result<u32*, NullError>>,
+static_assert(std::is_same_v<decltype(NonNull<u32>::from(nullptr)),
+                             Result<u32*, NullError>>,
               "from returns the pointer behind the check");
 
 // ---------------------------------------------------------------------------
@@ -96,9 +105,11 @@ constexpr auto member_through_arrow() -> u32
 }
 static_assert(member_through_arrow() == 7, "operator-> reaches the member");
 
-static_assert(NonNull<Sample const>{&k_sample} == NonNull<Sample const>{&k_sample},
+static_assert(NonNull<Sample const>{&k_sample} ==
+                  NonNull<Sample const>{&k_sample},
               "the same pointer compares equal");
-static_assert(!(NonNull<Sample const>{&k_sample} == NonNull<Sample const>{&k_other}),
+static_assert(!(NonNull<Sample const>{&k_sample} ==
+                NonNull<Sample const>{&k_other}),
               "different pointers compare unequal");
 
 // A const pointee is a distinct instantiation and works the same way.
@@ -115,7 +126,8 @@ static_assert(NonNull<Sample const>::from(&k_sample).value() == &k_sample,
               "and hands the same pointer back");
 
 static_assert(!NonNull<Sample>::from(nullptr).has_value(), "from refuses null");
-static_assert(NonNull<Sample>::from(nullptr).error() == NullError::Null, "and says why");
+static_assert(NonNull<Sample>::from(nullptr).error() == NullError::Null,
+              "and says why");
 
 // ---------------------------------------------------------------------------
 // Runtime: construction from a non-null pointer and from null
@@ -144,5 +156,6 @@ TEST_CASE("from returns the pointer on success and the error on null")
 
 TEST_CASE("constructing a NonNull from null traps")
 {
-    CHECK(dreadstd_test::dies_by_signal([]() -> void { NonNull<u32> bad{nullptr}; }));
+    CHECK(dreadstd_test::dies_by_signal([]() -> void
+                                        { NonNull<u32> bad{nullptr}; }));
 }

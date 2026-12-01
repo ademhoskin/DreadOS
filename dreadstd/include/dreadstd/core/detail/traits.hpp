@@ -104,7 +104,8 @@ template<> inline constexpr bool is_integral_base_v<unsigned long long>{true};
 /// still an int being asked about.
 ///
 /// @tparam T the candidate type
-template<typename T> inline constexpr bool is_integral_v{is_integral_base_v<remove_cv_t<T>>};
+template<typename T>
+inline constexpr bool is_integral_v{is_integral_base_v<remove_cv_t<T>>};
 
 /// The signedness of an integral type, and `false` for everything else.
 ///
@@ -143,7 +144,8 @@ template<typename T, bool IsEnum> struct UnderlyingTypeOf
 /// @tparam T an enumeration type
 template<typename T> struct UnderlyingTypeOf<T, true>
 {
-    using type = __underlying_type(T);  ///< the integer type `T` is represented as
+    using type =
+        __underlying_type(T);  ///< the integer type `T` is represented as
 };
 
 /// `T` cannot represent a negative value; `false` for every non-integer type.
@@ -153,17 +155,21 @@ template<typename T> struct UnderlyingTypeOf<T, true>
 ///
 /// @tparam T the candidate type
 template<typename T>
-inline constexpr bool is_unsigned_v{IsUnsignedOf<remove_cv_t<T>, is_integral_v<T>>::value};
+inline constexpr bool is_unsigned_v{
+    IsUnsignedOf<remove_cv_t<T>, is_integral_v<T>>::value,
+};
 
 /// `T` can be copied byte for byte, with no hidden state and no destructor.
 ///
 /// @tparam T the candidate type
-template<typename T> inline constexpr bool is_trivially_copyable_v{__is_trivially_copyable(T)};
+template<typename T>
+inline constexpr bool is_trivially_copyable_v{__is_trivially_copyable(T)};
 
 /// `T` can be default constructed.
 ///
 /// @tparam T the candidate type
-template<typename T> inline constexpr bool is_default_constructible_v{requires { T{}; }};
+template<typename T>
+inline constexpr bool is_default_constructible_v{requires { T{}; }};
 
 /// `T` is an enumeration type.
 ///
@@ -176,9 +182,10 @@ template<typename T> inline constexpr bool is_enum_v{__is_enum(T)};
 /// The integer type an enumeration is represented as.
 ///
 /// @tparam T an enumeration type
-/// @note `underlying_type_t<int>` is ill-formed, as the standard trait is, and a
-/// hard error when the argument is concrete. Inside a template it is a
-/// substitution failure, so `requires { typename underlying_type_t<T>; }` answers
-/// `false` for a non-enum rather than failing to compile.
-template<typename T> using underlying_type_t = UnderlyingTypeOf<T, is_enum_v<T>>::type;
+/// @note `underlying_type_t<int>` is ill-formed, as the standard trait is, and
+/// a hard error when the argument is concrete. Inside a template it is a
+/// substitution failure, so `requires { typename underlying_type_t<T>; }`
+/// answers `false` for a non-enum rather than failing to compile.
+template<typename T>
+using underlying_type_t = UnderlyingTypeOf<T, is_enum_v<T>>::type;
 }  // namespace dreadstd::core::detail

@@ -10,8 +10,8 @@
 // the exit status.
 //
 // Exactly one `CASE_*` macro is defined per test run, so each refusal is proven
-// on its own rather than the first one masking the rest. Delete a constraint and
-// one of these compiles; ctest then fails.
+// on its own rather than the first one masking the rest. Delete a constraint
+// and one of these compiles; ctest then fails.
 
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/mm/addr.hpp>

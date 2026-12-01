@@ -3,31 +3,34 @@
 /// @file mem.hpp
 /// @brief Byte copies, fills, comparisons and erasure over `Span` views.
 ///
-/// The byte-level operations on the views `byte_cast.hpp` produces: `copy` is the non-overlapping
-/// byte copy, `fill` writes one byte through a view, `compare` orders two views bytewise, and
-/// `zero` is `fill` with zero, spelled separately because scrubbing a secret is a distinct intent
-/// from filling a buffer with a known byte. A `Span<u8>` is already the caller's buffer, so nothing
-/// here allocates, owns or extends lifetime.
+/// The byte-level operations on the views `byte_cast.hpp` produces: `copy` is
+/// the non-overlapping byte copy, `fill` writes one byte through a view,
+/// `compare` orders two views bytewise, and `zero` is `fill` with zero, spelled
+/// separately because scrubbing a secret is a distinct intent from filling a
+/// buffer with a known byte. A `Span<u8>` is already the caller's buffer, so
+/// nothing here allocates, owns or extends lifetime.
 ///
-/// `copy` and `compare` call the compiler's builtins, which lower to instructions for a known size
-/// and to the platform's `memcpy`/`memcmp`, symbols the library leaves to the kernel; `fill` and
-/// `zero` are byte loops the loop-idiom pass may turn into a `memset`. None of the three is defined
-/// here. `copy` moves the smaller of the two lengths and returns how many bytes it moved: equal
-/// lengths copy all, a short destination copies a prefix, a short source leaves the destination's
-/// tail untouched. A length mismatch is data, not a violated invariant, so nothing traps on it.
+/// `copy` and `compare` call the compiler's builtins, which lower to
+/// instructions for a known size and to the platform's `memcpy`/`memcmp`,
+/// symbols the library leaves to the kernel; `fill` and `zero` are byte loops
+/// the loop-idiom pass may turn into a `memset`. None of the three is defined
+/// here. `copy` moves the smaller of the two lengths and returns how many bytes
+/// it moved: equal lengths copy all, a short destination copies a prefix, a
+/// short source leaves the destination's tail untouched. A length mismatch is
+/// data, not a violated invariant, so nothing traps on it.
 ///
 /// @unc `copy` does not detect overlap: a source and destination
 /// that share storage are a precondition violation and the result is whatever
-/// `memcpy` makes of it, which can duplicate or lose bytes depending on direction
-/// and length. Use a direction-aware move for that case; the library has no
-/// `memmove` wrapper. Nothing here validates the bytes: `compare` orders the
-/// object representation of whatever was written, so two values of the same type
-/// can order differently because of padding, and `copy` of a live object carries
-/// that padding with it. `fill` and `zero` write bytes, not values: a caller who
-/// zeroes an object with a pointer or a `bool` in it leaves a trap
+/// `memcpy` makes of it, which can duplicate or lose bytes depending on
+/// direction and length. Use a direction-aware move for that case; the library
+/// has no `memmove` wrapper. Nothing here validates the bytes: `compare` orders
+/// the object representation of whatever was written, so two values of the same
+/// type can order differently because of padding, and `copy` of a live object
+/// carries that padding with it. `fill` and `zero` write bytes, not values: a
+/// caller who zeroes an object with a pointer or a `bool` in it leaves a trap
 /// representation, and nothing here knows the type that owns the storage. A
-/// zero-length span with a null `data()` is accepted because no byte is touched;
-/// whether the pointer is valid for the length is `Span`'s stated
+/// zero-length span with a null `data()` is accepted because no byte is
+/// touched; whether the pointer is valid for the length is `Span`'s stated
 /// invariant and is not re-checked. `zero` is a plain store loop, not a
 /// security barrier: the compiler may remove it from storage it proves dead
 /// after the last read, so erasing a key needs its own no-elide treatment.
@@ -53,7 +56,8 @@ using dreadstd::core::Unit;
 /// @pre each view's `data()` is valid for its `size()`
 /// @note A byte copy, not a value move or a lifetime operation: the bytes land
 /// in storage that was already alive.
-[[nodiscard]] constexpr auto copy(Span<u8> dst, Span<u8 const> src) noexcept -> usize
+[[nodiscard]] constexpr auto copy(Span<u8> dst, Span<u8 const> src) noexcept
+    -> usize
 {
     usize const count{dst.size() < src.size() ? dst.size() : src.size()};
     if (count != 0)
@@ -84,7 +88,8 @@ constexpr auto fill(Span<u8> dst, u8 value) noexcept -> Unit
 /// prefix and both lengths are equal, a positive value otherwise
 /// @note The prefix is ordered bytewise as unsigned values; when one view is a
 /// prefix of the other, the shorter sorts first.
-[[nodiscard]] constexpr auto compare(Span<u8 const> lhs, Span<u8 const> rhs) noexcept -> isize
+[[nodiscard]] constexpr auto compare(Span<u8 const> lhs,
+                                     Span<u8 const> rhs) noexcept -> isize
 {
     usize const count{lhs.size() < rhs.size() ? lhs.size() : rhs.size()};
     if (count != 0)

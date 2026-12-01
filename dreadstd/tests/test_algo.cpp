@@ -1,4 +1,5 @@
-// Tests for dreadstd::core::sort, lower_bound and find -- ordering and search over a Span.
+// Tests for dreadstd::core::sort, lower_bound and find -- ordering and search
+// over a Span.
 //
 // The constant-evaluated half pins the boundary cases the three operations are
 // easy to get wrong on: an empty range, one element, already sorted, reverse
@@ -36,7 +37,8 @@ struct Sample
     u32 key;
     u32 payload;
 
-    friend constexpr auto operator<(Sample const& lhs, Sample const& rhs) noexcept -> bool
+    friend constexpr auto operator<(Sample const& lhs,
+                                    Sample const& rhs) noexcept -> bool
     {
         return lhs.key < rhs.key;
     }
@@ -98,7 +100,9 @@ constexpr auto sort_already_sorted_stays() -> bool
 {
     Array<u32, 6> data{1, 2, 3, 4, 5, 6};
     sort(Span{data.data(), data.size()});
-    return is_sorted(Span<u32 const>{data.data(), 6}) && data[0] == 1 && data[5] == 6;
+    return is_sorted(Span<u32 const>{data.data(), 6}) &&
+           data[0] == 1 &&
+           data[5] == 6;
 }
 static_assert(sort_already_sorted_stays(), "an ordered range is unchanged");
 
@@ -106,9 +110,12 @@ constexpr auto sort_reverse_sorted() -> bool
 {
     Array<u32, 6> data{6, 5, 4, 3, 2, 1};
     sort(Span{data.data(), data.size()});
-    return is_sorted(Span<u32 const>{data.data(), 6}) && data[0] == 1 && data[5] == 6;
+    return is_sorted(Span<u32 const>{data.data(), 6}) &&
+           data[0] == 1 &&
+           data[5] == 6;
 }
-static_assert(sort_reverse_sorted(), "a reverse ordered range comes out ascending");
+static_assert(sort_reverse_sorted(),
+              "a reverse ordered range comes out ascending");
 
 constexpr auto sort_all_equal() -> bool
 {
@@ -133,7 +140,9 @@ constexpr auto sort_duplicates() -> bool
 {
     Array<u32, 8> data{3, 1, 3, 2, 1, 3, 2, 1};
     sort(Span{data.data(), data.size()});
-    return is_sorted(Span<u32 const>{data.data(), 8}) && data[0] == 1 && data[7] == 3;
+    return is_sorted(Span<u32 const>{data.data(), 8}) &&
+           data[0] == 1 &&
+           data[7] == 3;
 }
 static_assert(sort_duplicates(), "duplicate keys come out ordered");
 
@@ -153,7 +162,8 @@ constexpr auto sort_a_class_type() -> bool
            data[3].key == 4 &&
            data[3].payload == 40;
 }
-static_assert(sort_a_class_type(), "sort reorders a class type by its operator<");
+static_assert(sort_a_class_type(),
+              "sort reorders a class type by its operator<");
 
 constexpr auto sort_keeps_every_element() -> bool
 {
@@ -163,7 +173,8 @@ constexpr auto sort_keeps_every_element() -> bool
     return is_sorted(Span<u32 const>{data.data(), 5}) &&
            checksum(Span<u32 const>{data.data(), 5}) != before;
 }
-static_assert(sort_keeps_every_element(), "a permutation changes the checksum but keeps the count");
+static_assert(sort_keeps_every_element(),
+              "a permutation changes the checksum but keeps the count");
 
 // ---------------------------------------------------------------------------
 // lower_bound: on the boundary, in a constant expression
@@ -179,16 +190,22 @@ constexpr auto probe_lower_bound(u32 value) -> usize
 static_assert(probe_lower_bound(0) == 0, "below every element is the front");
 static_assert(probe_lower_bound(1) == 0, "the first element is found at 0");
 static_assert(probe_lower_bound(2) == 1, "a gap reports its insertion point");
-static_assert(probe_lower_bound(3) == 1, "the first of the duplicates, not the last");
+static_assert(probe_lower_bound(3) == 1,
+              "the first of the duplicates, not the last");
 static_assert(probe_lower_bound(4) == 3, "between two runs");
 static_assert(probe_lower_bound(7) == 4, "the first of three duplicates");
 static_assert(probe_lower_bound(8) == 7, "a gap before the last element");
-static_assert(probe_lower_bound(9) == 7, "the last element is found at size() - 1");
+static_assert(probe_lower_bound(9) == 7,
+              "the last element is found at size() - 1");
 static_assert(probe_lower_bound(10) == 8, "above every element is size()");
-static_assert(lower_bound(Span<u32 const>{}, u32{5}) == 0, "an empty range inserts at 0");
-static_assert(lower_bound(Span<u32 const>{kKeys.data(), 1}, u32{0}) == 0, "one element, below it");
-static_assert(lower_bound(Span<u32 const>{kKeys.data(), 1}, u32{1}) == 0, "one element, equal");
-static_assert(lower_bound(Span<u32 const>{kKeys.data(), 1}, u32{2}) == 1, "one element, above it");
+static_assert(lower_bound(Span<u32 const>{}, u32{5}) == 0,
+              "an empty range inserts at 0");
+static_assert(lower_bound(Span<u32 const>{kKeys.data(), 1}, u32{0}) == 0,
+              "one element, below it");
+static_assert(lower_bound(Span<u32 const>{kKeys.data(), 1}, u32{1}) == 0,
+              "one element, equal");
+static_assert(lower_bound(Span<u32 const>{kKeys.data(), 1}, u32{2}) == 1,
+              "one element, above it");
 
 // ---------------------------------------------------------------------------
 // find: first match, absent value, empty range -- in a constant expression
@@ -200,7 +217,8 @@ static_assert(find(Span<u32 const>{kKeys.data(), 8}, u32{7}).value() == 4,
               "find reports the FIRST match");
 static_assert(find(Span<u32 const>{kKeys.data(), 8}, u32{9}).value() == 7,
               "find reports the last element");
-static_assert(find(Span<u32 const>{kKeys.data(), 8}, u32{4}).error() == SearchError::NotFound,
+static_assert(find(Span<u32 const>{kKeys.data(), 8}, u32{4}).error() ==
+                  SearchError::NotFound,
               "a gap is not found");
 static_assert(find(Span<u32 const>{}, u32{4}).error() == SearchError::NotFound,
               "an empty range finds nothing");
@@ -218,7 +236,8 @@ constexpr auto fill_pseudo_random(Span<u32> view, u64 seed) -> void
     u64 state{seed};
     for (u32& value : view)
     {
-        state = state * 6'364'136'223'846'793'005ull + 1'442'695'040'888'963'407ull;
+        state =
+            state * 6'364'136'223'846'793'005ull + 1'442'695'040'888'963'407ull;
         value = static_cast<u32>(state >> 33u);
     }
 }
@@ -338,7 +357,8 @@ TEST_CASE("sort of a size just above and just below the insertion threshold")
     }
 }
 
-TEST_CASE("lower_bound agrees with a linear scan over a sorted range with duplicates")
+TEST_CASE(
+    "lower_bound agrees with a linear scan over a sorted range with duplicates")
 {
     Array<u32, k_large> data{};
     for (usize index{0}; index < k_large; ++index)
@@ -355,8 +375,8 @@ TEST_CASE("lower_bound agrees with a linear scan over a sorted range with duplic
         {
             ++expected;
         }
-        REQUIRE(lower_bound(Span<u32 const>{data.data(), k_large}, static_cast<u32>(probe)) ==
-                expected);
+        REQUIRE(lower_bound(Span<u32 const>{data.data(), k_large},
+                            static_cast<u32>(probe)) == expected);
     }
 }
 
@@ -371,7 +391,8 @@ TEST_CASE("find agrees with a linear scan, and reports an absent value")
 
     for (u32 probe{0}; probe < 10; ++probe)
     {
-        Result<usize, SearchError> const found{find(Span<u32 const>{data.data(), count}, probe)};
+        Result<usize, SearchError> const found{
+            find(Span<u32 const>{data.data(), count}, probe)};
         if (probe < 8)
         {
             REQUIRE(found.has_value());
@@ -386,7 +407,8 @@ TEST_CASE("find agrees with a linear scan, and reports an absent value")
 
     SUBCASE("an empty range finds nothing")
     {
-        REQUIRE(find(Span<u32 const>{}, u32{0}).error() == SearchError::NotFound);
+        REQUIRE(find(Span<u32 const>{}, u32{0}).error() ==
+                SearchError::NotFound);
     }
 }
 
@@ -397,10 +419,12 @@ TEST_CASE("sort, lower_bound and find compose: find a value in a sorted range")
     sort(Span{data.data(), data.size()});
 
     u32 const wanted{data[17]};
-    usize const where{lower_bound(Span<u32 const>{data.data(), data.size()}, wanted)};
+    usize const where{
+        lower_bound(Span<u32 const>{data.data(), data.size()}, wanted)};
     REQUIRE(where <= 17);
     REQUIRE(data[where] == wanted);
-    Result<usize, SearchError> const found{find(Span<u32 const>{data.data(), data.size()}, wanted)};
+    Result<usize, SearchError> const found{
+        find(Span<u32 const>{data.data(), data.size()}, wanted)};
     REQUIRE(found.has_value());
     REQUIRE(found.value() >= where);
     REQUIRE(data[found.value()] == wanted);
@@ -419,18 +443,21 @@ namespace
 {
 namespace algo_detail = dreadstd::core::detail;
 
-/// A key plus an identity, so a comparison that swaps two equal keys is visible.
+/// A key plus an identity, so a comparison that swaps two equal keys is
+/// visible.
 struct Keyed
 {
     u32 key;
     u32 tag;
 
-    friend constexpr auto operator<(Keyed const& lhs, Keyed const& rhs) noexcept -> bool
+    friend constexpr auto operator<(Keyed const& lhs, Keyed const& rhs) noexcept
+        -> bool
     {
         return lhs.key < rhs.key;
     }
 
-    friend constexpr auto operator<=(Keyed const& lhs, Keyed const& rhs) noexcept -> bool
+    friend constexpr auto operator<=(Keyed const& lhs,
+                                     Keyed const& rhs) noexcept -> bool
     {
         return lhs.key <= rhs.key;
     }
@@ -442,7 +469,9 @@ static_assert(Keyed{.key = 1, .tag = 10} <= Keyed{.key = 1, .tag = 20},
 constexpr auto insertion_sort_keeps_equal_keys_in_place() -> bool
 {
     Array<Keyed, 3> data{
-        .values = {{.key = 2, .tag = 20}, {.key = 2, .tag = 21}, {.key = 1, .tag = 10}}
+        .values = {{.key = 2, .tag = 20},
+                   {.key = 2, .tag = 21},
+                   {.key = 1, .tag = 10}}
     };
     algo_detail::insertion_sort(Span{data.data(), data.size()});
     return data[0].tag == 10 && data[1].tag == 20 && data[2].tag == 21;
@@ -456,8 +485,9 @@ constexpr auto sift_down_uses_the_left_child_of_a_deep_root() -> bool
     algo_detail::sift_down(Span{data.data(), data.size()}, 1, 7);
     return data[1] == 5 && data[3] == 1;
 }
-static_assert(sift_down_uses_the_left_child_of_a_deep_root(),
-              "a root below index 1 still computes its children from its own index");
+static_assert(
+    sift_down_uses_the_left_child_of_a_deep_root(),
+    "a root below index 1 still computes its children from its own index");
 
 constexpr auto sift_down_stops_at_a_missing_child() -> bool
 {
@@ -468,8 +498,9 @@ constexpr auto sift_down_stops_at_a_missing_child() -> bool
     algo_detail::sift_down(Span<u32>{data.data(), usize{5}}, 2, 5);
     return data[2] == 7 && data[5] == 99;
 }
-static_assert(sift_down_stops_at_a_missing_child(),
-              "a child index equal to count is past the heap and must not be read");
+static_assert(
+    sift_down_stops_at_a_missing_child(),
+    "a child index equal to count is past the heap and must not be read");
 
 constexpr auto sift_down_ignores_a_missing_right_child() -> bool
 {
@@ -477,8 +508,9 @@ constexpr auto sift_down_ignores_a_missing_right_child() -> bool
     algo_detail::sift_down(Span<u32>{data.data(), usize{2}}, 0, 2);
     return data[0] == 2 && data[1] == 1 && data[2] == 3;
 }
-static_assert(sift_down_ignores_a_missing_right_child(),
-              "the only child is a left child; there is no right child to compare");
+static_assert(
+    sift_down_ignores_a_missing_right_child(),
+    "the only child is a left child; there is no right child to compare");
 
 constexpr auto sift_down_picks_the_larger_child() -> bool
 {
@@ -497,8 +529,9 @@ constexpr auto sift_down_stops_on_an_equal_key() -> bool
     algo_detail::sift_down(Span{data.data(), data.size()}, 0, 2);
     return data[0].tag == 10 && data[1].tag == 20;
 }
-static_assert(sift_down_stops_on_an_equal_key(),
-              "a child equal to its parent does not violate the heap and is not swapped");
+static_assert(
+    sift_down_stops_on_an_equal_key(),
+    "a child equal to its parent does not violate the heap and is not swapped");
 
 constexpr auto sift_down_swaps_a_larger_child() -> bool
 {
@@ -518,12 +551,16 @@ constexpr auto heap_sort_orders_a_root_below_its_children() -> bool
            data[6] == 6 &&
            data[7] == 7;
 }
-static_assert(heap_sort_orders_a_root_below_its_children(),
-              "the root is sifted down, and every drained element is sifted into place");
+static_assert(
+    heap_sort_orders_a_root_below_its_children(),
+    "the root is sifted down, and every drained element is sifted into place");
 
-static_assert(algo_detail::sort_depth(2) == 2, "one halving is one level, budgeted twice");
-static_assert(algo_detail::sort_depth(1) == 0, "one element needs no partition level");
-static_assert(algo_detail::sort_depth(4) == 4, "two halvings are two levels, budgeted twice");
+static_assert(algo_detail::sort_depth(2) == 2,
+              "one halving is one level, budgeted twice");
+static_assert(algo_detail::sort_depth(1) == 0,
+              "one element needs no partition level");
+static_assert(algo_detail::sort_depth(4) == 4,
+              "two halvings are two levels, budgeted twice");
 
 constexpr auto intro_sort_boundary_at_the_insertion_threshold() -> bool
 {
@@ -535,8 +572,9 @@ constexpr auto intro_sort_boundary_at_the_insertion_threshold() -> bool
     algo_detail::intro_sort(Span{data.data(), data.size()}, 1);
     return data[0].tag == 0;
 }
-static_assert(intro_sort_boundary_at_the_insertion_threshold(),
-              "exactly the threshold is a short range and takes the insertion path");
+static_assert(
+    intro_sort_boundary_at_the_insertion_threshold(),
+    "exactly the threshold is a short range and takes the insertion path");
 
 constexpr auto intro_sort_with_no_budget_heapsorts() -> bool
 {
@@ -558,7 +596,8 @@ constexpr auto sort_orders_two_elements() -> bool
     sort(Span{data.data(), data.size()});
     return data[0] == 1 && data[1] == 2;
 }
-static_assert(sort_orders_two_elements(), "a two-element range is sorted, not skipped");
+static_assert(sort_orders_two_elements(),
+              "a two-element range is sorted, not skipped");
 
 constexpr auto partition_middle_not_less_than_first() -> bool
 {
@@ -566,18 +605,25 @@ constexpr auto partition_middle_not_less_than_first() -> bool
     usize const split{algo_detail::partition(Span{data.data(), data.size()})};
     return split == 1 && data[0] == 1 && data[1] == 2 && data[2] == 3;
 }
-static_assert(partition_middle_not_less_than_first(),
-              "the middle is swapped only when it is strictly less than the first");
+static_assert(
+    partition_middle_not_less_than_first(),
+    "the middle is swapped only when it is strictly less than the first");
 
 constexpr auto partition_middle_equal_to_first() -> bool
 {
     Array<Keyed, 3> data{
-        .values = {{.key = 2, .tag = 20}, {.key = 2, .tag = 21}, {.key = 1, .tag = 10}}
+        .values = {{.key = 2, .tag = 20},
+                   {.key = 2, .tag = 21},
+                   {.key = 1, .tag = 10}}
     };
     usize const split{algo_detail::partition(Span{data.data(), data.size()})};
-    return split == 1 && data[0].tag == 10 && data[1].tag == 21 && data[2].tag == 20;
+    return split == 1 &&
+           data[0].tag == 10 &&
+           data[1].tag == 21 &&
+           data[2].tag == 20;
 }
-static_assert(partition_middle_equal_to_first(), "an equal middle key is not swapped to the front");
+static_assert(partition_middle_equal_to_first(),
+              "an equal middle key is not swapped to the front");
 
 constexpr auto partition_last_not_less_than_first() -> bool
 {
@@ -585,18 +631,25 @@ constexpr auto partition_last_not_less_than_first() -> bool
     usize const split{algo_detail::partition(Span{data.data(), data.size()})};
     return split == 1 && data[0] == 1 && data[1] == 2 && data[2] == 3;
 }
-static_assert(partition_last_not_less_than_first(),
-              "the last element is swapped only when it is strictly less than the first");
+static_assert(
+    partition_last_not_less_than_first(),
+    "the last element is swapped only when it is strictly less than the first");
 
 constexpr auto partition_last_equal_to_first() -> bool
 {
     Array<Keyed, 3> data{
-        .values = {{.key = 2, .tag = 20}, {.key = 2, .tag = 21}, {.key = 2, .tag = 22}}
+        .values = {{.key = 2, .tag = 20},
+                   {.key = 2, .tag = 21},
+                   {.key = 2, .tag = 22}}
     };
     usize const split{algo_detail::partition(Span{data.data(), data.size()})};
-    return split == 0 && data[0].tag == 21 && data[1].tag == 20 && data[2].tag == 22;
+    return split == 0 &&
+           data[0].tag == 21 &&
+           data[1].tag == 20 &&
+           data[2].tag == 22;
 }
-static_assert(partition_last_equal_to_first(), "an equal last key is not swapped to the front");
+static_assert(partition_last_equal_to_first(),
+              "an equal last key is not swapped to the front");
 
 constexpr auto partition_last_not_less_than_middle() -> bool
 {
@@ -605,17 +658,24 @@ constexpr auto partition_last_not_less_than_middle() -> bool
     return split == 1 && data[0] == 1 && data[1] == 2 && data[2] == 3;
 }
 static_assert(partition_last_not_less_than_middle(),
-              "the last element is swapped only when it is strictly less than the middle");
+              "the last element is swapped only when it is strictly less than "
+              "the middle");
 
 constexpr auto partition_last_equal_to_middle() -> bool
 {
     Array<Keyed, 3> data{
-        .values = {{.key = 1, .tag = 10}, {.key = 2, .tag = 20}, {.key = 2, .tag = 21}}
+        .values = {{.key = 1, .tag = 10},
+                   {.key = 2, .tag = 20},
+                   {.key = 2, .tag = 21}}
     };
     usize const split{algo_detail::partition(Span{data.data(), data.size()})};
-    return split == 1 && data[0].tag == 10 && data[1].tag == 20 && data[2].tag == 21;
+    return split == 1 &&
+           data[0].tag == 10 &&
+           data[1].tag == 20 &&
+           data[2].tag == 21;
 }
-static_assert(partition_last_equal_to_middle(), "an equal last key is not swapped with the middle");
+static_assert(partition_last_equal_to_middle(),
+              "an equal last key is not swapped with the middle");
 
 constexpr auto partition_reads_only_inside_the_range() -> bool
 {
@@ -633,20 +693,22 @@ static_assert(partition_reads_only_inside_the_range(),
 
 constexpr auto lower_bound_past_the_end_reduces_the_window() -> bool
 {
-    // The view is one element; the backing storage past it makes the larger window
-    // a defined read, so the wrong index is a returned value rather than a crash.
+    // The view is one element; the backing storage past it makes the larger
+    // window a defined read, so the wrong index is a returned value rather than
+    // a crash.
     Array<u32, 7> const data{1, 0, 0, 0, 0, 5, 5};
     return lower_bound(Span<u32 const>{data.data(), usize{1}}, u32{3}) == 1;
 }
-static_assert(lower_bound_past_the_end_reduces_the_window(),
-              "descending past the last element shrinks the window by the pivot");
+static_assert(
+    lower_bound_past_the_end_reduces_the_window(),
+    "descending past the last element shrinks the window by the pivot");
 }  // namespace
 
 TEST_CASE("detail stages behave at their boundary, at run time too")
 {
-    // The static_asserts above are compiled out of the mutation run: a mutant is a
-    // change to generated code, not to a constant expression. Calling the same
-    // helpers here is what makes each boundary an executed case.
+    // The static_asserts above are compiled out of the mutation run: a mutant
+    // is a change to generated code, not to a constant expression. Calling the
+    // same helpers here is what makes each boundary an executed case.
     CHECK(insertion_sort_keeps_equal_keys_in_place());
     CHECK(sift_down_uses_the_left_child_of_a_deep_root());
     CHECK(sift_down_stops_at_a_missing_child());
@@ -709,9 +771,11 @@ TEST_CASE("equal-key boundaries run on values the optimizer cannot fold")
     SUBCASE("sift down picks the left child when the children tie")
     {
         // The two children compare equal, so the guard against a missing right
-        // child decides which subtree is sifted; the subtrees differ below them.
-        Array<u32, 7> data{opaque_u32(1), opaque_u32(5), opaque_u32(5), opaque_u32(9),
-                           opaque_u32(0), opaque_u32(0), opaque_u32(0)};
+        // child decides which subtree is sifted; the subtrees differ below
+        // them.
+        Array<u32, 7> data{opaque_u32(1), opaque_u32(5), opaque_u32(5),
+                           opaque_u32(9), opaque_u32(0), opaque_u32(0),
+                           opaque_u32(0)};
         algo_detail::sift_down(Span{data.data(), data.size()}, 0, 7);
         CHECK(data[0] == 5);
         CHECK(data[1] == 9);
@@ -722,7 +786,8 @@ TEST_CASE("equal-key boundaries run on values the optimizer cannot fold")
     {
         // The parent ties with its child but the child has a larger descendant:
         // continuing past the tie would swap the descendant up.
-        Array<u32, 4> data{opaque_u32(5), opaque_u32(5), opaque_u32(0), opaque_u32(9)};
+        Array<u32, 4> data{opaque_u32(5), opaque_u32(5), opaque_u32(0),
+                           opaque_u32(9)};
         algo_detail::sift_down(Span{data.data(), data.size()}, 0, 4);
         CHECK(data[0] == 5);
         CHECK(data[1] == 5);
@@ -733,8 +798,10 @@ TEST_CASE("equal-key boundaries run on values the optimizer cannot fold")
     {
         // The sentinel past the view is smaller than the pivot: a loop that ran
         // through index size() would split it into the left partition.
-        Array<u32, 4> data{opaque_u32(2), opaque_u32(2), opaque_u32(1), opaque_u32(0)};
-        usize const split{algo_detail::partition(Span<u32>{data.data(), usize{3}})};
+        Array<u32, 4> data{opaque_u32(2), opaque_u32(2), opaque_u32(1),
+                           opaque_u32(0)};
+        usize const split{
+            algo_detail::partition(Span<u32>{data.data(), usize{3}})};
         CHECK(split == 1);
         CHECK(data[0] == 1);
         CHECK(data[1] == 2);

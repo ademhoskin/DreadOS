@@ -1,8 +1,9 @@
-// Tests for dreadstd::core::stat_vector -- a fixed-capacity vector with a runtime length.
+// Tests for dreadstd::core::stat_vector -- a fixed-capacity vector with a
+// runtime length.
 //
-// Most of what this type promises is a compile-time fact: the storage is exactly
-// `N` elements plus a length, the type is trivially copyable, and `push`,
-// `pop_back`, `clear` and range-`for` are all `constexpr`. Those are
+// Most of what this type promises is a compile-time fact: the storage is
+// exactly `N` elements plus a length, the type is trivially copyable, and
+// `push`, `pop_back`, `clear` and range-`for` are all `constexpr`. Those are
 // `static_assert`s. The one trapping precondition -- `pop_back` on an empty
 // vector -- kills the process, so a forked child reports it from outside with
 // the shared death helper.
@@ -80,18 +81,23 @@ constexpr StatVector<u32, 4> TWO{make_two()};
 // Layout and triviality
 // ---------------------------------------------------------------------------
 
-static_assert(sizeof(StatVector<u8, 16>) == 16 + sizeof(usize),
-              "a vector is its storage plus one length, with no slack in between");
+static_assert(
+    sizeof(StatVector<u8, 16>) == 16 + sizeof(usize),
+    "a vector is its storage plus one length, with no slack in between");
 static_assert(sizeof(StatVector<u32, 8>) == 8 * sizeof(u32) + sizeof(usize),
               "the element size does not change the shape");
 static_assert(sizeof(StatVector<u64, 1>) == 2 * sizeof(usize),
               "one double word plus the length is two words");
 static_assert(alignof(StatVector<u8, 16>) == alignof(usize),
               "the length decides the alignment, not the elements");
-static_assert(std::is_trivially_copyable_v<StatVector<u32, 4>>, "a copy is a byte copy");
-static_assert(std::is_trivially_destructible_v<StatVector<u32, 4>>, "no destructor work");
-static_assert(std::is_trivially_copyable_v<StatVector<Packet, 2>>, "including a multi-word T");
-static_assert(std::is_default_constructible_v<StatVector<u32, 4>>, "an empty vector is free");
+static_assert(std::is_trivially_copyable_v<StatVector<u32, 4>>,
+              "a copy is a byte copy");
+static_assert(std::is_trivially_destructible_v<StatVector<u32, 4>>,
+              "no destructor work");
+static_assert(std::is_trivially_copyable_v<StatVector<Packet, 2>>,
+              "including a multi-word T");
+static_assert(std::is_default_constructible_v<StatVector<u32, 4>>,
+              "an empty vector is free");
 
 // ---------------------------------------------------------------------------
 // Default state, in a constant expression
@@ -102,20 +108,25 @@ static_assert(EMPTY.empty(), "empty() agrees with size() == 0");
 static_assert(!EMPTY.full(), "an empty vector is not full");
 static_assert(EMPTY.capacity() == 4, "capacity() is N");
 static_assert(StatVector<u64, 1>{}.capacity() == 1, "capacity() 1 is legal");
-static_assert(EMPTY.data() != nullptr, "the storage exists even when nothing is live");
-static_assert(EMPTY.begin() == EMPTY.end(), "an empty vector iterates over nothing");
-static_assert(sum(EMPTY) == 0, "range-for over an empty vector contributes nothing");
+static_assert(EMPTY.data() != nullptr,
+              "the storage exists even when nothing is live");
+static_assert(EMPTY.begin() == EMPTY.end(),
+              "an empty vector iterates over nothing");
+static_assert(sum(EMPTY) == 0,
+              "range-for over an empty vector contributes nothing");
 
 // ---------------------------------------------------------------------------
 // push: on the boundary is legal, past it is Result::err
 // ---------------------------------------------------------------------------
 
 static_assert(TWO.size() == 2, "two pushes make a size of two");
-static_assert(!TWO.empty() && !TWO.full(), "two of four is neither empty nor full");
+static_assert(!TWO.empty() && !TWO.full(),
+              "two of four is neither empty nor full");
 static_assert(TWO[0] == 10, "elements are appended in order");
 static_assert(TWO[1] == 20, "the last push is the last element");
 static_assert(sum(TWO) == 30, "range-for visits exactly the live prefix");
-static_assert(TWO.data()[1] == 20, "data() addresses the same storage as operator[]");
+static_assert(TWO.data()[1] == 20,
+              "data() addresses the same storage as operator[]");
 static_assert(TWO.data() + TWO.size() == TWO.end(), "end() is data() + size()");
 
 constexpr auto push_to_capacity_works() -> bool
@@ -137,14 +148,16 @@ constexpr auto push_past_capacity_fails() -> bool
            values[3] == 3;
 }
 static_assert(push_past_capacity_fails(),
-              "a push at capacity reports Full and does not change the length or the elements");
+              "a push at capacity reports Full and does not change the length "
+              "or the elements");
 
 constexpr auto push_accepted_returns_value_arm() -> bool
 {
     StatVector<u32, 1> values;
     return values.push(5).has_value() && values.size() == 1;
 }
-static_assert(push_accepted_returns_value_arm(), "a push that fits reports success");
+static_assert(push_accepted_returns_value_arm(),
+              "a push that fits reports success");
 
 // ---------------------------------------------------------------------------
 // pop_back
@@ -154,9 +167,13 @@ constexpr auto pop_returns_last_and_shrinks() -> bool
 {
     StatVector<u32, 4> values{make_two()};
     auto const last{values.pop_back()};
-    return last == 20 && values.size() == 1 && values[0] == 10 && !values.full();
+    return last == 20 &&
+           values.size() == 1 &&
+           values[0] == 10 &&
+           !values.full();
 }
-static_assert(pop_returns_last_and_shrinks(), "pop_back returns the last live element");
+static_assert(pop_returns_last_and_shrinks(),
+              "pop_back returns the last live element");
 
 constexpr auto pop_all_the_way_down() -> bool
 {
@@ -165,7 +182,8 @@ constexpr auto pop_all_the_way_down() -> bool
     auto const only{values.pop_back()};
     return only == 7 && values.empty() && values.begin() == values.end();
 }
-static_assert(pop_all_the_way_down(), "popping the last element leaves an empty vector");
+static_assert(pop_all_the_way_down(),
+              "popping the last element leaves an empty vector");
 
 constexpr auto pop_then_push_reuses_the_slot() -> bool
 {
@@ -176,7 +194,8 @@ constexpr auto pop_then_push_reuses_the_slot() -> bool
     (void)values.push(3);
     return values.size() == 2 && values[0] == 1 && values[1] == 3;
 }
-static_assert(pop_then_push_reuses_the_slot(), "a freed slot is writable again");
+static_assert(pop_then_push_reuses_the_slot(),
+              "a freed slot is writable again");
 
 // ---------------------------------------------------------------------------
 // clear
@@ -186,11 +205,13 @@ constexpr auto clear_makes_empty() -> bool
 {
     StatVector<u32, 4> values{make_two()};
     values.clear();
-    bool const emptied{values.empty() && values.begin() == values.end() && !values.full()};
+    bool const emptied{
+        values.empty() && values.begin() == values.end() && !values.full()};
     (void)values.push(8);
     return emptied && values.size() == 1 && values[0] == 8;
 }
-static_assert(clear_makes_empty(), "clear drops every element and leaves the storage usable");
+static_assert(clear_makes_empty(),
+              "clear drops every element and leaves the storage usable");
 
 // ---------------------------------------------------------------------------
 // operator[]: writes go through, const reads do not
@@ -218,7 +239,8 @@ constexpr auto overload_types() -> bool
     static_assert(std::is_same_v<decltype(EMPTY[0]), u32 const&>);
     return true;
 }
-static_assert(overload_types(), "the const overloads hand out pointers and references to const");
+static_assert(overload_types(),
+              "the const overloads hand out pointers and references to const");
 
 // ---------------------------------------------------------------------------
 // A copy is independent
@@ -232,13 +254,15 @@ constexpr auto copies_are_independent() -> bool
     (void)original.pop_back();
     return original.size() == 1 && copy.size() == 3 && copy[2] == 30;
 }
-static_assert(copies_are_independent(), "a byte copy shares nothing with its source");
+static_assert(copies_are_independent(),
+              "a byte copy shares nothing with its source");
 
 // ---------------------------------------------------------------------------
 // Runtime: a multi-word element, and the trapping precondition
 // ---------------------------------------------------------------------------
 
-TEST_CASE("a constinit namespace-scope vector starts empty with no initializer function")
+TEST_CASE("a constinit namespace-scope vector starts empty with no initializer "
+          "function")
 {
     // The static storage is the point: `constinit` on a type with a trivial
     // destructor emits no `.init_array` entry and no exit-time registration, so

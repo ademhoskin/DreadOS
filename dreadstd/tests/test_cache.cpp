@@ -1,13 +1,15 @@
-// Tests for dreadstd::mm::cache_maintenance -- the DMA coherence calls, through a caller-supplied
-// architecture.
+// Tests for dreadstd::mm::cache_maintenance -- the DMA coherence calls, through
+// a caller-supplied architecture.
 //
-// The architecture is a fake: a maintenance call is a log entry, and the driver sequences below are
-// the header's ordering contract written out. That is the only way to observe "flush before the
-// device is told to read, invalidate after the device finished writing" from outside: the real
-// thing is a cache hierarchy and a device, neither of which a test can hold.
+// The architecture is a fake: a maintenance call is a log entry, and the driver
+// sequences below are the header's ordering contract written out. That is the
+// only way to observe "flush before the device is told to read, invalidate
+// after the device finished writing" from outside: the real thing is a cache
+// hierarchy and a device, neither of which a test can hold.
 //
-// The refusals are asked through the concept, not through a compile-fail case: `CacheArch` is a
-// constraint, so `!CacheArch<T>` answers whether the policy would reject the architecture.
+// The refusals are asked through the concept, not through a compile-fail case:
+// `CacheArch` is a constraint, so `!CacheArch<T>` answers whether the policy
+// would reject the architecture.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/widths.hpp>
@@ -30,7 +32,8 @@ constexpr usize LOG_CAPACITY{8};
 /// One call the fake recorded, or one step of the driver sequence around it.
 struct Call
 {
-    char kind;   ///< `'f'`/`'i'`/`'l'` maintenance, `'d'`/`'c'`/`'r'` the driver's device steps
+    char kind;   ///< `'f'`/`'i'`/`'l'` maintenance, `'d'`/`'c'`/`'r'` the
+                 ///< driver's device steps
     usize addr;  ///< the address the call was given
     usize len;   ///< the length the call was given; 1 for a single line
 };
@@ -74,8 +77,9 @@ struct FakeArch
     }
 };
 
-// The concept's refusals. Each hook is required: an architecture that only flushes leaves the
-// device's writes unreadable, and one that only invalidates leaves the device reading stale memory.
+// The concept's refusals. Each hook is required: an architecture that only
+// flushes leaves the device's writes unreadable, and one that only invalidates
+// leaves the device reading stale memory.
 
 /// Half the contract: nothing writes the CPU's lines back.
 struct MissingFlush
@@ -91,15 +95,16 @@ struct MissingInvalidate
     static auto flush_line(usize addr) noexcept -> Unit;
 };
 
-/// The single-line form is not decoration: a driver that hands over one descriptor at a time uses
-/// it, so it is required too.
+/// The single-line form is not decoration: a driver that hands over one
+/// descriptor at a time uses it, so it is required too.
 struct MissingFlushLine
 {
     static auto flush(usize addr, usize len) noexcept -> Unit;
     static auto invalidate(usize addr, usize len) noexcept -> Unit;
 };
 
-/// Not `noexcept`: the call would have a failure to report and no way to report it.
+/// Not `noexcept`: the call would have a failure to report and no way to report
+/// it.
 struct ThrowingFlush
 {
     static auto flush(usize addr, usize len) -> Unit;
@@ -107,7 +112,8 @@ struct ThrowingFlush
     static auto flush_line(usize addr) noexcept -> Unit;
 };
 
-/// A status return would be dropped by the wrapper, so the hook must return `Unit`.
+/// A status return would be dropped by the wrapper, so the hook must return
+/// `Unit`.
 struct StatusFlush
 {
     static auto flush(usize addr, usize len) noexcept -> int;
@@ -115,7 +121,8 @@ struct StatusFlush
     static auto flush_line(usize addr) noexcept -> Unit;
 };
 
-/// A range hook that only takes an address: the length is the half a driver cannot omit.
+/// A range hook that only takes an address: the length is the half a driver
+/// cannot omit.
 struct WrongArity
 {
     static auto flush(usize addr) noexcept -> Unit;
@@ -123,16 +130,20 @@ struct WrongArity
     static auto flush_line(usize addr) noexcept -> Unit;
 };
 
-static_assert(CacheArch<FakeArch>, "the fake architecture is the shape the header asks for");
+static_assert(CacheArch<FakeArch>,
+              "the fake architecture is the shape the header asks for");
 static_assert(!CacheArch<MissingFlush>, "a flush hook is required");
 static_assert(!CacheArch<MissingInvalidate>, "an invalidate hook is required");
 static_assert(!CacheArch<MissingFlushLine>, "the single-line form is required");
 static_assert(!CacheArch<ThrowingFlush>, "a failing flush is refused");
-static_assert(!CacheArch<StatusFlush>, "a hook that returns a status is refused");
-static_assert(!CacheArch<WrongArity>, "the range hooks take an address and a length");
+static_assert(!CacheArch<StatusFlush>,
+              "a hook that returns a status is refused");
+static_assert(!CacheArch<WrongArity>,
+              "the range hooks take an address and a length");
 static_assert(!CacheArch<int>, "an integer is not an architecture");
 
-/// The driver's hand-off for a device that reads: write back, then ring the doorbell.
+/// The driver's hand-off for a device that reads: write back, then ring the
+/// doorbell.
 ///
 /// @param addr the first byte of the buffer
 /// @param len the length of the buffer in bytes
@@ -142,7 +153,8 @@ auto hand_off_to_device(usize addr, usize len) -> void
     record('d', addr, len);  // the doorbell: the device may now read
 }
 
-/// The driver's completion path for a device that wrote: the device finished, then read.
+/// The driver's completion path for a device that wrote: the device finished,
+/// then read.
 ///
 /// @param addr the first byte of the buffer
 /// @param len the length of the buffer in bytes

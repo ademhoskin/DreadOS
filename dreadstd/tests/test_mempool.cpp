@@ -108,12 +108,13 @@ public:
     }
 
 private:
-    Array<Slot, CAPACITY> m_slots{};  ///< the objects a page would have provided
-    Slot* m_free[CAPACITY]{};         ///< the free list, as a stack of pointers
-    usize m_free_count{0};            ///< how many entries of the free list are live
-    usize m_take_calls{0};            ///< `try_acquire` calls, from the mempool
-    usize m_give_calls{0};            ///< `release` calls, from the mempool
-    usize m_page_operations{0};       ///< raised only by `refill_from_pages`
+    Array<Slot, CAPACITY>
+        m_slots{};               ///< the objects a page would have provided
+    Slot* m_free[CAPACITY]{};    ///< the free list, as a stack of pointers
+    usize m_free_count{0};       ///< how many entries of the free list are live
+    usize m_take_calls{0};       ///< `try_acquire` calls, from the mempool
+    usize m_give_calls{0};       ///< `release` calls, from the mempool
+    usize m_page_operations{0};  ///< raised only by `refill_from_pages`
 };
 
 /// The mempool under test, over the counting fake.
@@ -126,8 +127,9 @@ using PooledCache = Mempool<Slot, Pool<Slot, 64>>;
 /// One bulk request: the pointers `get` wrote, and how many it reported.
 struct Bulk
 {
-    Slot* items[Cache::k_bulk]{};  ///< the pointers written; `count` of them are live
-    usize count{0};                ///< what `get` reported, or 0 when it reported nothing
+    Slot* items[Cache::k_bulk]{};  ///< the pointers written; `count` of them
+                                   ///< are live
+    usize count{0};  ///< what `get` reported, or 0 when it reported nothing
 
     /// @return the whole array, the span `get` must be given
     [[nodiscard]] auto storage() -> Span<Slot*>
@@ -256,13 +258,16 @@ static_assert(Cache::k_cache_capacity == 64, "the cache holds two bulks");
 
 // The cache is inline storage: the backing reference, the pointers, and the
 // count. Nothing is allocated and nothing the object holds is unaccounted for.
-static_assert(sizeof(Cache) ==
-                  sizeof(FakeBacking*) + Cache::k_cache_capacity * sizeof(Slot*) + sizeof(usize),
+static_assert(sizeof(Cache) == sizeof(FakeBacking*) +
+                                   Cache::k_cache_capacity * sizeof(Slot*) +
+                                   sizeof(usize),
               "a mempool is a backing reference plus an inline cache");
 
 // A copy would be a second cache over one free list, handing one object twice.
-static_assert(!std::is_copy_constructible_v<Cache>, "a mempool cannot be copied");
-static_assert(!std::is_copy_assignable_v<Cache>, "a mempool cannot be assigned");
+static_assert(!std::is_copy_constructible_v<Cache>,
+              "a mempool cannot be copied");
+static_assert(!std::is_copy_assignable_v<Cache>,
+              "a mempool cannot be assigned");
 
 // ---------------------------------------------------------------------------
 // Exactly 32 per bulk op
@@ -463,7 +468,8 @@ TEST_CASE("a short bulk can be put back, and the objects are conserved")
     CHECK(backing.give_calls() == 0);
 }
 
-TEST_CASE("returning more objects than the cache holds gives a bulk back to the backing")
+TEST_CASE("returning more objects than the cache holds gives a bulk back to "
+          "the backing")
 {
     FakeBacking backing;
     backing.refill_from_pages(128);
@@ -573,7 +579,9 @@ TEST_CASE("a request for less than a bulk, or a put of more, traps")
     Slot* items[Cache::k_bulk + 1]{};
 
     CHECK(dreadstd_test::dies_by_signal(
-        [&] -> void { (void)cache.get(Span<Slot*>(items, Cache::k_bulk - 1)); }));
+        [&] -> void
+        { (void)cache.get(Span<Slot*>(items, Cache::k_bulk - 1)); }));
     CHECK(dreadstd_test::dies_by_signal(
-        [&] -> void { cache.put(Span<Slot* const>(items, Cache::k_bulk + 1)); }));
+        [&] -> void
+        { cache.put(Span<Slot* const>(items, Cache::k_bulk + 1)); }));
 }

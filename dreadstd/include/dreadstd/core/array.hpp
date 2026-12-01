@@ -5,16 +5,17 @@
 ///
 /// `Array<T, N>` is an aggregate — no user-declared constructor, destructor or
 /// assignment — so it is brace-initialisable, `constinit`-able and usable in a
-/// `static_assert`, and its elements are destroyed exactly once. `operator[]` is
-/// unchecked, because a bounds branch per access is what the fast path avoids;
-/// `at()` is the checked accessor and traps in every build, release included.
+/// `static_assert`, and its elements are destroyed exactly once. `operator[]`
+/// is unchecked, because a bounds branch per access is what the fast path
+/// avoids; `at()` is the checked accessor and traps in every build, release
+/// included.
 ///
-/// @unc An out-of-range index handed to `operator[]`: that is undefined behaviour
-/// and no build diagnoses it. A `data()` pointer that outlives the `Array`: the
-/// pointer is raw and carries no owner, so nothing here notices a stale one. Nor
-/// is an element that is only partially initialised by the caller's braces -- the
-/// remaining elements are value-initialised, which is not what a caller who forgot
-/// one usually meant.
+/// @unc An out-of-range index handed to `operator[]`: that is undefined
+/// behaviour and no build diagnoses it. A `data()` pointer that outlives the
+/// `Array`: the pointer is raw and carries no owner, so nothing here notices a
+/// stale one. Nor is an element that is only partially initialised by the
+/// caller's braces -- the remaining elements are value-initialised, which is
+/// not what a caller who forgot one usually meant.
 
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -27,11 +28,13 @@ namespace dreadstd::core
 /// constructible only if the `Array` itself is default-initialised
 /// @tparam N the element count; required to be nonzero
 ///
-/// @note Every accessor is `constexpr` and `noexcept`, so the type is usable in a
-/// constant expression and carries no failure path of its own.
+/// @note Every accessor is `constexpr` and `noexcept`, so the type is usable in
+/// a constant expression and carries no failure path of its own.
 template<typename T, usize N> struct Array
 {
-    static_assert(N > 0, "an array holds at least one element; a possibly-empty view is a Span");
+    static_assert(
+        N > 0,
+        "an array holds at least one element; a possibly-empty view is a Span");
 
     T values[N];  ///< exactly `N` live elements, in declaration order
 
@@ -68,7 +71,8 @@ template<typename T, usize N> struct Array
     /// @pre `index < N`
     /// @warning Unchecked: no branch in any build. Use `at()` when the bound is
     /// not already proven.
-    [[nodiscard]] constexpr auto operator[](usize index) const noexcept -> T const&
+    [[nodiscard]] constexpr auto operator[](usize index) const noexcept
+        -> T const&
     {
         return span()[index];
     }
@@ -76,8 +80,8 @@ template<typename T, usize N> struct Array
     /// @param index the element index
     /// @return the element
     /// @pre `index < N`
-    /// @note The precondition is enforced with an unconditional trap: `at()` traps
-    /// in every build, not only when `NDEBUG` is absent.
+    /// @note The precondition is enforced with an unconditional trap: `at()`
+    /// traps in every build, not only when `NDEBUG` is absent.
     [[nodiscard]] constexpr auto at(usize index) noexcept -> T&
     {
         if (index >= N)
@@ -90,8 +94,8 @@ template<typename T, usize N> struct Array
     /// @param index the element index
     /// @return the element
     /// @pre `index < N`
-    /// @note The precondition is enforced with an unconditional trap: `at()` traps
-    /// in every build, not only when `NDEBUG` is absent.
+    /// @note The precondition is enforced with an unconditional trap: `at()`
+    /// traps in every build, not only when `NDEBUG` is absent.
     [[nodiscard]] constexpr auto at(usize index) const noexcept -> T const&
     {
         if (index >= N)

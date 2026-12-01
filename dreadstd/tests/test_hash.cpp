@@ -1,4 +1,5 @@
-// Tests for dreadstd::core::hash -- FNV-1a, XXH64, CRC-32 and CRC-32C over a Span.
+// Tests for dreadstd::core::hash -- FNV-1a, XXH64, CRC-32 and CRC-32C over a
+// Span.
 //
 // Every value pinned below is an external known answer, not a number this
 // implementation produced: the FNV and CRC tables were checked against the
@@ -40,7 +41,8 @@ using dreadstd::core::Array;
 /// @tparam N the literal's extent, including the null
 /// @param text the literal
 /// @return its `N - 1` bytes
-template<usize N> constexpr auto bytes_of(char const (&text)[N]) -> Array<u8, N - 1>
+template<usize N>
+constexpr auto bytes_of(char const (&text)[N]) -> Array<u8, N - 1>
 {
     Array<u8, N - 1> bytes{};
     for (usize index{0}; index < N - 1; ++index)
@@ -53,7 +55,8 @@ template<usize N> constexpr auto bytes_of(char const (&text)[N]) -> Array<u8, N 
 /// @tparam N the byte count
 /// @param bytes the storage
 /// @return a read-only view of it
-template<usize N> constexpr auto span_of(Array<u8, N> const& bytes) -> Span<u8 const>
+template<usize N>
+constexpr auto span_of(Array<u8, N> const& bytes) -> Span<u8 const>
 {
     return Span<u8 const>{bytes.data(), bytes.size()};
 }
@@ -68,35 +71,50 @@ static_assert(A_TEXT.size() == 1);
 static_assert(ABC_TEXT.size() == 3);
 static_assert(DIGITS.size() == 9);
 static_assert(FOX.size() == 43);
-static_assert(LONG_TEXT.size() == 40, "past one XXH64 stripe, so the stripe loop runs");
+static_assert(LONG_TEXT.size() == 40,
+              "past one XXH64 stripe, so the stripe loop runs");
 }  // namespace
 
 // ---------------------------------------------------------------------------
 // FNV-1a: the offset basis is the empty hash, and the published vectors hold.
 // ---------------------------------------------------------------------------
 
-static_assert(fnv1a_32(Span<u8 const>{}) == 0x811C9DC5u, "FNV-1a 32 of the empty string");
-static_assert(fnv1a_64(Span<u8 const>{}) == 0xCBF29CE484222325ull, "FNV-1a 64 of the empty string");
+static_assert(fnv1a_32(Span<u8 const>{}) == 0x811C9DC5u,
+              "FNV-1a 32 of the empty string");
+static_assert(fnv1a_64(Span<u8 const>{}) == 0xCBF29CE484222325ull,
+              "FNV-1a 64 of the empty string");
 
 static_assert(fnv1a_32(span_of(A_TEXT)) == 0xE40C292Cu, "FNV-1a 32 of \"a\"");
-static_assert(fnv1a_32(span_of(ABC_TEXT)) == 0x1A47E90Bu, "FNV-1a 32 of \"abc\"");
-static_assert(fnv1a_32(span_of(DIGITS)) == 0xBB86B11Cu, "FNV-1a 32 of \"123456789\"");
-static_assert(fnv1a_32(span_of(FOX)) == 0x048FFF90u, "FNV-1a 32 of the pangram");
+static_assert(fnv1a_32(span_of(ABC_TEXT)) == 0x1A47E90Bu,
+              "FNV-1a 32 of \"abc\"");
+static_assert(fnv1a_32(span_of(DIGITS)) == 0xBB86B11Cu,
+              "FNV-1a 32 of \"123456789\"");
+static_assert(fnv1a_32(span_of(FOX)) == 0x048FFF90u,
+              "FNV-1a 32 of the pangram");
 
-static_assert(fnv1a_64(span_of(A_TEXT)) == 0xAF63DC4C8601EC8Cull, "FNV-1a 64 of \"a\"");
-static_assert(fnv1a_64(span_of(ABC_TEXT)) == 0xE71FA2190541574Bull, "FNV-1a 64 of \"abc\"");
-static_assert(fnv1a_64(span_of(DIGITS)) == 0x06D5573923C6CDFCull, "FNV-1a 64 of \"123456789\"");
-static_assert(fnv1a_64(span_of(FOX)) == 0xF3F9B7F5E7E47110ull, "FNV-1a 64 of the pangram");
+static_assert(fnv1a_64(span_of(A_TEXT)) == 0xAF63DC4C8601EC8Cull,
+              "FNV-1a 64 of \"a\"");
+static_assert(fnv1a_64(span_of(ABC_TEXT)) == 0xE71FA2190541574Bull,
+              "FNV-1a 64 of \"abc\"");
+static_assert(fnv1a_64(span_of(DIGITS)) == 0x06D5573923C6CDFCull,
+              "FNV-1a 64 of \"123456789\"");
+static_assert(fnv1a_64(span_of(FOX)) == 0xF3F9B7F5E7E47110ull,
+              "FNV-1a 64 of the pangram");
 
 // ---------------------------------------------------------------------------
 // XXH64: the reference vectors, including the multi-stripe path and a seed.
 // ---------------------------------------------------------------------------
 
-static_assert(xxh64(Span<u8 const>{}) == 0xEF46DB3751D8E999ull, "XXH64 of the empty string");
-static_assert(xxh64(span_of(A_TEXT)) == 0xD24EC4F1A98C6E5Bull, "XXH64 of \"a\"");
-static_assert(xxh64(span_of(ABC_TEXT)) == 0x44BC2CF5AD770999ull, "XXH64 of \"abc\"");
-static_assert(xxh64(span_of(DIGITS)) == 0x8CB841DB40E6AE83ull, "XXH64 of \"123456789\"");
-static_assert(xxh64(span_of(FOX)) == 0x0B242D361FDA71BCull, "XXH64 of the pangram");
+static_assert(xxh64(Span<u8 const>{}) == 0xEF46DB3751D8E999ull,
+              "XXH64 of the empty string");
+static_assert(xxh64(span_of(A_TEXT)) == 0xD24EC4F1A98C6E5Bull,
+              "XXH64 of \"a\"");
+static_assert(xxh64(span_of(ABC_TEXT)) == 0x44BC2CF5AD770999ull,
+              "XXH64 of \"abc\"");
+static_assert(xxh64(span_of(DIGITS)) == 0x8CB841DB40E6AE83ull,
+              "XXH64 of \"123456789\"");
+static_assert(xxh64(span_of(FOX)) == 0x0B242D361FDA71BCull,
+              "XXH64 of the pangram");
 
 static_assert(xxh64(span_of(ABC_TEXT), 1u) == 0xBEA9CA8199328908ull,
               "XXH64 of \"abc\" with seed 1");
@@ -110,8 +128,10 @@ static_assert(xxh64(span_of(LONG_TEXT), 1u) == 0xDE3B635904A663E2ull,
 // CRC-32 and CRC-32C: the standard check value for "123456789" is the proof.
 // ---------------------------------------------------------------------------
 
-static_assert(crc32(Span<u8 const>{}) == 0u, "CRC-32 of nothing, after the final XOR");
-static_assert(crc32c(Span<u8 const>{}) == 0u, "CRC-32C of nothing, after the final XOR");
+static_assert(crc32(Span<u8 const>{}) == 0u,
+              "CRC-32 of nothing, after the final XOR");
+static_assert(crc32c(Span<u8 const>{}) == 0u,
+              "CRC-32C of nothing, after the final XOR");
 
 static_assert(crc32(span_of(A_TEXT)) == 0xE8B7BE43u, "CRC-32 of \"a\"");
 static_assert(crc32(span_of(ABC_TEXT)) == 0x352441C2u, "CRC-32 of \"abc\"");
@@ -120,7 +140,8 @@ static_assert(crc32(span_of(FOX)) == 0x414FA339u, "CRC-32 of the pangram");
 
 static_assert(crc32c(span_of(A_TEXT)) == 0xC1D04330u, "CRC-32C of \"a\"");
 static_assert(crc32c(span_of(ABC_TEXT)) == 0x364B3FB7u, "CRC-32C of \"abc\"");
-static_assert(crc32c(span_of(DIGITS)) == 0xE3069283u, "the CRC-32C check value");
+static_assert(crc32c(span_of(DIGITS)) == 0xE3069283u,
+              "the CRC-32C check value");
 static_assert(crc32c(span_of(FOX)) == 0x22620404u, "CRC-32C of the pangram");
 
 static_assert(crc32(span_of(DIGITS)) != crc32c(span_of(DIGITS)),

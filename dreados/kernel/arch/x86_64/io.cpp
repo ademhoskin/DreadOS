@@ -10,7 +10,8 @@ namespace
 {
 using dreadstd::core::u16;
 
-/// A 16550 register address, distinct from a data byte so the two cannot be swapped.
+/// A 16550 register address, distinct from a data byte so the two cannot be
+/// swapped.
 struct Port
 {
     u16 address;
@@ -89,7 +90,8 @@ namespace dreadstd::core::platform
     /* One volatile asm statement, not a C++ loop: [intro.progress] permits an
      * implementation to assume a loop with no volatile access and no atomic
      * operation terminates, and returning from a [[noreturn]] function is UB.
-     * The blob never returns, so dreadstd::core::unreachable() is intent, not a path. */
+     * The blob never returns, so dreadstd::core::unreachable() is intent, not a
+     * path. */
     __asm__ volatile(".Lhalt_loop:\n\t"
                      "cli\n\t"
                      "hlt\n\t"

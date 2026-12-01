@@ -57,7 +57,8 @@ extern "C" auto probe_exchange(Atomic<u64>& value, u64 next) -> u64
     return value.exchange_acq_rel(next);
 }
 
-extern "C" auto probe_compare_exchange(Atomic<u64>& value, u64 expected, u64 desired) -> bool
+extern "C" auto probe_compare_exchange(Atomic<u64>& value, u64 expected,
+                                       u64 desired) -> bool
 {
     return value.compare_exchange_acq_rel(expected, desired);
 }

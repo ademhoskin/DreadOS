@@ -4,16 +4,16 @@
 /// @brief A fixed-extent set of `N` bits, stored in 64-bit words.
 ///
 /// `Bitmap<N>` is the indexed set: `test`, `set` and `clear` take a bit number,
-/// `find_first` returns the lowest set bit, and `count` returns how many are set.
-/// It owns its storage inline, allocates nothing, and is trivially copyable. The
-/// word count is `ceil(N / 64)`, and bits at or above `N` in the last word stay
-/// zero. The index bound is a precondition checked only in a debug build: `test`,
-/// `set` and `clear` trap under `DREADSTD_DEBUG_ASSERT` and are undefined
-/// behaviour in release, and there is no `at()`.
+/// `find_first` returns the lowest set bit, and `count` returns how many are
+/// set. It owns its storage inline, allocates nothing, and is trivially
+/// copyable. The word count is `ceil(N / 64)`, and bits at or above `N` in the
+/// last word stay zero. The index bound is a precondition checked only in a
+/// debug build: `test`, `set` and `clear` trap under `DREADSTD_DEBUG_ASSERT`
+/// and are undefined behaviour in release, and there is no `at()`.
 ///
-/// @unc The index precondition in a release build: `set(N)` writes into the next
-/// word if one exists and past the array if it does not, and neither the write
-/// nor a later `find_first` reports it. `find_first` returns
+/// @unc The index precondition in a release build: `set(N)` writes into the
+/// next word if one exists and past the array if it does not, and neither the
+/// write nor a later `find_first` reports it. `find_first` returns
 /// `Result<usize, BitmapError>`, which costs two words where a sentinel index
 /// would cost one; the bytes are spent so that "not found" cannot be confused
 /// with a bit number. Clearing a bit that is already clear, and setting one
@@ -46,7 +46,8 @@ enum class BitmapError : u8
 template<usize N> class Bitmap
 {
 public:
-    static_assert(N > 0, "a bitmap holds at least one bit; an empty set is not a bitmap");
+    static_assert(
+        N > 0, "a bitmap holds at least one bit; an empty set is not a bitmap");
 
     /// An all-zero bitmap.
     ///
@@ -56,8 +57,8 @@ public:
     /// @param index the bit number
     /// @return whether the bit is set
     /// @pre `index < N`
-    /// @note Traps through `DREADSTD_DEBUG_ASSERT` in a debug build; unchecked in a
-    /// release build.
+    /// @note Traps through `DREADSTD_DEBUG_ASSERT` in a debug build; unchecked
+    /// in a release build.
     [[nodiscard]] constexpr auto test(usize index) const noexcept -> bool
     {
         DREADSTD_DEBUG_ASSERT(index < N);
@@ -96,7 +97,8 @@ public:
     /// every bit is clear
     /// @note Scans one word at a time and stops at the first nonzero word, so a
     /// set near the front costs one load.
-    [[nodiscard]] constexpr auto find_first() const noexcept -> Result<usize, BitmapError>
+    [[nodiscard]] constexpr auto find_first() const noexcept
+        -> Result<usize, BitmapError>
     {
         for (usize word{0}; word < k_word_count; ++word)
         {
@@ -104,9 +106,11 @@ public:
             if (bits != u64{})
             {
                 usize const offset{
-                    static_cast<usize>(__builtin_ctzll(static_cast<unsigned long long>(bits))),
+                    static_cast<usize>(
+                        __builtin_ctzll(static_cast<unsigned long long>(bits))),
                 };
-                return Result<usize, BitmapError>::ok((word * k_word_bits) + offset);
+                return Result<usize, BitmapError>::ok((word * k_word_bits) +
+                                                      offset);
             }
         }
         return Result<usize, BitmapError>::err(BitmapError::NotFound);
@@ -120,8 +124,8 @@ public:
         usize total{0};
         for (u64 const word : m_words)
         {
-            total +=
-                static_cast<usize>(__builtin_popcountll(static_cast<unsigned long long>(word)));
+            total += static_cast<usize>(
+                __builtin_popcountll(static_cast<unsigned long long>(word)));
         }
         return total;
     }
@@ -190,6 +194,7 @@ private:
         return Span<u64 const>{m_words.data(), k_word_count};
     }
 
-    Array<u64, k_word_count> m_words{};  ///< the bits; zero above `N` in the last word
+    Array<u64, k_word_count>
+        m_words{};  ///< the bits; zero above `N` in the last word
 };
 }  // namespace dreadstd::core

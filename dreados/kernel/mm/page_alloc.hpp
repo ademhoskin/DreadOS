@@ -18,14 +18,14 @@
 ///
 /// The allocator satisfies `PageSource` and `LargePageSource`; nothing else is
 /// public. The metadata tables are laid out inside a carve-out the boot
-/// allocator hands over, so `metadata_for` says how large that carve must be and
-/// `tables` says where the three tables sit in it.
+/// allocator hands over, so `metadata_for` says how large that carve must be
+/// and `tables` says where the three tables sit in it.
 ///
 /// @unc Double free, a forged (address, count) pair, and a free of a run that
 /// was never handed out are unrepresentable in the concepts; the implementation
-/// traps on the ones it can cheaply recognise and the host suite checks the rest
-/// with a bitmap oracle. Nothing checks that a caller's node argument is the
-/// node the hardware has.
+/// traps on the ones it can cheaply recognise and the host suite checks the
+/// rest with a bitmap oracle. Nothing checks that a caller's node argument is
+/// the node the hardware has.
 
 #include "dreadstd/core/array.hpp"
 #include "dreadstd/core/span.hpp"
@@ -66,12 +66,13 @@ struct ChunkEntry
 /// bit 10 is set while the region is out as one Huge1g page. Same layout and
 /// same one-CAS transitions as `ChunkEntry`, one level up.
 ///
-/// Chunks are indexed absolutely, so a region is 1 GiB aligned and contiguous by
-/// construction.
+/// Chunks are indexed absolutely, so a region is 1 GiB aligned and contiguous
+/// by construction.
 struct RegionEntry
 {
     dreadstd::sync::Atomic<dreadstd::core::u32>
-        m_state; ///< bits 0..9 fully-free chunks, bit 10 Huge1g, bits 11..31 zero
+        m_state; ///< bits 0..9 fully-free chunks, bit 10 Huge1g, bits 11..31
+                 ///< zero
 };
 
 /// One usable span of physical memory. Page-aligned, no holes inside it.
@@ -108,7 +109,8 @@ public:
     /// @param map the usable spans the allocator will manage
     /// @return the metadata layout; `bytes` is what the boot allocator carves
     /// @pre `map` is sorted by start, so its last span has the highest end
-    [[nodiscard]] static auto metadata_for(dreadstd::core::Span<UsableRange const> map) noexcept
+    [[nodiscard]] static auto
+    metadata_for(dreadstd::core::Span<UsableRange const> map) noexcept
         -> Metadata;
 
     /// Places the metadata tables in a carve.
@@ -116,7 +118,8 @@ public:
     /// @param carve_base the first byte of the carve; eight-byte aligned
     /// @param meta the layout `metadata_for` returned for the same map
     /// @return the three tables and the counts they cover
-    [[nodiscard]] static auto tables(void* carve_base, Metadata const& meta) noexcept -> Tables;
+    [[nodiscard]] static auto tables(void* carve_base,
+                                     Metadata const& meta) noexcept -> Tables;
 
     /// Builds the allocator over a memory map.
     ///
@@ -124,10 +127,12 @@ public:
     /// @param map the usable spans to manage
     /// @param hhdm_base the virtual address of physical 0, used to zero frames
     /// @return the allocator; its tables sit at `hhdm_base + carve_base`
-    /// @pre the carve is at least `metadata_for(map).bytes` bytes and outside every usable span
+    /// @pre the carve is at least `metadata_for(map).bytes` bytes and outside
+    /// every usable span
     [[nodiscard]] static auto init(dreadstd::mm::PhysAddr carve_base,
                                    dreadstd::core::Span<UsableRange const> map,
-                                   dreadstd::core::u8* hhdm_base) noexcept -> FrameAllocator;
+                                   dreadstd::core::u8* hhdm_base) noexcept
+        -> FrameAllocator;
 
     ~FrameAllocator() = default;
     FrameAllocator(FrameAllocator const&) = delete;
@@ -140,14 +145,16 @@ public:
     /// @param count frames wanted, 1 to 64; above 64 crosses a bitmap word
     /// @return the first frame, or `InvalidCount` / `OutOfMemory`
     [[nodiscard]] auto alloc_pages(dreadstd::core::usize count) noexcept
-        -> dreadstd::core::Result<dreadstd::mm::PhysAddr, dreadstd::mm::PageError>;
+        -> dreadstd::core::Result<dreadstd::mm::PhysAddr,
+                                  dreadstd::mm::PageError>;
 
     /// PageSource: returns a run obtained from `alloc_pages`.
     ///
     /// @param address the first frame of the run
     /// @param count the run's frame count
     /// @return `Unit`; a double free or a bad count traps
-    auto free_pages(dreadstd::mm::PhysAddr address, dreadstd::core::usize count) noexcept
+    auto free_pages(dreadstd::mm::PhysAddr address,
+                    dreadstd::core::usize count) noexcept
         -> dreadstd::core::Unit;
 
     /// LargePageSource: `count` frames of `size` on `node`.
@@ -159,7 +166,8 @@ public:
     [[nodiscard]] auto alloc_pages(dreadstd::core::usize count,
                                    dreadstd::mm::PageSize size,
                                    dreadstd::mm::NodeId node) noexcept
-        -> dreadstd::core::Result<dreadstd::mm::PhysAddr, dreadstd::mm::PageError>;
+        -> dreadstd::core::Result<dreadstd::mm::PhysAddr,
+                                  dreadstd::mm::PageError>;
 
     /// LargePageSource: returns a run obtained from the sized `alloc_pages`.
     ///
@@ -169,7 +177,8 @@ public:
     /// @return `Unit`; a double free or a bad count traps
     auto free_pages(dreadstd::mm::PhysAddr address,
                     dreadstd::core::usize count,
-                    dreadstd::mm::PageSize size) noexcept -> dreadstd::core::Unit;
+                    dreadstd::mm::PageSize size) noexcept
+        -> dreadstd::core::Unit;
 
     /// @param address an address this allocator handed out
     /// @return the node it is on; v1 always `{0}`
@@ -194,9 +203,11 @@ private:
     auto claim_region_huge(dreadstd::core::u64& out_address) noexcept -> bool;
     /// Rolls the chunks a lost Huge1g race claimed back to fully-free.
     auto roll_back_claimed_chunks(dreadstd::core::u64 first_chunk,
-                                  dreadstd::core::u64 claimed) noexcept -> dreadstd::core::Unit;
+                                  dreadstd::core::u64 claimed) noexcept
+        -> dreadstd::core::Unit;
     /// Restores every chunk of `region` from the huge flag to fully-free.
-    auto restore_region_chunks(dreadstd::core::u64 region) noexcept -> dreadstd::core::Unit;
+    auto restore_region_chunks(dreadstd::core::u64 region) noexcept
+        -> dreadstd::core::Unit;
     /// Publishes the Huge2m span at `address` back to fully-free and zeroes it.
     auto unmap_chunk_huge(dreadstd::core::u64 address) noexcept -> void;
     /// Publishes the Huge1g span at `address` back to fully-free and zeroes it.

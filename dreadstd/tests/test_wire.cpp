@@ -1,11 +1,12 @@
-// Tests for dreadstd::net::wire -- the little-endian, versioned remote-regime codec.
+// Tests for dreadstd::net::wire -- the little-endian, versioned remote-regime
+// codec.
 //
 // The round trips are `constexpr`, so the encoder and the decoder agreeing is a
 // compile-time fact for every width and both signednesses, and the boundary
-// values are `static_assert`s rather than checks a build could skip. The runtime
-// tests cover what a constant expression cannot: the byte order on the wire, a
-// truncated read at the end of an unmapped page, a version mismatch, and the
-// length-prefixed string.
+// values are `static_assert`s rather than checks a build could skip. The
+// runtime tests cover what a constant expression cannot: the byte order on the
+// wire, a truncated read at the end of an unmapped page, a version mismatch,
+// and the length-prefixed string.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/span.hpp>
@@ -43,7 +44,8 @@ using dreadstd::net::WireInteger;
 ///
 /// @param value the value to round-trip
 /// @return whether the decode returned exactly `value` and consumed the buffer
-template<WireInteger T> [[nodiscard]] constexpr auto round_trip(T value) noexcept -> bool
+template<WireInteger T>
+[[nodiscard]] constexpr auto round_trip(T value) noexcept -> bool
 {
     Array<u8, 16> buffer{};
     WireWriter writer{Span<u8>(buffer.data(), sizeof(buffer))};
@@ -62,7 +64,9 @@ template<WireInteger T> [[nodiscard]] constexpr auto round_trip(T value) noexcep
     {
         return false;
     }
-    return *got == value && reader.consumed() == sizeof(T) && reader.remaining() == 0;
+    return *got == value &&
+           reader.consumed() == sizeof(T) &&
+           reader.remaining() == 0;
 }
 
 /// @return whether a `u32` is written least-significant byte first
@@ -74,7 +78,10 @@ template<WireInteger T> [[nodiscard]] constexpr auto round_trip(T value) noexcep
     {
         return false;
     }
-    return buffer[0] == 0x44 && buffer[1] == 0x33 && buffer[2] == 0x22 && buffer[3] == 0x11;
+    return buffer[0] == 0x44 &&
+           buffer[1] == 0x33 &&
+           buffer[2] == 0x22 &&
+           buffer[3] == 0x11;
 }
 
 /// Reads a type from a buffer shorter than it and expects `Truncated`.
@@ -195,8 +202,9 @@ TEST_CASE("a truncated field at the end of a page does not read the next one")
 
     // Two pages, the second unmapped: a four-byte read that started three bytes
     // before the boundary would fault instead of returning a value.
-    auto* const base{static_cast<u8*>(
-        mmap(nullptr, page * 2, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0))};
+    auto* const base{
+        static_cast<u8*>(mmap(nullptr, page * 2, PROT_READ | PROT_WRITE,
+                              MAP_PRIVATE | MAP_ANONYMOUS, -1, 0))};
     REQUIRE(base != MAP_FAILED);
     REQUIRE(mprotect(base + page, page, PROT_NONE) == 0);
 
@@ -213,7 +221,8 @@ TEST_CASE("a truncated field at the end of a page does not read the next one")
     CHECK(rejected.error() == WireError::Truncated);
     CHECK(short_reader.consumed() == 0);
 
-    // One byte earlier, the same value fits and the guard page is never touched.
+    // One byte earlier, the same value fits and the guard page is never
+    // touched.
     WireReader fitting{Span<u8 const>(tail - 1, 4)};
     auto const read{fitting.get<u32>()};
     REQUIRE(read.has_value());
@@ -401,7 +410,8 @@ TEST_CASE("a string that does not fit is rejected in both directions")
         usize const beyond_prefix{usize{0x1'0000'0000ull}};
         Array<u8, 16> frame{};
         WireWriter writer{Span<u8>(frame.data(), sizeof(frame))};
-        auto const got{writer.put_string(Span<char const>(text, beyond_prefix))};
+        auto const got{
+            writer.put_string(Span<char const>(text, beyond_prefix))};
         REQUIRE_FALSE(got.has_value());
         CHECK(got.error() == WireError::TooLong);
     }

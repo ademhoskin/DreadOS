@@ -1,24 +1,29 @@
 #pragma once
 
 /// @file hash.hpp
-/// @brief Byte hashes and CRC checksums over a `Span`, with compile-time tables.
+/// @brief Byte hashes and CRC checksums over a `Span`, with compile-time
+/// tables.
 ///
-/// FNV-1a (32 and 64 bit), XXH64, CRC-32 and CRC-32C. Each takes a view of bytes and returns one
-/// word; nothing here streams, owns memory or allocates.
+/// FNV-1a (32 and 64 bit), XXH64, CRC-32 and CRC-32C. Each takes a view of
+/// bytes and returns one word; nothing here streams, owns memory or allocates.
 ///
-/// **Determinism is part of the contract.** Both CRC tables are built by a `constexpr` function at
-/// translation time and stored as `constexpr` objects, so there is no initializer to run and no
-/// byte order to depend on. The hash functions read their input byte by byte and assemble words
-/// little-endian by hand, so the result is the same on either target architecture.
+/// **Determinism is part of the contract.** Both CRC tables are built by a
+/// `constexpr` function at translation time and stored as `constexpr` objects,
+/// so there is no initializer to run and no byte order to depend on. The hash
+/// functions read their input byte by byte and assemble words little-endian by
+/// hand, so the result is the same on either target architecture.
 ///
-/// **These are not cryptographic.** FNV-1a and XXH64 are fast distribution and fingerprint
-/// functions; CRC-32 and CRC-32C detect accidental corruption, not a deliberate one.
+/// **These are not cryptographic.** FNV-1a and XXH64 are fast distribution and
+/// fingerprint functions; CRC-32 and CRC-32C detect accidental corruption, not
+/// a deliberate one.
 ///
-/// @unc A hash that collides, and an input that is not the one the sender meant: neither is
-/// detected, because none of these carries length or provenance and none is a MAC. XXH64 is XXH64
-/// with the standard parameters only (seed 0 by default, little-endian input assumed), and the CRC
-/// functions implement the reflected polynomials used by zlib (CRC-32) and iSCSI/ext4 (CRC-32C),
-/// initial value and final XOR fixed; a protocol with different parameters needs its own wrapper.
+/// @unc A hash that collides, and an input that is not the one the sender
+/// meant: neither is detected, because none of these carries length or
+/// provenance and none is a MAC. XXH64 is XXH64 with the standard parameters
+/// only (seed 0 by default, little-endian input assumed), and the CRC functions
+/// implement the reflected polynomials used by zlib (CRC-32) and iSCSI/ext4
+/// (CRC-32C), initial value and final XOR fixed; a protocol with different
+/// parameters needs its own wrapper.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -51,11 +56,13 @@ inline constexpr u32 CRC32C_POLYNOMIAL{0x82F63B78u};
 ///
 /// @param polynomial the reflected polynomial
 /// @return the table, byte-indexed
-/// @note `constexpr`, so the table is data in the object file rather than work done before `main`;
-/// the library's no-global-ctor rule depends on that.
-/// @note One table per polynomial is built per translation unit that includes this header (2048
-/// shift steps, at compile time); the linker deduplicates the `inline` variables below.
-[[nodiscard]] constexpr auto make_crc_table(u32 polynomial) noexcept -> Array<u32, 256>
+/// @note `constexpr`, so the table is data in the object file rather than work
+/// done before `main`; the library's no-global-ctor rule depends on that.
+/// @note One table per polynomial is built per translation unit that includes
+/// this header (2048 shift steps, at compile time); the linker deduplicates the
+/// `inline` variables below.
+[[nodiscard]] constexpr auto make_crc_table(u32 polynomial) noexcept
+    -> Array<u32, 256>
 {
     Array<u32, 256> table{};
     for (u32 index{0}; index < 256u; ++index)
@@ -81,7 +88,9 @@ inline constexpr u32 CRC32C_POLYNOMIAL{0x82F63B78u};
 inline constexpr Array<u32, 256> CRC32_TABLE{make_crc_table(CRC32_POLYNOMIAL)};
 
 /// The CRC-32C table, generated at compile time.
-inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)};
+inline constexpr Array<u32, 256> CRC32C_TABLE{
+    make_crc_table(CRC32C_POLYNOMIAL),
+};
 
 /// @param value the word to rotate
 /// @param count the rotate distance, in `1..63`
@@ -94,7 +103,8 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
 /// @param bytes the buffer
 /// @param offset the first of the four bytes
 /// @return the little-endian word those bytes encode
-[[nodiscard]] constexpr auto read_u32_le(Span<u8 const> bytes, usize offset) noexcept -> u32
+[[nodiscard]] constexpr auto read_u32_le(Span<u8 const> bytes,
+                                         usize offset) noexcept -> u32
 {
     return static_cast<u32>(bytes[offset]) |
            (static_cast<u32>(bytes[offset + 1]) << 8u) |
@@ -105,7 +115,8 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
 /// @param bytes the buffer
 /// @param offset the first of the eight bytes
 /// @return the little-endian word those bytes encode
-[[nodiscard]] constexpr auto read_u64_le(Span<u8 const> bytes, usize offset) noexcept -> u64
+[[nodiscard]] constexpr auto read_u64_le(Span<u8 const> bytes,
+                                         usize offset) noexcept -> u64
 {
     return static_cast<u64>(read_u32_le(bytes, offset)) |
            (static_cast<u64>(read_u32_le(bytes, offset + 4)) << 32u);
@@ -116,7 +127,8 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
 /// @param accumulator the running state
 /// @param input the 64-bit stripe
 /// @return the updated state
-[[nodiscard]] constexpr auto xxh64_round(u64 accumulator, u64 input) noexcept -> u64
+[[nodiscard]] constexpr auto xxh64_round(u64 accumulator, u64 input) noexcept
+    -> u64
 {
     constexpr u64 PRIME_1{0x9E3779B185EBCA87ull};
     constexpr u64 PRIME_2{0xC2B2AE3D27D4EB4Full};
@@ -131,7 +143,8 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
 /// @param hash the running hash
 /// @param accumulator the stripe accumulator
 /// @return the updated hash
-[[nodiscard]] constexpr auto xxh64_merge_round(u64 hash, u64 accumulator) noexcept -> u64
+[[nodiscard]] constexpr auto xxh64_merge_round(u64 hash,
+                                               u64 accumulator) noexcept -> u64
 {
     constexpr u64 PRIME_1{0x9E3779B185EBCA87ull};
     constexpr u64 PRIME_4{0x85EBCA77C2B2AE63ull};
@@ -192,9 +205,10 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
 /// @param data the bytes to hash
 /// @param seed the starting value; zero is the conventional default
 /// @return the 64-bit hash
-/// @note Byte-for-byte the reference algorithm, so `xxhsum -H1` over the same bytes gives the same
-/// number.
-[[nodiscard]] constexpr auto xxh64(Span<u8 const> data, u64 seed = 0u) noexcept -> u64
+/// @note Byte-for-byte the reference algorithm, so `xxhsum -H1` over the same
+/// bytes gives the same number.
+[[nodiscard]] constexpr auto xxh64(Span<u8 const> data, u64 seed = 0u) noexcept
+    -> u64
 {
     constexpr u64 PRIME_1{0x9E3779B185EBCA87ull};
     constexpr u64 PRIME_2{0xC2B2AE3D27D4EB4Full};
@@ -214,13 +228,14 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
         u64 accumulator_4{seed - PRIME_1};
         while (offset + 32u <= length)
         {
-            accumulator_1 = detail::xxh64_round(accumulator_1, detail::read_u64_le(data, offset));
-            accumulator_2 =
-                detail::xxh64_round(accumulator_2, detail::read_u64_le(data, offset + 8u));
-            accumulator_3 =
-                detail::xxh64_round(accumulator_3, detail::read_u64_le(data, offset + 16u));
-            accumulator_4 =
-                detail::xxh64_round(accumulator_4, detail::read_u64_le(data, offset + 24u));
+            accumulator_1 = detail::xxh64_round(
+                accumulator_1, detail::read_u64_le(data, offset));
+            accumulator_2 = detail::xxh64_round(
+                accumulator_2, detail::read_u64_le(data, offset + 8u));
+            accumulator_3 = detail::xxh64_round(
+                accumulator_3, detail::read_u64_le(data, offset + 16u));
+            accumulator_4 = detail::xxh64_round(
+                accumulator_4, detail::read_u64_le(data, offset + 24u));
             offset += 32u;
         }
         hash = detail::rotl64(accumulator_1, 1u) +
@@ -240,7 +255,9 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
     hash += static_cast<u64>(length);
     while (offset + 8u <= length)
     {
-        u64 const stripe{detail::xxh64_round(0u, detail::read_u64_le(data, offset))};
+        u64 const stripe{
+            detail::xxh64_round(0u, detail::read_u64_le(data, offset)),
+        };
         hash   ^= stripe;
         hash    = (detail::rotl64(hash, 27u) * PRIME_1) + PRIME_4;
         offset += 8u;
@@ -269,7 +286,8 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
     u32 crc{0xFFFFFFFFu};
     for (u8 const byte : data)
     {
-        crc = detail::CRC32_TABLE[(crc ^ static_cast<u32>(byte)) & 0xFFu] ^ (crc >> 8u);
+        crc = detail::CRC32_TABLE[(crc ^ static_cast<u32>(byte)) & 0xFFu] ^
+              (crc >> 8u);
     }
     return crc ^ 0xFFFFFFFFu;
 }
@@ -283,7 +301,8 @@ inline constexpr Array<u32, 256> CRC32C_TABLE{make_crc_table(CRC32C_POLYNOMIAL)}
     u32 crc{0xFFFFFFFFu};
     for (u8 const byte : data)
     {
-        crc = detail::CRC32C_TABLE[(crc ^ static_cast<u32>(byte)) & 0xFFu] ^ (crc >> 8u);
+        crc = detail::CRC32C_TABLE[(crc ^ static_cast<u32>(byte)) & 0xFFu] ^
+              (crc >> 8u);
     }
     return crc ^ 0xFFFFFFFFu;
 }

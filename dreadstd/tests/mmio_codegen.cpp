@@ -66,5 +66,6 @@ extern "C" auto probe_mmio_from_address(u32* address) -> u32
 {
     using dreadstd::core::usize;
 
-    return Mmio<u32>::from_address(reinterpret_cast<usize>(address)).load(Order::Acquire);
+    return Mmio<u32>::from_address(reinterpret_cast<usize>(address))
+        .load(Order::Acquire);
 }

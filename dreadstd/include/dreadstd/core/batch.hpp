@@ -10,19 +10,19 @@
 /// index, which is the write a device doorbell follows, so a burst of up to `N`
 /// frames costs one doorbell instead of one per frame. A burst that crosses the
 /// wrap publishes what it has staged before borrowing the run after it, so it
-/// costs two. The cursor owns nothing and is producer-side only, under the ring's
-/// single-producer rule.
+/// costs two. The cursor owns nothing and is producer-side only, under the
+/// ring's single-producer rule.
 ///
 /// @unc A cursor dropped without `flush` while a
-/// partial burst is staged: the bytes stay unpublished, the ring still counts their
-/// space as free, and a later producer may overwrite them -- nothing reports the
-/// loss. A `commit` whose `k` exceeds the view `next` last returned traps, but a
-/// writer that writes past the returned `Span` before committing is not detected;
-/// the run is large enough that the write lands in the ring, and staging publishes
-/// whatever the caller committed. A burst is a frame count, not a byte count: the
-/// cursor never checks that the frames are of one protocol or that their lengths
-/// are legal. And no device doorbell is rung here -- this is the publish the caller
-/// rings it after.
+/// partial burst is staged: the bytes stay unpublished, the ring still counts
+/// their space as free, and a later producer may overwrite them -- nothing
+/// reports the loss. A `commit` whose `k` exceeds the view `next` last returned
+/// traps, but a writer that writes past the returned `Span` before committing
+/// is not detected; the run is large enough that the write lands in the ring,
+/// and staging publishes whatever the caller committed. A burst is a frame
+/// count, not a byte count: the cursor never checks that the frames are of one
+/// protocol or that their lengths are legal. And no device doorbell is rung
+/// here -- this is the publish the caller rings it after.
 
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/nums.hpp>

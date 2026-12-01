@@ -6,10 +6,10 @@
 // machine or the seqlock handoff is reportable here.
 //
 // The seqlock payload is atomic so the test exercises the protocol rather than
-// the data race the pattern is designed around: the two fields must always carry
-// the same version, and a protocol that publishes too early accepts a mismatched
-// pair. The once case is the exactly-one execution test, with an atomic counter
-// because the counter is the result, not the thing under test.
+// the data race the pattern is designed around: the two fields must always
+// carry the same version, and a protocol that publishes too early accepts a
+// mismatched pair. The once case is the exactly-one execution test, with an
+// atomic counter because the counter is the result, not the thing under test.
 //
 // Standalone: its own main, no doctest.
 
@@ -65,11 +65,12 @@ auto seqlock_case() -> bool
         {
             for (;;)
             {
-                u32 const value{
-                    lock.read([&payload]() noexcept -> u32 { return sample(payload); })};
+                u32 const value{lock.read([&payload]() noexcept -> u32
+                                          { return sample(payload); })};
                 if (value == 0xFFFF'FFFFu)
                 {
-                    std::fprintf(stderr, "seqlock: accepted a mismatched pair\n");
+                    std::fprintf(stderr,
+                                 "seqlock: accepted a mismatched pair\n");
                     return;
                 }
                 if (value == UPDATES && writer_done.load_acquire())
@@ -111,7 +112,8 @@ auto once_case() -> bool
                   while (!start.load_acquire())
                   {
                   }
-                  flag.call_once([&runs]() noexcept -> void { (void)runs.fetch_add_acq_rel(1); });
+                  flag.call_once([&runs]() noexcept -> void
+                                 { (void)runs.fetch_add_acq_rel(1); });
               }};
 
     Array<std::thread, THREAD_COUNT> threads{};
@@ -128,7 +130,8 @@ auto once_case() -> bool
 
     if (runs.load_acquire() != 1)
     {
-        std::fprintf(stderr, "once: ran %u times, expected 1\n", runs.load_acquire());
+        std::fprintf(stderr, "once: ran %u times, expected 1\n",
+                     runs.load_acquire());
         return false;
     }
     return flag.is_done();

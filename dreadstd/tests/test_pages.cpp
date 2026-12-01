@@ -1,14 +1,14 @@
-// Tests for dreadstd::mm::pages -- the contract a kernel's physical page allocator
-// satisfies.
+// Tests for dreadstd::mm::pages -- the contract a kernel's physical page
+// allocator satisfies.
 //
 // There is no allocator here to test: the header is a concept and the semantics
-// that go with it. So the positive evidence is a fake source -- one that records
-// every call, hands frames out of a fixed pool and puts them back -- driven
-// through the concept, and the negative evidence is the concept itself, asked
-// whether it rejects a type that is missing a member or has the wrong shape.
-// Like `IrqArch` in tests/test_irq.cpp, a passing test can never prove that a
-// compiler refuses a call, so the refusals are `static_assert(!PageSource<...>)`
-// rather than a compile-fail TU.
+// that go with it. So the positive evidence is a fake source -- one that
+// records every call, hands frames out of a fixed pool and puts them back --
+// driven through the concept, and the negative evidence is the concept itself,
+// asked whether it rejects a type that is missing a member or has the wrong
+// shape. Like `IrqArch` in tests/test_irq.cpp, a passing test can never prove
+// that a compiler refuses a call, so the refusals are
+// `static_assert(!PageSource<...>)` rather than a compile-fail TU.
 //
 // The fake's counters are the assertion surface: what a caller asked for and
 // what it gave back is all this contract can observe.
@@ -64,7 +64,8 @@ struct FakePageSource
     ///
     /// @param count the number of pages wanted
     /// @return the first frame's address, or the reason none was handed out
-    [[nodiscard]] auto alloc_pages(usize count) noexcept -> Result<PhysAddr, PageError>
+    [[nodiscard]] auto alloc_pages(usize count) noexcept
+        -> Result<PhysAddr, PageError>
     {
         ++allocs;
         if (count == 0 || count > FAKE_MAX_COUNT)
@@ -107,7 +108,8 @@ struct OnlyFree
 /// A source with no `free_pages`: frames would leak.
 struct OnlyAlloc
 {
-    [[nodiscard]] auto alloc_pages(usize) noexcept -> Result<PhysAddr, PageError>
+    [[nodiscard]] auto alloc_pages(usize) noexcept
+        -> Result<PhysAddr, PageError>
     {
         return Result<PhysAddr, PageError>::ok(PhysAddr::from_u64(FAKE_BASE));
     }
@@ -161,7 +163,8 @@ struct ThrowingAlloc
 /// with.
 struct FussyFree
 {
-    [[nodiscard]] auto alloc_pages(usize) noexcept -> Result<PhysAddr, PageError>
+    [[nodiscard]] auto alloc_pages(usize) noexcept
+        -> Result<PhysAddr, PageError>
     {
         return Result<PhysAddr, PageError>::ok(PhysAddr::from_u64(FAKE_BASE));
     }
@@ -175,19 +178,22 @@ struct FussyFree
 /// A source that allocates but forgets to take frames back.
 struct AllocOnlyFreeMissing
 {
-    [[nodiscard]] auto alloc_pages(usize) noexcept -> Result<PhysAddr, PageError>
+    [[nodiscard]] auto alloc_pages(usize) noexcept
+        -> Result<PhysAddr, PageError>
     {
         return Result<PhysAddr, PageError>::ok(PhysAddr::from_u64(FAKE_BASE));
     }
 };
 
 /// Uses the concept as a constraint, which is the only way it is meant to be
-/// used: everything below compiles only because `fake_page_source` satisfies it.
+/// used: everything below compiles only because `fake_page_source` satisfies
+/// it.
 ///
 /// @tparam P a page source
 /// @param source the source to allocate from
 /// @return one frame, or the source's error
-template<PageSource P> auto take_one_frame(P& source) -> Result<PhysAddr, PageError>
+template<PageSource P>
+auto take_one_frame(P& source) -> Result<PhysAddr, PageError>
 {
     return source.alloc_pages(1);
 }
@@ -197,9 +203,11 @@ template<PageSource P> auto take_one_frame(P& source) -> Result<PhysAddr, PageEr
 // The contract's shape
 // ---------------------------------------------------------------------------
 
-// The fake satisfies the concept, and it is the only positive evidence there is:
-// a source that satisfies it can be called through a template constrained by it.
-static_assert(PageSource<FakePageSource>, "the two documented members are enough");
+// The fake satisfies the concept, and it is the only positive evidence there
+// is: a source that satisfies it can be called through a template constrained
+// by it.
+static_assert(PageSource<FakePageSource>,
+              "the two documented members are enough");
 
 // The page size and the error's size are layout claims, and `tests/layout.cpp`
 // owns those: `PAGE_SIZE == 4096` and a one-byte `PageError` are asserted under
@@ -210,18 +218,23 @@ static_assert(PageSource<FakePageSource>, "the two documented members are enough
 // widening the error arm, and letting the call throw.
 static_assert(!PageSource<OnlyFree>, "no alloc_pages, no source");
 static_assert(!PageSource<OnlyAlloc>, "no free_pages, frames leak");
-static_assert(!PageSource<AllocOnlyFreeMissing>, "same hole, with a wording that reads legal");
-static_assert(!PageSource<BareAddress>, "an address alone cannot spell failure");
+static_assert(!PageSource<AllocOnlyFreeMissing>,
+              "same hole, with a wording that reads legal");
+static_assert(!PageSource<BareAddress>,
+              "an address alone cannot spell failure");
 static_assert(!PageSource<WrongError>, "the error arm is exactly PageError");
-static_assert(!PageSource<ThrowingAlloc>, "allocation failure is the Result's job");
-static_assert(!PageSource<FussyFree>, "free_pages returns Unit: there is no failure to report");
+static_assert(!PageSource<ThrowingAlloc>,
+              "allocation failure is the Result's job");
+static_assert(!PageSource<FussyFree>,
+              "free_pages returns Unit: there is no failure to report");
 static_assert(!PageSource<int>, "an integer is not a page source");
 
 // ---------------------------------------------------------------------------
 // Satisfying the contract
 // ---------------------------------------------------------------------------
 
-TEST_CASE("a source satisfying the concept allocates page-aligned contiguous frames")
+TEST_CASE(
+    "a source satisfying the concept allocates page-aligned contiguous frames")
 {
     FakePageSource source;
 
@@ -250,7 +263,8 @@ TEST_CASE("allocating more frames than the source has reports OutOfMemory")
     CHECK(past_the_end.error() == PageError::OutOfMemory);
 }
 
-TEST_CASE("a count of zero or one whose size is unrepresentable reports InvalidCount")
+TEST_CASE(
+    "a count of zero or one whose size is unrepresentable reports InvalidCount")
 {
     FakePageSource source;
 

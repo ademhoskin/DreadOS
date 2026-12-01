@@ -7,8 +7,8 @@
 // guard and treat the compiler's refusal as the pass. Delete a guard and this
 // file compiles; ctest then fails.
 //
-// Exactly one `CASE_*` macro is defined per test run, so each guard is proven on
-// its own rather than the first one masking the rest.
+// Exactly one `CASE_*` macro is defined per test run, so each guard is proven
+// on its own rather than the first one masking the rest.
 
 #include <dreadstd/core/align.hpp>
 #include <dreadstd/core/widths.hpp>

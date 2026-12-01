@@ -28,7 +28,8 @@ template<typename T>
 /// @param value the parameter to forward
 /// @return `value` with its original value category
 template<typename T>
-[[nodiscard]] constexpr auto forward(remove_reference_t<T>& value) noexcept -> T&&
+[[nodiscard]] constexpr auto forward(remove_reference_t<T>& value) noexcept
+    -> T&&
 {
     return static_cast<T&&>(value);
 }
@@ -40,7 +41,8 @@ template<typename T>
 /// @param object the object to replace
 /// @param new_value the value to store
 /// @return the value `object` held before the call
-template<typename T, typename U = T> constexpr auto exchange(T& object, U&& new_value) noexcept -> T
+template<typename T, typename U = T>
+constexpr auto exchange(T& object, U&& new_value) noexcept -> T
 {
     T old{move(object)};
     object = forward<U>(new_value);

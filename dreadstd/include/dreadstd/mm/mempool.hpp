@@ -1,46 +1,54 @@
 #pragma once
 
 /// @file mempool.hpp
-/// @brief Bulk-32 handout of fixed-size objects, with a per-core cache in front of a caller-owned
-/// free list.
+/// @brief Bulk-32 handout of fixed-size objects, with a per-core cache in front
+/// of a caller-owned free list.
 ///
-/// A `Mempool<T, Backing>` moves fixed-size objects between a caller's free list and a per-core
-/// cache in bulks of 32. `get` takes a bulk out of the cache and `put` hands one back; the cache is
-/// refilled from the backing only when it can no longer serve a whole bulk. Nothing here allocates,
-/// frees, constructs or destroys: the objects belong to the backing, the backing belongs to the
-/// caller, and a refill is a run of free-list pops over storage the caller already owns.
+/// A `Mempool<T, Backing>` moves fixed-size objects between a caller's free
+/// list and a per-core cache in bulks of 32. `get` takes a bulk out of the
+/// cache and `put` hands one back; the cache is refilled from the backing only
+/// when it can no longer serve a whole bulk. Nothing here allocates, frees,
+/// constructs or destroys: the objects belong to the backing, the backing
+/// belongs to the caller, and a refill is a run of free-list pops over storage
+/// the caller already owns.
 ///
-/// A bulk is 32 objects, and a short bulk is not an error: `get` fills up to `k_bulk` pointers and
-/// reports how many, fewer when the backing ran dry mid-bulk, or `MempoolError::Exhausted` when
-/// nothing is available. Exhaustion is a value, not a trap, because "out of buffers" is a state a
-/// datapath survives by dropping.
+/// A bulk is 32 objects, and a short bulk is not an error: `get` fills up to
+/// `k_bulk` pointers and reports how many, fewer when the backing ran dry
+/// mid-bulk, or `MempoolError::Exhausted` when nothing is available. Exhaustion
+/// is a value, not a trap, because "out of buffers" is a state a datapath
+/// survives by dropping.
 ///
-/// The cache is the watermark: below `k_bulk` cached objects it cannot serve a bulk, so `get`
-/// refills it to `k_cache_capacity` first. That is one refill per two bulks, and the common
-/// recycling burst is answered entirely out of the cache. `put` appends the bulk just finished
-/// with, and when the cache has no room it first gives one bulk of what it held back to the
-/// backing, so the backing sees 32-granular traffic in both directions.
+/// The cache is the watermark: below `k_bulk` cached objects it cannot serve a
+/// bulk, so `get` refills it to `k_cache_capacity` first. That is one refill
+/// per two bulks, and the common recycling burst is answered entirely out of
+/// the cache. `put` appends the bulk just finished with, and when the cache has
+/// no room it first gives one bulk of what it held back to the backing, so the
+/// backing sees 32-granular traffic in both directions.
 ///
-/// `MempoolBacking` requires `try_acquire() -> T*` (nullptr when empty) and `release(T*)`, which is
-/// `Pool<T, N>` exactly, so a mempool is normally the per-core cache in front of a shared free
-/// list. The mempool owns no object, takes no `Span<u8>`, and the backing must outlive it. The
-/// cache index is a plain `usize` and no operation is atomic, so one mempool is single-threaded by
-/// construction: one per core, no lock.
+/// `MempoolBacking` requires `try_acquire() -> T*` (nullptr when empty) and
+/// `release(T*)`, which is `Pool<T, N>` exactly, so a mempool is normally the
+/// per-core cache in front of a shared free list. The mempool owns no object,
+/// takes no `Span<u8>`, and the backing must outlive it. The cache index is a
+/// plain `usize` and no operation is atomic, so one mempool is single-threaded
+/// by construction: one per core, no lock.
 ///
 /// @unc A bulk request is not atomic with a concurrent
-/// `put`. `get` is a sequence of pops and `put` a sequence of pushes, and nothing here orders the
-/// two against each other: two cores using one mempool -- or one core that migrated without being
-/// pinned -- interleave those pops and pushes into an order nothing defines, and the same object
-/// can be handed to both or lost from both. Pinning is the caller's: this header cannot see which
-/// core it runs on, does not pin, check or record it, and a mempool moved between cores keeps
-/// whatever the caches held. Nor is a hand-out tracked: `put` accepts any `T*`, including one from
-/// another mempool, one already put, and one the caller still holds, and nothing detects any of
-/// them -- the same object then goes out twice and the count of live objects silently stops being a
-/// count. A pointer used after `put` is a use-after-release no mechanism here sees. The payload is
-/// not reset either: `put` does not construct or destroy, so a slot keeps the previous borrower's
-/// bytes until the next caller clears them, which is the trade for not running a destructor per
-/// buffer. Finally, a `Backing` that hands the same object to two mempools satisfies
-/// `MempoolBacking` exactly.
+/// `put`. `get` is a sequence of pops and `put` a sequence of pushes, and
+/// nothing here orders the two against each other: two cores using one mempool
+/// -- or one core that migrated without being pinned -- interleave those pops
+/// and pushes into an order nothing defines, and the same object can be handed
+/// to both or lost from both. Pinning is the caller's: this header cannot see
+/// which core it runs on, does not pin, check or record it, and a mempool moved
+/// between cores keeps whatever the caches held. Nor is a hand-out tracked:
+/// `put` accepts any `T*`, including one from another mempool, one already put,
+/// and one the caller still holds, and nothing detects any of them -- the same
+/// object then goes out twice and the count of live objects silently stops
+/// being a count. A pointer used after `put` is a use-after-release no
+/// mechanism here sees. The payload is not reset either: `put` does not
+/// construct or destroy, so a slot keeps the previous borrower's bytes until
+/// the next caller clears them, which is the trade for not running a destructor
+/// per buffer. Finally, a `Backing` that hands the same object to two mempools
+/// satisfies `MempoolBacking` exactly.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/contract.hpp>
@@ -64,15 +72,16 @@ using dreadstd::core::Unit;
 /// Why `Mempool::get` returned nothing.
 enum class MempoolError : u8
 {
-    Exhausted,  ///< the cache is empty and the backing had nothing to refill it with
+    Exhausted,  ///< the cache is empty and the backing had nothing to refill it
+                ///< with
 };
 
 /// The shape a mempool's backing store must have: a free list of `T`.
 ///
-/// `try_acquire` returns a free object or `nullptr` when there is none -- the hot path of
-/// `Pool<T, N>`, which is what makes a pool a legal backing -- and `release` returns one. Both are
-/// `noexcept`: exhaustion is the `nullptr`, not an exception, and there is no other failure the
-/// interface could report.
+/// `try_acquire` returns a free object or `nullptr` when there is none -- the
+/// hot path of `Pool<T, N>`, which is what makes a pool a legal backing -- and
+/// `release` returns one. Both are `noexcept`: exhaustion is the `nullptr`, not
+/// an exception, and there is no other failure the interface could report.
 ///
 /// @tparam B the candidate backing type
 /// @tparam T the object type the backing hands out
@@ -86,34 +95,39 @@ concept MempoolBacking = requires(B& backing, T* item) {
 
 /// Bulk-32 handout with a per-core cache in front of a caller-owned free list.
 ///
-/// @tparam T the fixed-size object type; nothing is constructed or destroyed here
+/// @tparam T the fixed-size object type; nothing is constructed or destroyed
+/// here
 /// @tparam Backing the caller's free list, which must satisfy `MempoolBacking`
 ///
-/// @invariant `m_count <= k_cache_capacity` whenever control returns to the caller, and the
-/// objects counted are exactly those this mempool took and has not given back.
+/// @invariant `m_count <= k_cache_capacity` whenever control returns to the
+/// caller, and the objects counted are exactly those this mempool took and has
+/// not given back.
 ///
-/// @note Non-copyable: a copy would be a second cache over one free list, handing the same objects
-/// to two cores.
+/// @note Non-copyable: a copy would be a second cache over one free list,
+/// handing the same objects to two cores.
 template<typename T, typename Backing> class Mempool final
 {
     static_assert(MempoolBacking<Backing, T>,
-                  "a mempool backs onto a caller-owned free list: try_acquire() -> T* and "
+                  "a mempool backs onto a caller-owned free list: "
+                  "try_acquire() -> T* and "
                   "release(T*)");
 
 public:
-    /// Objects in one bulk operation, and the watermark: below this the cache cannot serve a bulk.
+    /// Objects in one bulk operation, and the watermark: below this the cache
+    /// cannot serve a bulk.
     static constexpr usize k_bulk{32};
 
-    /// Objects the cache holds. Two bulks, so a refill answers a bulk and leaves one in reserve.
+    /// Objects the cache holds. Two bulks, so a refill answers a bulk and
+    /// leaves one in reserve.
     static constexpr usize k_cache_capacity{2 * k_bulk};
 
     /// Takes the cache in front of `backing`.
     ///
-    /// The cache starts empty and is filled on the first `get`, so constructing a mempool costs
-    /// nothing and touches no object.
+    /// The cache starts empty and is filled on the first `get`, so constructing
+    /// a mempool costs nothing and touches no object.
     ///
-    /// @param backing the free list this mempool draws from and gives back to; it must outlive the
-    /// mempool
+    /// @param backing the free list this mempool draws from and gives back to;
+    /// it must outlive the mempool
     constexpr explicit Mempool(Backing& backing) noexcept : m_backing{backing}
     {
     }
@@ -123,16 +137,20 @@ public:
 
     /// Takes up to one bulk of objects off the cache.
     ///
-    /// When the cache holds fewer than `k_bulk` objects it is first refilled from `backing` up to
-    /// `k_cache_capacity`; then up to `k_bulk` pointers are written to `out`, newest first.
+    /// When the cache holds fewer than `k_bulk` objects it is first refilled
+    /// from `backing` up to `k_cache_capacity`; then up to `k_bulk` pointers
+    /// are written to `out`, newest first.
     ///
     /// @param out the array to fill; it must have room for `k_bulk` pointers
-    /// @return how many pointers were written -- `1` to `k_bulk` -- or `MempoolError::Exhausted`
-    /// when the cache was empty and the backing had nothing for it
+    /// @return how many pointers were written -- `1` to `k_bulk` -- or
+    /// `MempoolError::Exhausted` when the cache was empty and the backing had
+    /// nothing for it
     /// @pre `out.size() >= k_bulk`
-    /// @post on success the returned objects are the caller's and the mempool holds one fewer bulk
-    /// @note A short result is a tail, not a failure: a bulk that ran out of backing part-way
-    /// through returns what it managed to take. Nothing here is atomic with a concurrent `put`.
+    /// @post on success the returned objects are the caller's and the mempool
+    /// holds one fewer bulk
+    /// @note A short result is a tail, not a failure: a bulk that ran out of
+    /// backing part-way through returns what it managed to take. Nothing here
+    /// is atomic with a concurrent `put`.
     [[nodiscard]] auto get(Span<T*> out) noexcept -> Result<usize, MempoolError>
     {
         if (out.size() < k_bulk)
@@ -157,21 +175,24 @@ public:
 
     /// Returns up to one bulk of objects to the cache.
     ///
-    /// The objects go back on the cache, not straight to the backing: they are the bulk the core
-    /// has just finished with, so they are the ones that stay local. When the cache has no room
-    /// for the bulk being returned, one bulk of what it already held is given to `backing` first
-    /// -- so the free list sees the same 32-granular traffic a `get` produces. Returned objects
-    /// are left exactly as the caller left them -- the pool does not clear a payload -- and are
-    /// immediately available to the next `get`.
+    /// The objects go back on the cache, not straight to the backing: they are
+    /// the bulk the core has just finished with, so they are the ones that stay
+    /// local. When the cache has no room for the bulk being returned, one bulk
+    /// of what it already held is given to `backing` first
+    /// -- so the free list sees the same 32-granular traffic a `get` produces.
+    /// Returned objects are left exactly as the caller left them -- the pool
+    /// does not clear a payload -- and are immediately available to the next
+    /// `get`.
     ///
-    /// @param in the objects to return, usually the `k_bulk` pointers a `get` handed out, or fewer
-    /// for a short bulk
-    /// @pre `in.size() <= k_bulk`, and every pointer in it came from this mempool and is not
-    /// already free
-    /// @post the objects are reachable by the next `get`; at most one bulk was given back to the
-    /// backing
-    /// @warning A pointer put twice, or one from another mempool, is not detected: it lands on the
-    /// cache and the next `get` hands the same object out twice.
+    /// @param in the objects to return, usually the `k_bulk` pointers a `get`
+    /// handed out, or fewer for a short bulk
+    /// @pre `in.size() <= k_bulk`, and every pointer in it came from this
+    /// mempool and is not already free
+    /// @post the objects are reachable by the next `get`; at most one bulk was
+    /// given back to the backing
+    /// @warning A pointer put twice, or one from another mempool, is not
+    /// detected: it lands on the cache and the next `get` hands the same object
+    /// out twice.
     auto put(Span<T* const> in) noexcept -> Unit
     {
         if (in.size() > k_bulk)
@@ -190,12 +211,15 @@ public:
     }
 
 private:
-    /// Tops the cache up from the backing, stopping early when the backing is empty.
+    /// Tops the cache up from the backing, stopping early when the backing is
+    /// empty.
     ///
-    /// A refill is a run of free-list pops, never a page operation: the objects already exist in
-    /// the backing, and this mempool has no way to ask for more of them.
+    /// A refill is a run of free-list pops, never a page operation: the objects
+    /// already exist in the backing, and this mempool has no way to ask for
+    /// more of them.
     ///
-    /// @post `m_count == k_cache_capacity`, or the backing reported itself empty
+    /// @post `m_count == k_cache_capacity`, or the backing reported itself
+    /// empty
     auto refill() noexcept -> void
     {
         while (m_count < k_cache_capacity)
@@ -211,9 +235,10 @@ private:
 
     /// Gives the newest bulk on the cache back to the backing.
     ///
-    /// @pre `m_count >= k_bulk`; `put` reaches this only with no room for the bulk it is
-    /// returning, which means the cache holds more than a bulk. One bulk of room is enough, because
-    /// a bulk is at most `k_bulk` objects and the cache holds two
+    /// @pre `m_count >= k_bulk`; `put` reaches this only with no room for the
+    /// bulk it is returning, which means the cache holds more than a bulk. One
+    /// bulk of room is enough, because a bulk is at most `k_bulk` objects and
+    /// the cache holds two
     /// @post `m_count` is `k_bulk` lower
     auto flush() noexcept -> void
     {
@@ -237,7 +262,8 @@ private:
         return Span<T* const>{m_cache.data(), k_cache_capacity};
     }
 
-    Array<T*, k_cache_capacity> m_cache{};  ///< the per-core cache, a stack: newest on top
-    usize m_count{0};                       ///< how many entries of the cache are live
+    Array<T*, k_cache_capacity>
+        m_cache{};     ///< the per-core cache, a stack: newest on top
+    usize m_count{0};  ///< how many entries of the cache are live
 };
 }  // namespace dreadstd::mm

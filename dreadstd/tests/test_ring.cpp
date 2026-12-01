@@ -1,4 +1,5 @@
-// Tests for dreadstd::core::RingBuffer -- the single-producer/single-consumer byte ring.
+// Tests for dreadstd::core::RingBuffer -- the single-producer/single-consumer
+// byte ring.
 //
 // The compile-time facts are the type's contract: the ring is neither copyable
 // nor assignable, and it stores no capacity in the type. Everything else runs.
@@ -36,8 +37,10 @@ constexpr usize LAPS{1000};
 // Compile-time: the ring owns its indices, so it cannot be copied
 // ---------------------------------------------------------------------------
 
-static_assert(!std::is_copy_constructible_v<RingBuffer>, "copying a ring would fork its indices");
-static_assert(!std::is_copy_assignable_v<RingBuffer>, "assigning a ring would fork its indices");
+static_assert(!std::is_copy_constructible_v<RingBuffer>,
+              "copying a ring would fork its indices");
+static_assert(!std::is_copy_assignable_v<RingBuffer>,
+              "assigning a ring would fork its indices");
 static_assert(!std::is_default_constructible_v<RingBuffer>,
               "a ring needs storage, so it has no default state");
 
@@ -337,8 +340,8 @@ TEST_CASE("release past the readable count traps")
 
 TEST_CASE("release past the readable count traps with the tail advanced")
 {
-    // With tail > 0 the bound is `head - tail`, not `head`; this case is the one
-    // that distinguishes them.
+    // With tail > 0 the bound is `head - tail`, not `head`; this case is the
+    // one that distinguishes them.
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
@@ -394,8 +397,8 @@ TEST_CASE("commit and release exactly on the boundary do not trap")
 }
 
 // ---------------------------------------------------------------------------
-// The saturating clamp: no single-threaded case can produce a stale snapshot, so
-// the helper is pinned directly rather than through the ring.
+// The saturating clamp: no single-threaded case can produce a stale snapshot,
+// so the helper is pinned directly rather than through the ring.
 // ---------------------------------------------------------------------------
 
 static_assert(saturating_sub(3, 5) == 0, "a stale snapshot reports empty");
@@ -409,7 +412,8 @@ static_assert(saturating_sub(0, 0) == 0, "zero minus zero");
 TEST_CASE("a producer and a consumer move every byte intact and in order")
 {
     constexpr usize capacity{256};
-    constexpr usize total{usize{1} << usize{20}};  // many laps over a small ring
+    constexpr usize total{usize{1}
+                          << usize{20}};  // many laps over a small ring
     constexpr usize chunk_size{37};
     constexpr usize spin_limit{usize{1} << usize{30}};
 
@@ -459,7 +463,8 @@ TEST_CASE("a producer and a consumer move every byte intact and in order")
             while (sent < total)
             {
                 usize const remaining{total - sent};
-                usize const want{remaining < chunk_size ? remaining : chunk_size};
+                usize const want{remaining < chunk_size ? remaining
+                                                        : chunk_size};
                 Span<u8> view{ring.writable_span()};
                 usize const count{view.size() < want ? view.size() : want};
                 for (usize index{0}; index < count; ++index)

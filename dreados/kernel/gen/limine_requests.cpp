@@ -13,30 +13,34 @@ constexpr u64 REQUESTED_BASE_REVISION{6};
 extern "C"
 {
     __attribute__((
-        used, retain, section(".limine_requests_start"))) volatile u64 limine_requests_start[] =
-        LIMINE_REQUESTS_START_MARKER;
-    __attribute__((used, retain, section(".limine_requests"))) volatile u64 limine_base_revision[] =
-        LIMINE_BASE_REVISION(REQUESTED_BASE_REVISION);
+        used, retain, section(".limine_requests_start"))) volatile u64
+        limine_requests_start[] = LIMINE_REQUESTS_START_MARKER;
+    __attribute__((used, retain, section(".limine_requests"))) volatile u64
+        limine_base_revision[] = LIMINE_BASE_REVISION(REQUESTED_BASE_REVISION);
 
     __attribute__((
-        used, retain, section(".limine_requests"))) volatile limine_executable_cmdline_request
+        used,
+        retain,
+        section(".limine_requests"))) volatile limine_executable_cmdline_request
         limine_cmdline_request{
             .id = LIMINE_EXECUTABLE_CMDLINE_REQUEST_ID,
             .revision = 0,
             .response = nullptr,
     };
+    __attribute__((
+        used, retain, section(".limine_requests"))) volatile limine_hhdm_request
+        limine_hhdm_request{
+            .id = LIMINE_HHDM_REQUEST_ID,
+            .revision = 0,
+            .response = nullptr,
+    };
     __attribute__((used,
                    retain,
-                   section(".limine_requests"))) volatile limine_hhdm_request limine_hhdm_request{
-        .id = LIMINE_HHDM_REQUEST_ID,
-        .revision = 0,
-        .response = nullptr,
-    };
-    __attribute__((used, retain, section(".limine_requests"))) volatile limine_memmap_request
-        limine_memmap_request{.id = LIMINE_MEMMAP_REQUEST_ID, .revision = 0, .response = nullptr};
-    __attribute__((
-        used, retain, section(".limine_requests_end"))) volatile u64 limine_requests_end[] =
-        LIMINE_REQUESTS_END_MARKER;
+                   section(".limine_requests"))) volatile limine_memmap_request
+        limine_memmap_request{
+            .id = LIMINE_MEMMAP_REQUEST_ID, .revision = 0, .response = nullptr,};
+    __attribute__((used, retain, section(".limine_requests_end"))) volatile u64
+        limine_requests_end[] = LIMINE_REQUESTS_END_MARKER;
 }
 
 namespace dread::bootgen

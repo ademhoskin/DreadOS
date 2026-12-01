@@ -3,8 +3,8 @@
 // The array constructor views `N - 1` bytes and requires the last byte to be
 // `'\0'`. A non-terminated array is a contract violation, which in constant
 // evaluation is a compile error -- the case this TU proves. No passing test can
-// prove a constructor refuses an array; a TU that compiles says nothing about the
-// call that must not.
+// prove a constructor refuses an array; a TU that compiles says nothing about
+// the call that must not.
 //
 // Exactly one `CASE_*` macro is defined per test run, so each refusal is proven
 // on its own. Delete the check and this compiles; ctest then fails.

@@ -23,7 +23,7 @@ using dreadstd::core::usize;
 constexpr u64 K_FRAMES_PER_CHUNK{512};
 constexpr u64 K_REGION_BYTES{1024UL * 1024 * 1024};
 constexpr u64 K_MAX_RUN{64};
-constexpr u32 K_FREE_MASK{0x3FF};    // bits 0..9: free frames or fully-free chunks
+constexpr u32 K_FREE_MASK{0x3FF}; // bits 0..9: free frames or fully-free chunks
 constexpr u32 K_HUGE_BIT{1U << 10U}; // bit 10: the span is out as one huge page
 constexpr u32 K_FULL_FREE{512};      // the count field's full value
 
@@ -54,7 +54,8 @@ auto zero_bytes(u8* base, u64 bytes) noexcept -> void
 ///
 /// Idempotent: used by `init` and to give back the words of a run a race
 /// partly took, where another thread may have set some of the bits already.
-auto set_bits(dreados::mm::ChunkBits& chunk, u64 first, u64 count) noexcept -> void
+auto set_bits(dreados::mm::ChunkBits& chunk, u64 first, u64 count) noexcept
+    -> void
 {
     u64 const end{first + count};
     for (usize word{first / 64}; word * 64 < end; ++word)
@@ -75,7 +76,8 @@ auto set_bits(dreados::mm::ChunkBits& chunk, u64 first, u64 count) noexcept -> v
 ///
 /// Traps when any of them is already set: a free of a frame the allocator
 /// believes is in use means the caller freed it twice or never held it.
-auto mark_free(dreados::mm::ChunkBits& chunk, u16 first, u16 count) noexcept -> Unit
+auto mark_free(dreados::mm::ChunkBits& chunk, u16 first, u16 count) noexcept
+    -> Unit
 {
     using dreadstd::core::contract_violation;
 
@@ -105,13 +107,16 @@ auto mark_free(dreados::mm::ChunkBits& chunk, u16 first, u16 count) noexcept -> 
     return Unit{};
 }
 
-/// @return whether frames `first` through `first + count` are all free in `snapshot`
-[[nodiscard]] auto run_free(Array<u64, 8> const& snapshot, u64 first, u64 count) noexcept -> bool
+/// @return whether frames `first` through `first + count` are all free in
+/// `snapshot`
+[[nodiscard]] auto
+run_free(Array<u64, 8> const& snapshot, u64 first, u64 count) noexcept -> bool
 {
     u64 const end{first + count};
     for (usize word{first / 64}; word * 64 < end; ++word)
     {
-        if ((snapshot[word] & word_mask(first, end, word)) != word_mask(first, end, word))
+        if ((snapshot[word] & word_mask(first, end, word)) !=
+            word_mask(first, end, word))
         {
             return false;
         }
@@ -125,7 +130,9 @@ auto mark_free(dreados::mm::ChunkBits& chunk, u16 first, u16 count) noexcept -> 
 /// the whole run.
 ///
 /// @return false when a race took bits this attempt still needed
-auto claim_run_words(dreados::mm::ChunkBits& chunk, u64 first, u64 count) noexcept -> bool
+auto claim_run_words(dreados::mm::ChunkBits& chunk,
+                     u64 first,
+                     u64 count) noexcept -> bool
 {
     u64 const end{first + count};
     for (usize word{first / 64}; word <= (end - 1) / 64; ++word)
@@ -142,7 +149,8 @@ auto claim_run_words(dreados::mm::ChunkBits& chunk, u64 first, u64 count) noexce
                 }
                 return false;
             }
-            if (chunk.m_word.at(word).compare_exchange_acq_rel(old, old & ~mask))
+            if (chunk.m_word.at(word).compare_exchange_acq_rel(old,
+                                                               old & ~mask))
             {
                 break;
             }
@@ -157,7 +165,9 @@ auto claim_run_words(dreados::mm::ChunkBits& chunk, u64 first, u64 count) noexce
 /// run spans at most two words because `count` is at most 64.
 ///
 /// @return false when no run is free or a racing thread took part of it
-auto try_take_run(dreados::mm::ChunkBits& chunk, u64 count, u64& out_first) noexcept -> bool
+auto try_take_run(dreados::mm::ChunkBits& chunk,
+                  u64 count,
+                  u64& out_first) noexcept -> bool
 {
     Array<u64, 8> snapshot{};
     for (usize word{usize{0}}; word < 8; ++word)
@@ -222,7 +232,8 @@ auto claim_chunk_as_huge(dreados::mm::ChunkEntry& entry) noexcept -> bool
     u32 state{entry.m_state.load_relaxed()};
     for (;;)
     {
-        if ((state & K_FREE_MASK) != K_FULL_FREE || (state & K_HUGE_BIT) != u32{0})
+        if ((state & K_FREE_MASK) != K_FULL_FREE ||
+            (state & K_HUGE_BIT) != u32{0})
         {
             return false;
         }
@@ -252,32 +263,43 @@ using dreadstd::core::u8;
 using dreadstd::core::Unit;
 using dreadstd::core::usize;
 
-auto FrameAllocator::metadata_for(Span<UsableRange const> map) noexcept -> Metadata
+auto FrameAllocator::metadata_for(Span<UsableRange const> map) noexcept
+    -> Metadata
 {
     using dreadstd::core::u64;
 
     u64 const top{
         map.empty() ? u64{0}
-                    : map.data()[map.size() - 1].start.to_u64() + map.data()[map.size() - 1].bytes,
+                    : map.data()[map.size() - 1].start.to_u64() +
+                          map.data()[map.size() - 1].bytes,
     };
     u64 const chunk_count{(top + (K_CHUNK - 1)) / K_CHUNK};
-    u64 const region_count{(chunk_count + (K_CHUNKS_PER_REGION - 1)) / K_CHUNKS_PER_REGION};
+    u64 const region_count{
+        (chunk_count + (K_CHUNKS_PER_REGION - 1)) / K_CHUNKS_PER_REGION,
+    };
     usize const raw{
         (chunk_count * sizeof(ChunkBits)) + (chunk_count * sizeof(ChunkEntry)) +
             (region_count * sizeof(RegionEntry)),
     };
     usize const bytes{(raw + usize{7}) & ~usize{7}};
-    return Metadata{.bytes = bytes, .chunk_count = chunk_count, .region_count = region_count};
+    return Metadata{
+        .bytes = bytes,
+        .chunk_count = chunk_count,
+        .region_count = region_count,
+    };
 }
 
-auto FrameAllocator::tables(void* carve_base, Metadata const& meta) noexcept -> Tables
+auto FrameAllocator::tables(void* carve_base, Metadata const& meta) noexcept
+    -> Tables
 {
     using dreadstd::core::bit_cast;
     using dreadstd::core::from_address;
 
     usize const base{bit_cast<usize>(carve_base)};
     usize const entries_address{base + (meta.chunk_count * sizeof(ChunkBits))};
-    usize const regions_address{entries_address + (meta.chunk_count * sizeof(ChunkEntry))};
+    usize const regions_address{
+        entries_address + (meta.chunk_count * sizeof(ChunkEntry)),
+    };
     return Tables{
         .bits = from_address<ChunkBits>(base),
         .entries = from_address<ChunkEntry>(entries_address),
@@ -287,8 +309,9 @@ auto FrameAllocator::tables(void* carve_base, Metadata const& meta) noexcept -> 
     };
 }
 
-auto FrameAllocator::init(PhysAddr carve_base, Span<UsableRange const> map, u8* hhdm_base) noexcept
-    -> FrameAllocator
+auto FrameAllocator::init(PhysAddr carve_base,
+                          Span<UsableRange const> map,
+                          u8* hhdm_base) noexcept -> FrameAllocator
 {
     using dreadstd::core::u64;
 
@@ -297,7 +320,8 @@ auto FrameAllocator::init(PhysAddr carve_base, Span<UsableRange const> map, u8* 
     Tables const t{tables(carve, meta)};
 
     zero_bytes(carve,
-               (t.chunk_count * sizeof(ChunkBits)) + (t.chunk_count * sizeof(ChunkEntry)) +
+               (t.chunk_count * sizeof(ChunkBits)) +
+                   (t.chunk_count * sizeof(ChunkEntry)) +
                    (t.region_count * sizeof(RegionEntry)));
 
     for (usize span{usize{0}}; span < map.size(); ++span)
@@ -314,7 +338,10 @@ auto FrameAllocator::init(PhysAddr carve_base, Span<UsableRange const> map, u8* 
         for (u64 chunk{first_chunk}; chunk <= last_chunk; ++chunk)
         {
             u64 const chunk_start{chunk * K_CHUNK};
-            u64 const lo{start > chunk_start ? (start - chunk_start) / PAGE_SIZE : u64{0}};
+            u64 const lo{
+                start > chunk_start ? (start - chunk_start) / PAGE_SIZE
+                                    : u64{0},
+            };
             u64 const hi{
                 end < (chunk_start + K_CHUNK) ? (end - chunk_start) / PAGE_SIZE
                                               : K_FRAMES_PER_CHUNK,
@@ -324,15 +351,18 @@ auto FrameAllocator::init(PhysAddr carve_base, Span<UsableRange const> map, u8* 
                 continue;
             }
             set_bits(t.bits[chunk], lo, hi - lo);
-            t.entries[chunk].m_state.fetch_add_acq_rel(narrow_cast<u32>(hi - lo));
+            t.entries[chunk].m_state.fetch_add_acq_rel(
+                narrow_cast<u32>(hi - lo));
         }
     }
 
     for (u64 chunk{u64{0}}; chunk < t.chunk_count; ++chunk)
     {
-        if ((t.entries[chunk].m_state.load_relaxed() & K_FREE_MASK) == K_FULL_FREE)
+        if ((t.entries[chunk].m_state.load_relaxed() & K_FREE_MASK) ==
+            K_FULL_FREE)
         {
-            t.regions[chunk / K_CHUNKS_PER_REGION].m_state.fetch_add_acq_rel(u32{1});
+            t.regions[chunk / K_CHUNKS_PER_REGION].m_state.fetch_add_acq_rel(
+                u32{1});
         }
     }
 
@@ -349,7 +379,8 @@ FrameAllocator::FrameAllocator(Tables tables, u8* hhdm_base) noexcept
 {
 }
 
-auto FrameAllocator::alloc_pages(usize count) noexcept -> Result<PhysAddr, PageError>
+auto FrameAllocator::alloc_pages(usize count) noexcept
+    -> Result<PhysAddr, PageError>
 {
     if (count == usize{0} || count > K_MAX_RUN)
     {
@@ -390,7 +421,8 @@ auto FrameAllocator::alloc_pages(usize count) noexcept -> Result<PhysAddr, PageE
             bool const was_full{(state & K_FREE_MASK) == K_FULL_FREE};
             if (was_full)
             {
-                region_add(m_regions[chunk / K_CHUNKS_PER_REGION].m_state, -u32{1});
+                region_add(m_regions[chunk / K_CHUNKS_PER_REGION].m_state,
+                           -u32{1});
             }
             if (entry.m_state.compare_exchange_acq_rel(state, state - want))
             {
@@ -399,7 +431,8 @@ auto FrameAllocator::alloc_pages(usize count) noexcept -> Result<PhysAddr, PageE
             }
             if (was_full)
             {
-                region_add(m_regions[chunk / K_CHUNKS_PER_REGION].m_state, u32{1});
+                region_add(m_regions[chunk / K_CHUNKS_PER_REGION].m_state,
+                           u32{1});
             }
         }
         if (!taken)
@@ -424,7 +457,8 @@ auto FrameAllocator::free_pages(PhysAddr address, usize count) noexcept -> Unit
         contract_violation();
     }
     u64 const frame{(addr % K_CHUNK) / PAGE_SIZE};
-    if (count == usize{0} || count > K_FRAMES_PER_CHUNK || (frame + count) > K_FRAMES_PER_CHUNK)
+    if (count == usize{0} || count > K_FRAMES_PER_CHUNK ||
+        (frame + count) > K_FRAMES_PER_CHUNK)
     {
         contract_violation();
     }
@@ -439,7 +473,8 @@ auto FrameAllocator::free_pages(PhysAddr address, usize count) noexcept -> Unit
     }
 
     zero_bytes(m_hhdm_base + addr, count * PAGE_SIZE);
-    // Traps on an already-set bit: a double free or a run this allocator never handed out.
+    // Traps on an already-set bit: a double free or a run this allocator never
+    // handed out.
     mark_free(m_bits[chunk], narrow_cast<u16>(frame), narrow_cast<u16>(count));
 
     // The region count is updated before the chunk word and rolled back if
@@ -451,7 +486,8 @@ auto FrameAllocator::free_pages(PhysAddr address, usize count) noexcept -> Unit
         {
             region_add(m_regions[chunk / K_CHUNKS_PER_REGION].m_state, u32{1});
         }
-        if (entry.m_state.compare_exchange_acq_rel(state, state + narrow_cast<u32>(count)))
+        if (entry.m_state.compare_exchange_acq_rel(
+                state, state + narrow_cast<u32>(count)))
         {
             break;
         }
@@ -463,7 +499,9 @@ auto FrameAllocator::free_pages(PhysAddr address, usize count) noexcept -> Unit
     return Unit{};
 }
 
-auto FrameAllocator::alloc_pages(usize count, PageSize size, NodeId node) noexcept
+auto FrameAllocator::alloc_pages(usize count,
+                                 PageSize size,
+                                 NodeId node) noexcept
     -> Result<PhysAddr, PageError>
 {
     (void)node;
@@ -526,14 +564,16 @@ auto FrameAllocator::claim_chunk_huge(u64& out_address) noexcept -> bool
 }
 
 /// Rolls the chunks a lost Huge1g race claimed back to fully-free.
-auto FrameAllocator::roll_back_claimed_chunks(u64 first_chunk, u64 claimed) noexcept -> Unit
+auto FrameAllocator::roll_back_claimed_chunks(u64 first_chunk,
+                                              u64 claimed) noexcept -> Unit
 {
     for (u64 chunk{first_chunk}; chunk < first_chunk + claimed; ++chunk)
     {
         u32 state{m_entries[chunk].m_state.load_relaxed()};
         while ((state & K_HUGE_BIT) != u32{0})
         {
-            if (m_entries[chunk].m_state.compare_exchange_acq_rel(state, K_FULL_FREE))
+            if (m_entries[chunk].m_state.compare_exchange_acq_rel(state,
+                                                                  K_FULL_FREE))
             {
                 break;
             }
@@ -561,7 +601,9 @@ auto FrameAllocator::claim_region_huge(u64& out_address) noexcept -> bool
         }
 
         u64 const first_chunk{region * K_CHUNKS_PER_REGION};
-        u64 const last_chunk{min(first_chunk + K_CHUNKS_PER_REGION, m_chunk_count)};
+        u64 const last_chunk{
+            min(first_chunk + K_CHUNKS_PER_REGION, m_chunk_count),
+        };
         u64 claimed{0};
         bool won{true};
         for (u64 chunk{first_chunk}; chunk < last_chunk; ++chunk)
@@ -580,7 +622,8 @@ auto FrameAllocator::claim_region_huge(u64& out_address) noexcept -> bool
         }
 
         u32 state{entry.m_state.load_relaxed()};
-        if ((state & K_FREE_MASK) != K_FULL_FREE || (state & K_HUGE_BIT) != u32{0} ||
+        if ((state & K_FREE_MASK) != K_FULL_FREE ||
+            (state & K_HUGE_BIT) != u32{0} ||
             !entry.m_state.compare_exchange_acq_rel(state, K_HUGE_BIT))
         {
             // The region word moved under us; give the claimed chunks back.
@@ -594,7 +637,9 @@ auto FrameAllocator::claim_region_huge(u64& out_address) noexcept -> bool
     return false;
 }
 
-auto FrameAllocator::free_pages(PhysAddr address, usize count, PageSize size) noexcept -> Unit
+auto FrameAllocator::free_pages(PhysAddr address,
+                                usize count,
+                                PageSize size) noexcept -> Unit
 {
     using dreadstd::core::u64;
 
@@ -637,7 +682,8 @@ auto FrameAllocator::restore_region_chunks(u64 region) noexcept -> Unit
             {
                 break;
             }
-            if (m_entries[chunk].m_state.compare_exchange_acq_rel(chunk_state, K_FULL_FREE))
+            if (m_entries[chunk].m_state.compare_exchange_acq_rel(chunk_state,
+                                                                  K_FULL_FREE))
             {
                 break;
             }
@@ -657,7 +703,8 @@ auto FrameAllocator::unmap_chunk_huge(u64 addr) noexcept -> void
     {
         contract_violation();
     }
-    if ((m_regions[chunk / K_CHUNKS_PER_REGION].m_state.load_relaxed() & K_HUGE_BIT) != u32{0})
+    if ((m_regions[chunk / K_CHUNKS_PER_REGION].m_state.load_relaxed() &
+         K_HUGE_BIT) != u32{0})
     {
         contract_violation();
     }
@@ -708,7 +755,8 @@ auto FrameAllocator::unmap_region_huge(u64 addr) noexcept -> void
     zero_bytes(m_hhdm_base + addr, K_REGION_BYTES);
 }
 
-auto FrameAllocator::node_of([[maybe_unused]] PhysAddr address) noexcept -> NodeId
+auto FrameAllocator::node_of([[maybe_unused]] PhysAddr address) noexcept
+    -> NodeId
 {
     return NodeId{.value = 0};
 }
@@ -725,7 +773,8 @@ auto FrameAllocator::page_size_of(PhysAddr address) noexcept -> PageSize
         return PageSize::Huge1g;
     }
     u64 const chunk{addr / K_CHUNK};
-    if (chunk < m_chunk_count && (m_entries[chunk].m_state.load_relaxed() & K_HUGE_BIT) != u32{0})
+    if (chunk < m_chunk_count &&
+        (m_entries[chunk].m_state.load_relaxed() & K_HUGE_BIT) != u32{0})
     {
         // A base frame cannot exist inside a huge-held chunk, so the flag is
         // the size the whole span was handed out in.

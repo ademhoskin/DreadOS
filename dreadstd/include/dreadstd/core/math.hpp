@@ -1,35 +1,39 @@
 #pragma once
 
 /// @file math.hpp
-/// @brief Integer `min`/`max`, division rounding up, `gcd`, integer square root, and Q1616 fixed
-/// point.
+/// @brief Integer `min`/`max`, division rounding up, `gcd`, integer square
+/// root, and Q1616 fixed point.
 ///
-/// The integer helpers are `constexpr`, take an `Integer` (division, `gcd` and `isqrt` an
-/// `UnsignedInteger`), and use no floating point: a kernel built with `-mgeneral-regs-only` has no
-/// FPU to fall back on, so a `float` here would fail that gate rather than silently becoming a
-/// library call.
+/// The integer helpers are `constexpr`, take an `Integer` (division, `gcd` and
+/// `isqrt` an `UnsignedInteger`), and use no floating point: a kernel built
+/// with `-mgeneral-regs-only` has no FPU to fall back on, so a `float` here
+/// would fail that gate rather than silently becoming a library call.
 ///
-/// **`div_ceil` never computes `a + b - 1`.** That spelling overflows for a dividend near the top
-/// of its type; the quotient-and-remainder form cannot, because the quotient is at most `a`.
+/// **`div_ceil` never computes `a + b - 1`.** That spelling overflows for a
+/// dividend near the top of its type; the quotient-and-remainder form cannot,
+/// because the quotient is at most `a`.
 ///
-/// **`isqrt` is integer Newton.** The guess starts at `value / 2 + 1` and the iteration stops when
-/// the next guess is no smaller than the current one, so the result is the floor of the exact
-/// square root. The intermediate `x + value / x` is bounded by roughly `2 * sqrt(value)`, so it
-/// cannot overflow for any `UnsignedInteger`.
+/// **`isqrt` is integer Newton.** The guess starts at `value / 2 + 1` and the
+/// iteration stops when the next guess is no smaller than the current one, so
+/// the result is the floor of the exact square root. The intermediate `x +
+/// value / x` is bounded by roughly `2 * sqrt(value)`, so it cannot overflow
+/// for any `UnsignedInteger`.
 ///
-/// **`Q1616` is a signed 32-bit fixed-point number** with 16 fractional bits: the raw value is
-/// `whole * 65536 + fraction`. Construction from a raw word is exact; the arithmetic operations are
-/// checked and return a `Result`, because a product is computed at 64-bit width before it is
-/// narrowed back to 32 and that narrowing can lose the value.
+/// **`Q1616` is a signed 32-bit fixed-point number** with 16 fractional bits:
+/// the raw value is `whole * 65536 + fraction`. Construction from a raw word is
+/// exact; the arithmetic operations are checked and return a `Result`, because
+/// a product is computed at 64-bit width before it is narrowed back to 32 and
+/// that narrowing can lose the value.
 ///
-/// @unc A zero divisor handed to `div_ceil` or `Q1616::checked_div` traps through
-/// `contract_violation()`, which is a programmer error the return type cannot carry. `Q1616`
-/// multiplication and division truncate toward zero: `from_raw(1) * from_raw(1)` is exactly
-/// `1/65536` and becomes `0`, so repeated multiplication loses low bits by design and nothing here
-/// rounds or reports the loss. `whole()` truncates toward zero too, so it is not `floor` for a
-/// negative value. `isqrt` is exact for the full width of `T`, but a caller that widens the result
-/// is responsible for the widening. Nothing here saturates: overflow is a `Result`, never a clamped
-/// value.
+/// @unc A zero divisor handed to `div_ceil` or `Q1616::checked_div` traps
+/// through `contract_violation()`, which is a programmer error the return type
+/// cannot carry. `Q1616` multiplication and division truncate toward zero:
+/// `from_raw(1) * from_raw(1)` is exactly `1/65536` and becomes `0`, so
+/// repeated multiplication loses low bits by design and nothing here rounds or
+/// reports the loss. `whole()` truncates toward zero too, so it is not `floor`
+/// for a negative value. `isqrt` is exact for the full width of `T`, but a
+/// caller that widens the result is responsible for the widening. Nothing here
+/// saturates: overflow is a `Result`, never a clamped value.
 
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/detail/limits.hpp>
@@ -47,9 +51,9 @@ using dreadstd::core::detail::min_value;
 /// @param a the first value
 /// @param b the second value
 /// @return `b` when `b < a`, otherwise `a`
-/// @note A tie returns the first argument. `T` is an `Integer`, so a `NaN` cannot reach here and
-/// there is no unordered pair. Mixed-type calls such as `min(1, 1u)` fail deduction because `T`
-/// cannot be both types at once.
+/// @note A tie returns the first argument. `T` is an `Integer`, so a `NaN`
+/// cannot reach here and there is no unordered pair. Mixed-type calls such as
+/// `min(1, 1u)` fail deduction because `T` cannot be both types at once.
 template<Integer T> [[nodiscard]] constexpr auto min(T a, T b) noexcept -> T
 {
     return (b < a) ? b : a;
@@ -61,9 +65,9 @@ template<Integer T> [[nodiscard]] constexpr auto min(T a, T b) noexcept -> T
 /// @param a the first value
 /// @param b the second value
 /// @return `b` when `a < b`, otherwise `a`
-/// @note A tie returns the first argument. `T` is an `Integer`, so a `NaN` cannot reach here and
-/// there is no unordered pair. Mixed-type calls such as `max(1, 1u)` fail deduction because `T`
-/// cannot be both types at once.
+/// @note A tie returns the first argument. `T` is an `Integer`, so a `NaN`
+/// cannot reach here and there is no unordered pair. Mixed-type calls such as
+/// `max(1, 1u)` fail deduction because `T` cannot be both types at once.
 template<Integer T> [[nodiscard]] constexpr auto max(T a, T b) noexcept -> T
 {
     return (a < b) ? b : a;
@@ -76,8 +80,8 @@ template<Integer T> [[nodiscard]] constexpr auto max(T a, T b) noexcept -> T
 /// @param divisor the number to divide by
 /// @return the least `q` with `q * divisor >= dividend`
 /// @pre `divisor != 0`; a zero divisor traps through `contract_violation()`
-/// @note Cannot overflow: the result is `dividend / divisor` plus at most one, and the quotient is
-/// at most `dividend` whenever `divisor` is at least one.
+/// @note Cannot overflow: the result is `dividend / divisor` plus at most one,
+/// and the quotient is at most `dividend` whenever `divisor` is at least one.
 template<UnsignedInteger T>
 [[nodiscard]] constexpr auto div_ceil(T dividend, T divisor) noexcept -> T
 {
@@ -96,10 +100,11 @@ template<UnsignedInteger T>
 /// @param a the first value
 /// @param b the second value
 /// @return the largest `d` that divides both
-/// @note `gcd(0, 0)` is `0`, the convention that makes it the identity of the operation. Euclid's
-/// algorithm on unsigned values: every remainder is smaller than the divisor, so the loop always
-/// terminates.
-template<UnsignedInteger T> [[nodiscard]] constexpr auto gcd(T a, T b) noexcept -> T
+/// @note `gcd(0, 0)` is `0`, the convention that makes it the identity of the
+/// operation. Euclid's algorithm on unsigned values: every remainder is smaller
+/// than the divisor, so the loop always terminates.
+template<UnsignedInteger T>
+[[nodiscard]] constexpr auto gcd(T a, T b) noexcept -> T
 {
     while (b != T{})
     {
@@ -115,10 +120,11 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto gcd(T a, T b) noexcept 
 /// @tparam T an unsigned integer type
 /// @param value the value to take the root of
 /// @return the largest `r` with `r * r <= value`
-/// @note Integer Newton iteration, no floating point and no division by zero: the guess starts at
-/// `value / 2 + 1`, at least one for any value above one, and `value < 2` is handled before the
-/// loop.
-template<UnsignedInteger T> [[nodiscard]] constexpr auto isqrt(T value) noexcept -> T
+/// @note Integer Newton iteration, no floating point and no division by zero:
+/// the guess starts at `value / 2 + 1`, at least one for any value above one,
+/// and `value < 2` is handled before the loop.
+template<UnsignedInteger T>
+[[nodiscard]] constexpr auto isqrt(T value) noexcept -> T
 {
     if (value < T{2})
     {
@@ -129,7 +135,8 @@ template<UnsignedInteger T> [[nodiscard]] constexpr auto isqrt(T value) noexcept
     while (next < current)
     {
         current = next;
-        next    = static_cast<T>((current + static_cast<T>(value / current)) / T{2});
+        next =
+            static_cast<T>((current + static_cast<T>(value / current)) / T{2});
     }
     return current;
 }
@@ -150,7 +157,9 @@ public:
     static constexpr i32 k_fraction_bits{16};
 
     /// The raw representation of `1`, which is `2^k_fraction_bits`.
-    static constexpr i32 k_one{static_cast<i32>(u32{1} << static_cast<u32>(k_fraction_bits))};
+    static constexpr i32 k_one{
+        static_cast<i32>(u32{1} << static_cast<u32>(k_fraction_bits)),
+    };
 
     /// Zero.
     constexpr Q1616() noexcept = default;
@@ -197,8 +206,8 @@ public:
     [[nodiscard]] constexpr auto checked_add(Q1616 rhs) const noexcept;
 
     /// @param rhs the value to subtract
-    /// @return the difference, or `ArithmeticError::Overflow` when it leaves the
-    /// range
+    /// @return the difference, or `ArithmeticError::Overflow` when it leaves
+    /// the range
     [[nodiscard]] constexpr auto checked_sub(Q1616 rhs) const noexcept;
 
     /// @param rhs the value to multiply by
@@ -221,7 +230,8 @@ public:
     /// @param lhs the left value
     /// @param rhs the right value
     /// @return whether they name the same raw word
-    [[nodiscard]] friend constexpr auto operator==(Q1616 lhs, Q1616 rhs) noexcept -> bool
+    [[nodiscard]] friend constexpr auto operator==(Q1616 lhs,
+                                                   Q1616 rhs) noexcept -> bool
     {
         return lhs.m_raw == rhs.m_raw;
     }
@@ -229,7 +239,8 @@ public:
     /// @param lhs the left value
     /// @param rhs the right value
     /// @return whether they name different raw words
-    [[nodiscard]] friend constexpr auto operator!=(Q1616 lhs, Q1616 rhs) noexcept -> bool
+    [[nodiscard]] friend constexpr auto operator!=(Q1616 lhs,
+                                                   Q1616 rhs) noexcept -> bool
     {
         return lhs.m_raw != rhs.m_raw;
     }
@@ -237,7 +248,8 @@ public:
     /// @param lhs the left value
     /// @param rhs the right value
     /// @return whether `lhs` is numerically less than `rhs`
-    [[nodiscard]] friend constexpr auto operator<(Q1616 lhs, Q1616 rhs) noexcept -> bool
+    [[nodiscard]] friend constexpr auto operator<(Q1616 lhs, Q1616 rhs) noexcept
+        -> bool
     {
         return lhs.m_raw < rhs.m_raw;
     }
@@ -245,7 +257,8 @@ public:
     /// @param lhs the left value
     /// @param rhs the right value
     /// @return whether `lhs` is numerically less than or equal to `rhs`
-    [[nodiscard]] friend constexpr auto operator<=(Q1616 lhs, Q1616 rhs) noexcept -> bool
+    [[nodiscard]] friend constexpr auto operator<=(Q1616 lhs,
+                                                   Q1616 rhs) noexcept -> bool
     {
         return lhs.m_raw <= rhs.m_raw;
     }
@@ -253,7 +266,8 @@ public:
     /// @param lhs the left value
     /// @param rhs the right value
     /// @return whether `lhs` is numerically greater than `rhs`
-    [[nodiscard]] friend constexpr auto operator>(Q1616 lhs, Q1616 rhs) noexcept -> bool
+    [[nodiscard]] friend constexpr auto operator>(Q1616 lhs, Q1616 rhs) noexcept
+        -> bool
     {
         return lhs.m_raw > rhs.m_raw;
     }
@@ -261,7 +275,8 @@ public:
     /// @param lhs the left value
     /// @param rhs the right value
     /// @return whether `lhs` is numerically greater than or equal to `rhs`
-    [[nodiscard]] friend constexpr auto operator>=(Q1616 lhs, Q1616 rhs) noexcept -> bool
+    [[nodiscard]] friend constexpr auto operator>=(Q1616 lhs,
+                                                   Q1616 rhs) noexcept -> bool
     {
         return lhs.m_raw >= rhs.m_raw;
     }
@@ -270,8 +285,9 @@ private:
     i32 m_raw{};  ///< the value scaled by `k_one`
 };
 
-// Definitions are out of line: each returns `Result<Q1616, ...>`, which needs `Q1616`
-// complete, but a member's return type is formed at its declaration inside the class.
+// Definitions are out of line: each returns `Result<Q1616, ...>`, which needs
+// `Q1616` complete, but a member's return type is formed at its declaration
+// inside the class.
 
 [[nodiscard]] constexpr auto Q1616::from_int(i32 whole) noexcept
 {
@@ -281,7 +297,8 @@ private:
     {
         return Result<Q1616, ArithmeticError>::err(ArithmeticError::Overflow);
     }
-    return Result<Q1616, ArithmeticError>::ok(from_raw(static_cast<i32>(scaled)));
+    return Result<Q1616, ArithmeticError>::ok(
+        from_raw(static_cast<i32>(scaled)));
 }
 
 [[nodiscard]] constexpr auto Q1616::checked_add(Q1616 rhs) const noexcept

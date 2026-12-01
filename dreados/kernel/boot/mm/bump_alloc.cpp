@@ -18,7 +18,8 @@ using dreadstd::core::u8;
 using dreadstd::core::Unit;
 using dreadstd::core::usize;
 
-auto BumpAllocator::over(PhysAddr start, usize frames, u8* hhdm_base) noexcept -> BumpAllocator
+auto BumpAllocator::over(PhysAddr start, usize frames, u8* hhdm_base) noexcept
+    -> BumpAllocator
 {
     using dreadstd::core::is_aligned;
 
@@ -29,7 +30,8 @@ auto BumpAllocator::over(PhysAddr start, usize frames, u8* hhdm_base) noexcept -
     return BumpAllocator{start, frames, hhdm_base};
 }
 
-auto BumpAllocator::alloc_pages(usize count) noexcept -> Result<PhysAddr, PageError>
+auto BumpAllocator::alloc_pages(usize count) noexcept
+    -> Result<PhysAddr, PageError>
 {
     if (count == 0)
     {
@@ -52,7 +54,8 @@ auto BumpAllocator::free_pages([[maybe_unused]] PhysAddr addr,
     contract_violation();
 }
 
-auto BumpAllocator::take_carve_out(usize bytes) noexcept -> Result<PhysAddr, PageError>
+auto BumpAllocator::take_carve_out(usize bytes) noexcept
+    -> Result<PhysAddr, PageError>
 {
     using dreadstd::core::align_up;
     using dreadstd::core::CACHE_LINE;
@@ -70,7 +73,8 @@ auto BumpAllocator::take_carve_out(usize bytes) noexcept -> Result<PhysAddr, Pag
 
     // Line-align the cursor within its frame before carving, so the carve-out
     // starts on a cache line and still ends on a frame boundary.
-    m_cursor = m_cursor + ByteOffset::from_u64(align_up<CACHE_LINE>(m_cursor.to_u64() % PAGE_SIZE));
+    m_cursor = m_cursor + ByteOffset::from_u64(align_up<CACHE_LINE>(
+                              m_cursor.to_u64() % PAGE_SIZE));
     auto const carve{m_cursor};
     m_cursor = m_cursor + ByteOffset::from_u64(advance);
     return Result<PhysAddr, PageError>::ok(carve);
@@ -86,7 +90,9 @@ auto BumpAllocator::free_frames() const noexcept -> usize
     return (m_end - m_cursor).to_u64() / PAGE_SIZE;
 }
 
-BumpAllocator::BumpAllocator(PhysAddr start, usize frames, u8* hhdm_base) noexcept
+BumpAllocator::BumpAllocator(PhysAddr start,
+                             usize frames,
+                             u8* hhdm_base) noexcept
     : m_start{start}
     , m_end{start + ByteOffset::from_u64(frames * PAGE_SIZE)}
     , m_cursor{start}

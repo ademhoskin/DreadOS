@@ -1,5 +1,5 @@
-// Tests for dreadstd::sync::irq_guard -- masking interrupts for a scope, through a caller
-// supplied architecture.
+// Tests for dreadstd::sync::irq_guard -- masking interrupts for a scope,
+// through a caller supplied architecture.
 //
 // The architecture is a fake: a masking call is a log entry, and each
 // `disable()` hands back a different state, so the test can read the order back
@@ -32,8 +32,8 @@ using dreadstd::core::usize;
 /// Room for the deepest case below, which records six calls.
 constexpr usize LOG_CAPACITY{16};
 
-/// The first state `disable()` hands back, and the step between states, so every
-/// masking call in one case returns a value no other call returns.
+/// The first state `disable()` hands back, and the step between states, so
+/// every masking call in one case returns a value no other call returns.
 constexpr u64 FIRST_STATE{0x100};
 constexpr u64 STATE_STEP{0x10};
 
@@ -126,7 +126,8 @@ struct MissingRestore
     static auto disable() noexcept -> u64;
 };
 
-static_assert(IrqArch<FakeArch>, "the fake architecture is the shape the header asks for");
+static_assert(IrqArch<FakeArch>,
+              "the fake architecture is the shape the header asks for");
 static_assert(!IrqArch<ThrowingDisable>, "a failing disable is refused");
 static_assert(!IrqArch<ThrowingRestore>, "a failing restore is refused");
 static_assert(!IrqArch<NarrowState>, "the state is exactly u64");
@@ -137,10 +138,12 @@ static_assert(!IrqArch<MissingRestore>, "restore is not optional");
 // it twice.
 static_assert(!std::is_copy_constructible_v<IrqGuard<FakeArch>>,
               "a second owner would restore twice");
-static_assert(!std::is_copy_assignable_v<IrqGuard<FakeArch>>, "same, on assignment");
+static_assert(!std::is_copy_assignable_v<IrqGuard<FakeArch>>,
+              "same, on assignment");
 static_assert(!std::is_move_constructible_v<IrqGuard<FakeArch>>,
               "a moved-from guard would still restore");
-static_assert(!std::is_move_assignable_v<IrqGuard<FakeArch>>, "same, on move assignment");
+static_assert(!std::is_move_assignable_v<IrqGuard<FakeArch>>,
+              "same, on move assignment");
 
 /// Leaves its scope through `return` while a guard is live, which is the path
 /// RAII exists for: the restore is not reached by falling off the end.

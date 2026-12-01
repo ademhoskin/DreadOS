@@ -1,4 +1,5 @@
-// Tests for dreadstd::net::endpoint<I,O> -- the typed message endpoint over two rings.
+// Tests for dreadstd::net::endpoint<I,O> -- the typed message endpoint over two
+// rings.
 //
 // The compile-time facts are the shape: three references, so the endpoint is
 // neither copyable nor movable. Everything else runs.
@@ -6,8 +7,8 @@
 // A local peer pair shares the same two `RingBuffer` objects -- one per
 // direction -- because the indices are the protocol, and holding copies would
 // leave each side talking past the other. That is what makes these tests a
-// loopback: nothing copies bytes between the endpoints, so a `recv` that returns
-// a message proves `send` published it through the shared ring.
+// loopback: nothing copies bytes between the endpoints, so a `recv` that
+// returns a message proves `send` published it through the shared ring.
 //
 // The two traps the constructor owns are proven by fork-and-trap, because a
 // violated precondition kills the process and an in-process check could only
@@ -53,7 +54,8 @@ struct Link
     {
     }
 
-    Array<u8, 64> storage_to_peer{};  ///< declared before the rings: they wrap it
+    Array<u8, 64>
+        storage_to_peer{};  ///< declared before the rings: they wrap it
     Array<u8, 64> storage_to_host{};  ///< and the other direction
     RingBuffer to_peer;               ///< host writes, peer reads
     RingBuffer to_host;               ///< peer writes, host reads
@@ -68,8 +70,9 @@ static_assert(!std::is_copy_constructible_v<Endpoint<u32, u32>>,
               "a copied endpoint forks the rings");
 static_assert(!std::is_move_constructible_v<Endpoint<u32, u32>>,
               "a moved endpoint forks the rings");
-static_assert(!std::is_default_constructible_v<Endpoint<u32, u32>>,
-              "an endpoint needs rings and credits, so it has no default state");
+static_assert(
+    !std::is_default_constructible_v<Endpoint<u32, u32>>,
+    "an endpoint needs rings and credits, so it has no default state");
 
 // ---------------------------------------------------------------------------
 // Loopback: both directions, in order, as integers and as a struct
@@ -125,7 +128,8 @@ TEST_CASE("a struct message round-trips byte for byte")
     Endpoint<Message, Message> host{link.to_peer, link.to_host, host_credits};
     Endpoint<Message, Message> peer{link.to_host, link.to_peer, peer_credits};
 
-    CHECK(host.send(Message{.sequence = 7, .payload = 0xDEAD'BEEFu}).has_value());
+    CHECK(
+        host.send(Message{.sequence = 7, .payload = 0xDEAD'BEEFu}).has_value());
     auto const got{peer.recv()};
     REQUIRE(got.has_value());
     CHECK(got->sequence == 7);
@@ -252,8 +256,8 @@ TEST_CASE("recv waits for a whole message and never takes a partial one")
     Credits<4> peer_credits{};
 
     // The peer sends 16-bit messages into a link the host reads as 32-bit, so a
-    // single send is less than one host message: the host must see nothing until
-    // a second one completes the four bytes.
+    // single send is less than one host message: the host must see nothing
+    // until a second one completes the four bytes.
     Endpoint<u32, u32> host{link.to_host, link.to_peer, host_credits};
     Endpoint<u16, u16> peer{link.to_peer, link.to_host, peer_credits};
 
@@ -275,8 +279,10 @@ TEST_CASE("a ring too small for one message traps")
     using dreadstd::core::u64;
     Array<u8, 4> inbound_storage{};
     Array<u8, 64> outbound_storage{};
-    RingBuffer inbound{Span<u8>(inbound_storage.data(), sizeof(inbound_storage))};
-    RingBuffer outbound{Span<u8>(outbound_storage.data(), sizeof(outbound_storage))};
+    RingBuffer inbound{
+        Span<u8>(inbound_storage.data(), sizeof(inbound_storage))};
+    RingBuffer outbound{
+        Span<u8>(outbound_storage.data(), sizeof(outbound_storage))};
     Credits<1> credit{};
 
     CHECK(dreadstd_test::dies_by_signal(
@@ -291,8 +297,10 @@ TEST_CASE("credits that do not fit the outbound ring trap")
 {
     Array<u8, 64> inbound_storage{};
     Array<u8, 16> outbound_storage{};
-    RingBuffer inbound{Span<u8>(inbound_storage.data(), sizeof(inbound_storage))};
-    RingBuffer outbound{Span<u8>(outbound_storage.data(), sizeof(outbound_storage))};
+    RingBuffer inbound{
+        Span<u8>(inbound_storage.data(), sizeof(inbound_storage))};
+    RingBuffer outbound{
+        Span<u8>(outbound_storage.data(), sizeof(outbound_storage))};
     Credits<8> credit{};
 
     CHECK(dreadstd_test::dies_by_signal(

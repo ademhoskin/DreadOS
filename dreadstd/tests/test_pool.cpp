@@ -32,12 +32,16 @@ struct Slot
 // ---------------------------------------------------------------------------
 
 // `Pooled<T>` is the pool pointer plus the slot: two words, and no capacity.
-static_assert(sizeof(Pooled<int>) == 2 * sizeof(int*), "an owner is its pool and its slot");
-static_assert(sizeof(Pooled<Slot>) == 2 * sizeof(Slot*), "the slot type does not change it");
-static_assert(alignof(Pooled<int>) == alignof(int*), "and it carries the pointer alignment");
+static_assert(sizeof(Pooled<int>) == 2 * sizeof(int*),
+              "an owner is its pool and its slot");
+static_assert(sizeof(Pooled<Slot>) == 2 * sizeof(Slot*),
+              "the slot type does not change it");
+static_assert(alignof(Pooled<int>) == alignof(int*),
+              "and it carries the pointer alignment");
 
 // Move-only: the whole point is that one object releases the slot.
-static_assert(!std::is_copy_constructible_v<Pooled<int>>, "a Pooled cannot be copied");
+static_assert(!std::is_copy_constructible_v<Pooled<int>>,
+              "a Pooled cannot be copied");
 static_assert(std::is_move_constructible_v<Pooled<int>>, "but it can be moved");
 
 // ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
-// Tests for dreadstd::io::Field and dreadstd::io::Register -- bit fields of a 32-bit register
-// and the read-modify-write built on them.
+// Tests for dreadstd::io::Field and dreadstd::io::Register -- bit fields of a
+// 32-bit register and the read-modify-write built on them.
 //
 // Field is entirely `constexpr`, so its whole surface is a `static_assert`; a
 // body that stopped being constexpr would fail to compile rather than become a
@@ -65,8 +65,10 @@ static_assert(Field<31, 1>::encode<u32>(1u) == 0x80000000u);
 static_assert(Field<0, 32>::encode<u32>(0xFFFFFFFFu) == 0xFFFFFFFFu);
 
 // extract and encode are inverses for every field value.
-static_assert(Field<4, 12>::extract<u32>(Field<4, 12>::encode<u32>(0xABC)) == 0xABCu);
-static_assert(Field<16, 16>::extract<u32>(Field<16, 16>::encode<u32>(0xBEEF)) == 0xBEEFu);
+static_assert(Field<4, 12>::extract<u32>(Field<4, 12>::encode<u32>(0xABC)) ==
+              0xABCu);
+static_assert(Field<16, 16>::extract<u32>(Field<16, 16>::encode<u32>(0xBEEF)) ==
+              0xBEEFu);
 
 // ---------------------------------------------------------------------------
 // Register: the word is 32 bits, and only unsigned words exist
@@ -91,25 +93,30 @@ static_assert(!IsRegister<unsigned long long*>, "nor is a pointer");
 // ---------------------------------------------------------------------------
 
 static_assert(Field<0, 8>::mask<u8>() == 0xFFu, "a byte field covers the byte");
-static_assert(Field<8, 8>::mask<u16>() == 0xFF00u, "a byte field in a half word");
-static_assert(Field<4, 60>::mask<u64>() == 0xFFFFFFFFFFFFFFF0ull, "a 60-bit field");
+static_assert(Field<8, 8>::mask<u16>() == 0xFF00u,
+              "a byte field in a half word");
+static_assert(Field<4, 60>::mask<u64>() == 0xFFFFFFFFFFFFFFF0ull,
+              "a 60-bit field");
 static_assert(Field<0, 64>::mask<u64>() == 0xFFFFFFFFFFFFFFFFull,
               "a whole-word field: the shift that would be undefined");
 
-static_assert(Field<0, 64>::extract<u64>(0xDEADBEEFCAFEBABEull) == 0xDEADBEEFCAFEBABEull);
+static_assert(Field<0, 64>::extract<u64>(0xDEADBEEFCAFEBABEull) ==
+              0xDEADBEEFCAFEBABEull);
 static_assert(Field<60, 4>::extract<u64>(0xA000000000000000ull) == 0xAu);
 static_assert(Field<0, 8>::extract<u8>(0xABu) == 0xABu);
 static_assert(Field<4, 4>::extract<u16>(0x00F0u) == 0xFu);
 
 static_assert(Field<60, 4>::encode<u64>(0xAu) == 0xA000000000000000ull);
-static_assert(Field<0, 64>::encode<u64>(0xFFFFFFFFFFFFFFFFull) == 0xFFFFFFFFFFFFFFFFull);
+static_assert(Field<0, 64>::encode<u64>(0xFFFFFFFFFFFFFFFFull) ==
+              0xFFFFFFFFFFFFFFFFull);
 static_assert(Field<0, 8>::encode<u8>(0x7Fu) == 0x7Fu);
 
 // `fits` is public so a caller can assert the same thing the operations do.
 static_assert(Field<0, 8>::fits<u8>());
 static_assert(!Field<0, 9>::fits<u8>(), "one bit past the byte");
 static_assert(Field<0, 64>::fits<u64>());
-static_assert(!Field<0, 64>::fits<u32>(), "a 64-bit field needs a 64-bit register");
+static_assert(!Field<0, 64>::fits<u32>(),
+              "a 64-bit field needs a 64-bit register");
 
 TEST_CASE("write then read returns the whole word")
 {
@@ -172,9 +179,10 @@ TEST_CASE("modify reads through the same access it writes")
 
 TEST_CASE("encode traps on a value wider than the field")
 {
-    CHECK(dreadstd_test::dies_by_signal([]() -> void { (void)Field<0, 4>::encode<u32>(16u); }));
-    CHECK_FALSE(
-        dreadstd_test::dies_by_signal([]() -> void { (void)Field<0, 4>::encode<u32>(15u); }));
-    CHECK_FALSE(dreadstd_test::dies_by_signal([]() -> void
-                                              { (void)Field<0, 32>::encode<u32>(0xFFFFFFFFu); }));
+    CHECK(dreadstd_test::dies_by_signal(
+        []() -> void { (void)Field<0, 4>::encode<u32>(16u); }));
+    CHECK_FALSE(dreadstd_test::dies_by_signal(
+        []() -> void { (void)Field<0, 4>::encode<u32>(15u); }));
+    CHECK_FALSE(dreadstd_test::dies_by_signal(
+        []() -> void { (void)Field<0, 32>::encode<u32>(0xFFFFFFFFu); }));
 }

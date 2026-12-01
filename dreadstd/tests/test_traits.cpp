@@ -1,12 +1,13 @@
-// Tests for dreadstd's own type traits -- the ones that replace `<type_traits>`.
+// Tests for dreadstd's own type traits -- the ones that replace
+// `<type_traits>`.
 //
-// The interesting failure here is silent: a row missing from the `is_integral_v`
-// table does not break anything until a caller instantiates it, and then the
-// error names the caller, not the trait. So every row is instantiated here, once
-// each, and the table is read as a table.
+// The interesting failure here is silent: a row missing from the
+// `is_integral_v` table does not break anything until a caller instantiates it,
+// and then the error names the caller, not the trait. So every row is
+// instantiated here, once each, and the table is read as a table.
 //
-// The compile-time assertions below are the whole test; there is no runtime half
-// to keep in step with them.
+// The compile-time assertions below are the whole test; there is no runtime
+// half to keep in step with them.
 
 #include <dreadstd/core/detail/traits.hpp>
 
@@ -68,7 +69,8 @@ enum Plain
 // ---------------------------------------------------------------------------
 
 static_assert(is_integral_v<bool>, "bool is integral");
-static_assert(is_integral_v<char>, "char is integral even when signedness is the target's");
+static_assert(is_integral_v<char>,
+              "char is integral even when signedness is the target's");
 static_assert(is_integral_v<signed char>, "signed char is integral");
 static_assert(is_integral_v<unsigned char>, "unsigned char is integral");
 static_assert(is_integral_v<wchar_t>, "wchar_t is integral");
@@ -99,8 +101,10 @@ static_assert(!is_integral_v<NotAnInteger>, "a class type is not integral");
 // asking about `int const` is asking about an int.
 static_assert(is_integral_v<int const>, "top-level const is stripped");
 static_assert(is_integral_v<int volatile>, "top-level volatile is stripped");
-static_assert(is_integral_v<int const volatile>, "both qualifiers are stripped");
-static_assert(!is_integral_v<int* const>, "the pointer, not the pointee, is stripped");
+static_assert(is_integral_v<int const volatile>,
+              "both qualifiers are stripped");
+static_assert(!is_integral_v<int* const>,
+              "the pointer, not the pointee, is stripped");
 
 // ---------------------------------------------------------------------------
 // is_unsigned_v: safe for every type, true only where it means something
@@ -110,8 +114,10 @@ static_assert(is_unsigned_v<unsigned int> &&
                   is_unsigned_v<unsigned char> &&
                   is_unsigned_v<unsigned long long>,
               "unsigned types answer true");
-static_assert(is_unsigned_v<bool>, "bool is unsigned, which is why Integer excludes it");
-static_assert(!is_unsigned_v<int> && !is_unsigned_v<long long>, "signed types answer false");
+static_assert(is_unsigned_v<bool>,
+              "bool is unsigned, which is why Integer excludes it");
+static_assert(!is_unsigned_v<int> && !is_unsigned_v<long long>,
+              "signed types answer false");
 static_assert(is_unsigned_v<unsigned int const>, "top-level const is stripped");
 
 // The trait this replaces is well formed for any type; so is this one. Asking
@@ -128,7 +134,8 @@ static_assert(!is_unsigned_v<float>, "a floating-point type is not unsigned");
 static_assert(is_same_v<int, int>, "identical types are the same");
 static_assert(!is_same_v<int, long>, "different types are not");
 static_assert(!is_same_v<int, int const>, "const is part of the type here");
-static_assert(is_same_v<NotAnInteger, NotAnInteger>, "class types compare like any other");
+static_assert(is_same_v<NotAnInteger, NotAnInteger>,
+              "class types compare like any other");
 
 // ---------------------------------------------------------------------------
 // remove_cv_t / remove_reference_t
@@ -137,12 +144,17 @@ static_assert(is_same_v<NotAnInteger, NotAnInteger>, "class types compare like a
 static_assert(is_same_v<remove_cv_t<int const>, int>, "const removed");
 static_assert(is_same_v<remove_cv_t<int volatile>, int>, "volatile removed");
 static_assert(is_same_v<remove_cv_t<int const volatile>, int>, "both removed");
-static_assert(is_same_v<remove_cv_t<int>, int>, "an unqualified type is unchanged");
-static_assert(is_same_v<remove_cv_t<int* const>, int*>, "only the top level is removed");
+static_assert(is_same_v<remove_cv_t<int>, int>,
+              "an unqualified type is unchanged");
+static_assert(is_same_v<remove_cv_t<int* const>, int*>,
+              "only the top level is removed");
 
-static_assert(is_same_v<remove_reference_t<int&>, int>, "lvalue reference removed");
-static_assert(is_same_v<remove_reference_t<int&&>, int>, "rvalue reference removed");
-static_assert(is_same_v<remove_reference_t<int>, int>, "a value type is unchanged");
+static_assert(is_same_v<remove_reference_t<int&>, int>,
+              "lvalue reference removed");
+static_assert(is_same_v<remove_reference_t<int&&>, int>,
+              "rvalue reference removed");
+static_assert(is_same_v<remove_reference_t<int>, int>,
+              "a value type is unchanged");
 static_assert(is_same_v<remove_reference_t<int const&>, int const>,
               "removing a reference leaves the referred type alone");
 
@@ -151,12 +163,15 @@ static_assert(is_same_v<remove_reference_t<int const&>, int const>,
 // ---------------------------------------------------------------------------
 
 static_assert(is_trivially_copyable_v<int>, "an int is copied as bytes");
-static_assert(is_trivially_copyable_v<NotAnInteger>, "an aggregate of an int is");
+static_assert(is_trivially_copyable_v<NotAnInteger>,
+              "an aggregate of an int is");
 static_assert(is_trivially_copyable_v<int*>, "a pointer is");
 
 static_assert(is_default_constructible_v<int>, "an int has a default value");
-static_assert(is_default_constructible_v<NotAnInteger>, "an aggregate is default constructible");
-static_assert(!is_default_constructible_v<NoDefault>, "a user-provided constructor hides it");
+static_assert(is_default_constructible_v<NotAnInteger>,
+              "an aggregate is default constructible");
+static_assert(!is_default_constructible_v<NoDefault>,
+              "a user-provided constructor hides it");
 static_assert(!is_default_constructible_v<int&>, "a reference has no default");
 
 // ---------------------------------------------------------------------------
@@ -172,19 +187,25 @@ static_assert(!is_enum_v<NotAnInteger>, "a class type is not an enumeration");
 static_assert(!is_enum_v<Perm*>, "nor is a pointer to one");
 static_assert(!is_enum_v<void>, "nor void");
 
-static_assert(is_same_v<underlying_type_t<Perm>, unsigned>, "the declared underlying type");
-static_assert(is_same_v<underlying_type_t<Perm const>, unsigned>, "cv does not change it");
-static_assert(is_same_v<underlying_type_t<SignedBits>, int>, "signed is reported as declared");
-static_assert(is_same_v<underlying_type_t<Plain>, unsigned>,
-              "an unscoped enumeration without a fixed type gets the compiler's pick");
-static_assert(sizeof(underlying_type_t<Perm>) == sizeof(Perm), "no storage change");
+static_assert(is_same_v<underlying_type_t<Perm>, unsigned>,
+              "the declared underlying type");
+static_assert(is_same_v<underlying_type_t<Perm const>, unsigned>,
+              "cv does not change it");
+static_assert(is_same_v<underlying_type_t<SignedBits>, int>,
+              "signed is reported as declared");
+static_assert(
+    is_same_v<underlying_type_t<Plain>, unsigned>,
+    "an unscoped enumeration without a fixed type gets the compiler's pick");
+static_assert(sizeof(underlying_type_t<Perm>) == sizeof(Perm),
+              "no storage change");
 
 // The pairing a flag-enum concept depends on: unsignedness is a property of the
 // underlying type. The enumeration itself is not integral, so `is_unsigned_v`
-// answers false for every enum, which is why the concept cannot consult the enum
-// directly.
+// answers false for every enum, which is why the concept cannot consult the
+// enum directly.
 static_assert(is_unsigned_v<underlying_type_t<Perm>>, "an unsigned mask");
-static_assert(!is_unsigned_v<underlying_type_t<SignedBits>>, "a signed mask is refused");
+static_assert(!is_unsigned_v<underlying_type_t<SignedBits>>,
+              "a signed mask is refused");
 static_assert(!is_unsigned_v<Perm>, "the enumeration itself is never unsigned");
 
 // The trait must be safe to ask about a non-enum where the question is asked. A
@@ -193,10 +214,12 @@ static_assert(!is_unsigned_v<Perm>, "the enumeration itself is never unsigned");
 // cannot guard against. This is the row that fails if `underlying_type_of`
 // instantiates `__underlying_type` unconditionally.
 template<typename T>
-inline constexpr bool has_underlying_v{requires { typename underlying_type_t<T>; }};
+inline constexpr bool has_underlying_v{
+    requires { typename underlying_type_t<T>; }};
 
 static_assert(has_underlying_v<Perm>, "an enumeration has one");
-static_assert(!has_underlying_v<int>, "an integer does not, and asking is not an error");
+static_assert(!has_underlying_v<int>,
+              "an integer does not, and asking is not an error");
 static_assert(!has_underlying_v<NotAnInteger>, "nor does a class type");
 static_assert(!has_underlying_v<Perm*>, "nor a pointer");
 

@@ -3,16 +3,18 @@
 /// @file span.hpp
 /// @brief A non-owning view over contiguous memory.
 ///
-/// A `Span<T>` is a pointer and a length: it does not own, allocate or extend lifetime, so the
-/// caller keeps the memory alive, and `operator[]` is unchecked because a branch per access is what
-/// the fast path avoids. `first` and `subspan` do trap: they are called where a view sliced too far
-/// is a security bug, and one compare per slice is affordable.
+/// A `Span<T>` is a pointer and a length: it does not own, allocate or extend
+/// lifetime, so the caller keeps the memory alive, and `operator[]` is
+/// unchecked because a branch per access is what the fast path avoids. `first`
+/// and `subspan` do trap: they are called where a view sliced too far is a
+/// security bug, and one compare per slice is affordable.
 ///
-/// @unc A span that outlives its buffer: nothing here tracks lifetime; that is what `Handle`
-/// ownership plus disciplined borrowing is for. The pointer/count constructor also does not check
-/// that a null pointer comes with a zero count, and `size_bytes` does not check its multiplication
-/// for overflow. Both are the caller's invariant, stated on the constructor and not paid for on
-/// every construction.
+/// @unc A span that outlives its buffer: nothing here tracks lifetime; that is
+/// what `Handle` ownership plus disciplined borrowing is for. The pointer/count
+/// constructor also does not check that a null pointer comes with a zero count,
+/// and `size_bytes` does not check its multiplication for overflow. Both are
+/// the caller's invariant, stated on the constructor and not paid for on every
+/// construction.
 
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/detail/traits.hpp>
@@ -39,11 +41,12 @@ public:
     ///
     /// @tparam U the source element type; `T` must be `U const`
     /// @param other the view to convert
-    /// @note Only adds const. Dropping const would let a `Span<T const>` write through a view of a
-    /// const object, so that direction does not exist.
+    /// @note Only adds const. Dropping const would let a `Span<T const>` write
+    /// through a view of a const object, so that direction does not exist.
     template<typename U>
         requires is_same_v<T, U const>
-    constexpr Span(Span<U> const& other) noexcept : m_data{other.data()}, m_count{other.size()}
+    constexpr Span(Span<U> const& other) noexcept
+        : m_data{other.data()}, m_count{other.size()}
     {
     }
 
@@ -51,7 +54,8 @@ public:
     ///
     /// @tparam N the array length
     /// @param array the array to view
-    template<usize N> constexpr Span(T (&array)[N]) noexcept : m_data{array}, m_count{N}
+    template<usize N>
+    constexpr Span(T (&array)[N]) noexcept : m_data{array}, m_count{N}
     {
     }
 
@@ -82,7 +86,8 @@ public:
     /// @param index the element index
     /// @return the element
     /// @pre `index < size()`
-    /// @warning Unchecked: no branch. Use `first`/`subspan` when the bound is not already proven.
+    /// @warning Unchecked: no branch. Use `first`/`subspan` when the bound is
+    /// not already proven.
     [[nodiscard]] constexpr auto operator[](usize index) const noexcept -> T&
     {
         return m_data[index];
@@ -104,7 +109,8 @@ public:
     /// @param count how many elements
     /// @return a view of `count` elements starting at `offset`
     /// @pre `offset + count <= size()`
-    [[nodiscard]] constexpr auto subspan(usize offset, usize count) const noexcept -> Span
+    [[nodiscard]] constexpr auto subspan(usize offset,
+                                         usize count) const noexcept -> Span
     {
         if (offset > m_count || count > m_count - offset)
         {

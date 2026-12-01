@@ -1,7 +1,8 @@
 #pragma once
 
 /// @file limits.hpp
-/// @brief The largest and smallest value of an integer type, without `<limits>`.
+/// @brief The largest and smallest value of an integer type, without
+/// `<limits>`.
 ///
 /// `max_value` and `min_value` are the part of `numeric_limits` the arithmetic
 /// headers need, written without a standard header.

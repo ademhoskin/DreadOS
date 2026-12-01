@@ -1,12 +1,14 @@
-// Tests for dreadstd::core::math -- min/max, div_ceil, gcd, isqrt and Q1616 fixed point.
+// Tests for dreadstd::core::math -- min/max, div_ceil, gcd, isqrt and Q1616
+// fixed point.
 //
 // The compile-time half is the specification: every boundary in the header's
 // contract is a `static_assert`, including the one-value-past cases that make
 // `div_ceil` and `isqrt` easy to get wrong by one. No case uses floating point,
 // because the header must not either.
 //
-// The run-time cases repeat the boundary checks on values that were not literals,
-// and verify `isqrt` by the defining inequality rather than by a table.
+// The run-time cases repeat the boundary checks on values that were not
+// literals, and verify `isqrt` by the defining inequality rather than by a
+// table.
 
 #include <dreadstd/core/math.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -48,15 +50,18 @@ static_assert(min(4, -3) == -3);
 static_assert(max(-3, 4) == 4);
 static_assert(max(4, -3) == 4);
 
-static_assert(min(I32_MIN, I32_MAX) == I32_MIN, "the signed extremes select exactly");
+static_assert(min(I32_MIN, I32_MAX) == I32_MIN,
+              "the signed extremes select exactly");
 static_assert(max(I32_MIN, I32_MAX) == I32_MAX);
 static_assert(min(I32_MAX, I32_MIN) == I32_MIN);
 static_assert(max(I32_MAX, I32_MIN) == I32_MAX);
 
-static_assert(min(-1'000'000, 1'000'000) == -1'000'000, "magnitude does not matter, the sign does");
+static_assert(min(-1'000'000, 1'000'000) == -1'000'000,
+              "magnitude does not matter, the sign does");
 static_assert(max(-1'000'000, 1'000'000) == 1'000'000);
 
-static_assert(min(u32{0}, U32_MAX) == u32{0}, "the unsigned extremes select without wrapping");
+static_assert(min(u32{0}, U32_MAX) == u32{0},
+              "the unsigned extremes select without wrapping");
 static_assert(max(u32{0}, U32_MAX) == U32_MAX);
 static_assert(min(U32_MAX, u32{0}) == u32{0});
 static_assert(max(U32_MAX, u32{0}) == U32_MAX);
@@ -152,17 +157,22 @@ static_assert(Q1616::from_raw(-1).raw() == -1, "from_raw is exact");
 static_assert(Q1616::from_int(1).value().raw() == 65'536);
 static_assert(Q1616::from_int(-1).value().raw() == -65'536);
 static_assert(Q1616::from_int(0).value().raw() == 0);
-static_assert(Q1616::from_int(32'767).value().raw() == 32'767 * 65'536, "the largest whole value");
-static_assert(Q1616::from_int(-32'768).value().raw() == I32_MIN, "the smallest");
+static_assert(Q1616::from_int(32'767).value().raw() == 32'767 * 65'536,
+              "the largest whole value");
+static_assert(Q1616::from_int(-32'768).value().raw() == I32_MIN,
+              "the smallest");
 static_assert(Q1616::from_int(32'768).has_value() == false, "one past the top");
-static_assert(Q1616::from_int(-32'769).has_value() == false, "one past the bottom");
+static_assert(Q1616::from_int(-32'769).has_value() == false,
+              "one past the bottom");
 
 static_assert(Q1616::from_raw(65'536).whole() == 1);
 static_assert(Q1616::from_raw(-65'536).whole() == -1);
-static_assert(Q1616::from_raw(16'384).whole() == 0, "the fractional part is not whole");
+static_assert(Q1616::from_raw(16'384).whole() == 0,
+              "the fractional part is not whole");
 static_assert(Q1616::from_raw(16'384).fraction() == 16'384);
 static_assert(Q1616::from_raw(-1).whole() == 0, "whole truncates toward zero");
-static_assert(Q1616::from_raw(-1).fraction() == -1, "the fraction keeps the sign");
+static_assert(Q1616::from_raw(-1).fraction() == -1,
+              "the fraction keeps the sign");
 static_assert(Q1616::from_raw(-65'537).whole() == -1);
 static_assert(Q1616::from_raw(-65'537).fraction() == -1);
 
@@ -170,38 +180,68 @@ static_assert(Q1616::from_raw(-65'537).fraction() == -1);
 // Q1616 arithmetic: exact where it can be, a Result where it cannot
 // ---------------------------------------------------------------------------
 
-static_assert(Q1616::from_int(2).value().checked_add(Q1616::from_int(3).value()).value().raw() ==
-              5 * 65'536);
-static_assert(Q1616::from_int(2).value().checked_sub(Q1616::from_int(3).value()).value().raw() ==
-              -65'536);
-static_assert(Q1616::from_raw(I32_MAX).checked_add(Q1616::from_raw(1)).has_value() == false,
-              "addition reports overflow");
-static_assert(Q1616::from_raw(I32_MIN).checked_sub(Q1616::from_raw(1)).has_value() == false,
-              "subtraction too");
+static_assert(Q1616::from_int(2)
+                  .value()
+                  .checked_add(Q1616::from_int(3).value())
+                  .value()
+                  .raw() == 5 * 65'536);
+static_assert(Q1616::from_int(2)
+                  .value()
+                  .checked_sub(Q1616::from_int(3).value())
+                  .value()
+                  .raw() == -65'536);
+static_assert(
+    Q1616::from_raw(I32_MAX).checked_add(Q1616::from_raw(1)).has_value() ==
+        false,
+    "addition reports overflow");
+static_assert(
+    Q1616::from_raw(I32_MIN).checked_sub(Q1616::from_raw(1)).has_value() ==
+        false,
+    "subtraction too");
 
-static_assert(Q1616::from_int(2).value().checked_mul(Q1616::from_int(3).value()).value().raw() ==
-                  6 * 65'536,
+static_assert(Q1616::from_int(2)
+                      .value()
+                      .checked_mul(Q1616::from_int(3).value())
+                      .value()
+                      .raw() == 6 * 65'536,
               "2 * 3 = 6");
-static_assert(Q1616::from_raw(98'304).checked_mul(Q1616::from_raw(163'840)).value().raw() ==
-                  245'760,
+static_assert(Q1616::from_raw(98'304)
+                      .checked_mul(Q1616::from_raw(163'840))
+                      .value()
+                      .raw() == 245'760,
               "1.5 * 2.5 = 3.75");
-static_assert(Q1616::from_raw(1).checked_mul(Q1616::from_raw(1)).value().raw() == 0,
-              "a product below one step truncates to zero");
-static_assert(Q1616::from_raw(-98'304).checked_mul(Q1616::from_raw(163'840)).value().raw() ==
-                  -245'760,
+static_assert(
+    Q1616::from_raw(1).checked_mul(Q1616::from_raw(1)).value().raw() == 0,
+    "a product below one step truncates to zero");
+static_assert(Q1616::from_raw(-98'304)
+                      .checked_mul(Q1616::from_raw(163'840))
+                      .value()
+                      .raw() == -245'760,
               "the sign is carried");
-static_assert(Q1616::from_raw(I32_MAX).checked_mul(Q1616::from_raw(I32_MAX)).has_value() == false,
+static_assert(Q1616::from_raw(I32_MAX)
+                      .checked_mul(Q1616::from_raw(I32_MAX))
+                      .has_value() == false,
               "a product with no room in i32 reports it");
 
-static_assert(Q1616::from_int(1).value().checked_div(Q1616::from_int(2).value()).value().raw() ==
-                  32'768,
+static_assert(Q1616::from_int(1)
+                      .value()
+                      .checked_div(Q1616::from_int(2).value())
+                      .value()
+                      .raw() == 32'768,
               "1 / 2 = 0.5");
-static_assert(Q1616::from_raw(32'768).checked_div(Q1616::from_raw(16'384)).value().raw() == 131'072,
+static_assert(Q1616::from_raw(32'768)
+                      .checked_div(Q1616::from_raw(16'384))
+                      .value()
+                      .raw() == 131'072,
               "0.5 / 0.25 = 2");
-static_assert(Q1616::from_raw(1).checked_div(Q1616::from_int(2).value()).value().raw() == 0,
-              "a quotient below one step truncates to zero");
-static_assert(Q1616::from_raw(I32_MAX).checked_div(Q1616::from_raw(1)).has_value() == false,
-              "a quotient with no room in i32 reports it");
+static_assert(
+    Q1616::from_raw(1).checked_div(Q1616::from_int(2).value()).value().raw() ==
+        0,
+    "a quotient below one step truncates to zero");
+static_assert(
+    Q1616::from_raw(I32_MAX).checked_div(Q1616::from_raw(1)).has_value() ==
+        false,
+    "a quotient with no room in i32 reports it");
 
 // ---------------------------------------------------------------------------
 // Q1616 comparisons
@@ -262,14 +302,16 @@ TEST_CASE("div_ceil and gcd agree with the boundary table on run-time values")
 TEST_CASE("fixed-point arithmetic on a run-time value")
 {
     using dreadstd::core::ArithmeticError;
-    auto const half{Q1616::from_int(1).value().checked_div(Q1616::from_int(2).value())};
+    auto const half{
+        Q1616::from_int(1).value().checked_div(Q1616::from_int(2).value())};
     REQUIRE(half.has_value());
 
     auto const quarter{half.value().checked_mul(half.value())};
     REQUIRE(quarter.has_value());
     CHECK(quarter.value().raw() == 16'384);
 
-    auto const overflowed{Q1616::from_raw(I32_MAX).checked_add(Q1616::from_raw(1))};
+    auto const overflowed{
+        Q1616::from_raw(I32_MAX).checked_add(Q1616::from_raw(1))};
     CHECK_FALSE(overflowed.has_value());
     CHECK(overflowed.error() == ArithmeticError::Overflow);
 }

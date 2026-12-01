@@ -8,8 +8,8 @@
 // compiler's refusal as the pass. Delete a guard and this file compiles; ctest
 // then fails.
 //
-// Exactly one `CASE_*` macro is defined per test run, so each guard is proven on
-// its own rather than the first one masking the rest.
+// Exactly one `CASE_*` macro is defined per test run, so each guard is proven
+// on its own rather than the first one masking the rest.
 
 #include <dreadstd/core/byte_cast.hpp>
 #include <dreadstd/core/span.hpp>

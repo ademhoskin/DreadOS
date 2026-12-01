@@ -7,8 +7,8 @@
 /// one real translation unit here or clangd and clang-tidy have no flags to
 /// read (`just cc` symlinks it to the repo root).
 
-#include <dreadstd/core/handle.hpp>
 #include <dreadstd/core/array.hpp>
+#include <dreadstd/core/handle.hpp>
 
 namespace
 {

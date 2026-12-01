@@ -2,9 +2,9 @@
 //
 // Written from the slice's agreed spec: `CACHE_LINE` is 64, `CacheLine<T>` is
 // `T` aligned to it, `Padded<T>` is `T` sized to it with `alignof` unchanged.
-// The layout claims are `static_assert`s because they are facts about types; the
-// runtime cases check the one thing a type cannot: where the objects actually
-// are.
+// The layout claims are `static_assert`s because they are facts about types;
+// the runtime cases check the one thing a type cannot: where the objects
+// actually are.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/layout.hpp>
@@ -77,23 +77,29 @@ constexpr auto round_up_to_line(usize bytes) noexcept -> usize
 // CACHE_LINE
 // ---------------------------------------------------------------------------
 
-static_assert(CACHE_LINE == 64,
-              "the line size is 64 on the x86-64 targets this library builds for");
+static_assert(
+    CACHE_LINE == 64,
+    "the line size is 64 on the x86-64 targets this library builds for");
 
 // ---------------------------------------------------------------------------
 // CacheLine: aligned to the line, so consecutive elements never share one
 // ---------------------------------------------------------------------------
 
-static_assert(alignof(CacheLine<u8>) == CACHE_LINE, "even a byte value is line-aligned");
+static_assert(alignof(CacheLine<u8>) == CACHE_LINE,
+              "even a byte value is line-aligned");
 static_assert(alignof(CacheLine<Small>) == CACHE_LINE,
               "the alignment is the wrapper's, not the value's");
-static_assert(alignof(CacheLine<u64>) == CACHE_LINE, "a value smaller than a line is raised to it");
+static_assert(alignof(CacheLine<u64>) == CACHE_LINE,
+              "a value smaller than a line is raised to it");
 static_assert(alignof(CacheLine<HundredBytes>) == CACHE_LINE,
               "a wider value keeps the line alignment");
 
-static_assert(sizeof(CacheLine<u8>) == CACHE_LINE, "a byte value costs a whole line");
-static_assert(sizeof(CacheLine<Small>) == CACHE_LINE, "a word value costs a whole line");
-static_assert(sizeof(CacheLine<u64>) == CACHE_LINE, "a double word still costs one line");
+static_assert(sizeof(CacheLine<u8>) == CACHE_LINE,
+              "a byte value costs a whole line");
+static_assert(sizeof(CacheLine<Small>) == CACHE_LINE,
+              "a word value costs a whole line");
+static_assert(sizeof(CacheLine<u64>) == CACHE_LINE,
+              "a double word still costs one line");
 static_assert(sizeof(CacheLine<OneLine>) == CACHE_LINE,
               "an exactly-line-sized value costs one line");
 static_assert(sizeof(CacheLine<LinePlusOne>) == 2 * CACHE_LINE,
@@ -101,16 +107,20 @@ static_assert(sizeof(CacheLine<LinePlusOne>) == 2 * CACHE_LINE,
 static_assert(sizeof(CacheLine<HundredBytes>) == 2 * CACHE_LINE,
               "a value wider than a line rounds up to whole lines");
 
-static_assert(sizeof(CacheLinePair) == 2 * CACHE_LINE,
-              "two consecutive elements are a line apart, so they never share one");
+static_assert(
+    sizeof(CacheLinePair) == 2 * CACHE_LINE,
+    "two consecutive elements are a line apart, so they never share one");
 static_assert(alignof(CacheLinePair) == CACHE_LINE,
               "and every instance of the pair starts on a line boundary");
 static_assert(offsetof(CacheLinePair, second) == CACHE_LINE,
               "the second element starts at byte 64");
 
-static_assert(std::is_standard_layout_v<CacheLine<u32>>, "the wrapper is a plain aggregate");
-static_assert(std::is_trivially_copyable_v<CacheLine<u32>>, "a cache-line copy is a byte copy");
-static_assert(std::is_trivially_destructible_v<CacheLine<u32>>, "no destructor work");
+static_assert(std::is_standard_layout_v<CacheLine<u32>>,
+              "the wrapper is a plain aggregate");
+static_assert(std::is_trivially_copyable_v<CacheLine<u32>>,
+              "a cache-line copy is a byte copy");
+static_assert(std::is_trivially_destructible_v<CacheLine<u32>>,
+              "no destructor work");
 
 // ---------------------------------------------------------------------------
 // Padded: sized to whole lines, alignof unchanged
@@ -118,30 +128,43 @@ static_assert(std::is_trivially_destructible_v<CacheLine<u32>>, "no destructor w
 
 static_assert(alignof(Padded<u8>) == alignof(u8),
               "padding does not raise a byte value's alignment");
-static_assert(alignof(Padded<Small>) == alignof(Small), "padding does not raise a word value's");
-static_assert(alignof(Padded<u64>) == alignof(u64), "padding does not raise a double word's");
-static_assert(alignof(Padded<HundredBytes>) == alignof(HundredBytes), "nor a wide value's");
+static_assert(alignof(Padded<Small>) == alignof(Small),
+              "padding does not raise a word value's");
+static_assert(alignof(Padded<u64>) == alignof(u64),
+              "padding does not raise a double word's");
+static_assert(alignof(Padded<HundredBytes>) == alignof(HundredBytes),
+              "nor a wide value's");
 
-static_assert(sizeof(Padded<u8>) == CACHE_LINE, "a byte value padded to a line");
-static_assert(sizeof(Padded<Small>) == CACHE_LINE, "a word value padded to a line");
-static_assert(sizeof(Padded<u64>) == CACHE_LINE, "a double word padded to a line");
-static_assert(sizeof(Padded<OneLine>) == CACHE_LINE, "an exactly-line-sized value gains nothing");
+static_assert(sizeof(Padded<u8>) == CACHE_LINE,
+              "a byte value padded to a line");
+static_assert(sizeof(Padded<Small>) == CACHE_LINE,
+              "a word value padded to a line");
+static_assert(sizeof(Padded<u64>) == CACHE_LINE,
+              "a double word padded to a line");
+static_assert(sizeof(Padded<OneLine>) == CACHE_LINE,
+              "an exactly-line-sized value gains nothing");
 static_assert(sizeof(Padded<LinePlusOne>) == 2 * CACHE_LINE,
               "one byte past a line rounds up to two");
 static_assert(sizeof(Padded<HundredBytes>) == 2 * CACHE_LINE,
               "a wide value rounds up to whole lines");
 
-static_assert(sizeof(PaddedPair) == 2 * CACHE_LINE, "consecutive elements are a line apart");
-static_assert(offsetof(PaddedPair, second) == CACHE_LINE, "the second element starts at byte 64");
-static_assert(alignof(PaddedPair) == alignof(u32), "the pair is only as aligned as its value");
+static_assert(sizeof(PaddedPair) == 2 * CACHE_LINE,
+              "consecutive elements are a line apart");
+static_assert(offsetof(PaddedPair, second) == CACHE_LINE,
+              "the second element starts at byte 64");
+static_assert(alignof(PaddedPair) == alignof(u32),
+              "the pair is only as aligned as its value");
 
-static_assert(std::is_trivially_copyable_v<Padded<u32>>, "a padded value is a byte copy");
-static_assert(std::is_trivially_destructible_v<Padded<u32>>, "no destructor work");
+static_assert(std::is_trivially_copyable_v<Padded<u32>>,
+              "a padded value is a byte copy");
+static_assert(std::is_trivially_destructible_v<Padded<u32>>,
+              "no destructor work");
 
 // The padding is the value's size rounded up, not a fixed amount.
 static_assert(sizeof(Padded<Small>) == round_up_to_line(sizeof(Small)),
               "the size matches a division-based round up");
-static_assert(sizeof(Padded<HundredBytes>) == round_up_to_line(sizeof(HundredBytes)),
+static_assert(sizeof(Padded<HundredBytes>) ==
+                  round_up_to_line(sizeof(HundredBytes)),
               "including a value wider than one line");
 
 // ---------------------------------------------------------------------------
@@ -169,7 +192,8 @@ TEST_CASE("CacheLine holds its value and aligns every element")
     CHECK(second - first == CACHE_LINE);
 }
 
-TEST_CASE("Padded holds its value, keeps the value's alignment, and spaces elements a line")
+TEST_CASE("Padded holds its value, keeps the value's alignment, and spaces "
+          "elements a line")
 {
     Padded<u32> value{.value = 7};
     CHECK(value.value == 7);

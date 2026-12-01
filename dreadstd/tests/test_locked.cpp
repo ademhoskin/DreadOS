@@ -1,12 +1,12 @@
-// Tests for dreadstd::sync::Locked<T> and Locked<T>::Guard -- a value reachable only
-// while its lock is held.
+// Tests for dreadstd::sync::Locked<T> and Locked<T>::Guard -- a value reachable
+// only while its lock is held.
 //
 // The compile-time half is the point of the type: `Locked` has no public way to
 // touch the value, and the guard is the only key. The single-threaded cases
 // cover ownership and try-lock; the concurrent case is a mutual-exclusion
 // detector, not a proof of the ordering. This translation unit is also the one
-// CMake compiles with -Wthread-safety, so the capability annotations on the type
-// are checked rather than asserted.
+// CMake compiles with -Wthread-safety, so the capability annotations on the
+// type are checked rather than asserted.
 
 #include <dreadstd/core/nums.hpp>
 #include <dreadstd/core/widths.hpp>
@@ -35,26 +35,33 @@ concept HasValue = requires(Locked<T>& locked) { locked.value(); };
 template<typename T>
 concept HasMember = requires(Locked<T>& locked) { locked.m_value; };
 
-static_assert(!Dereferenceable<u32>, "the value is not reachable without a guard");
+static_assert(!Dereferenceable<u32>,
+              "the value is not reachable without a guard");
 static_assert(!HasGet<u32>, "there is no raw accessor on Locked");
 static_assert(!HasValue<u32>, "no second spelling of the raw accessor");
 static_assert(!HasMember<u32>, "the value is private");
-static_assert(!std::is_copy_constructible_v<Locked<u32>>, "a copied lock protects two values");
+static_assert(!std::is_copy_constructible_v<Locked<u32>>,
+              "a copied lock protects two values");
 static_assert(!std::is_copy_assignable_v<Locked<u32>>, "same, on assignment");
-static_assert(!std::is_move_constructible_v<Locked<u32>>, "a move invalidates a live guard");
+static_assert(!std::is_move_constructible_v<Locked<u32>>,
+              "a move invalidates a live guard");
 static_assert(!std::is_move_assignable_v<Locked<u32>>, "same, on assignment");
-static_assert(std::is_default_constructible_v<Locked<u32>>, "a default value is a valid value");
-static_assert(!std::is_copy_constructible_v<Locked<u32>::Guard>, "two guards would unlock twice");
+static_assert(std::is_default_constructible_v<Locked<u32>>,
+              "a default value is a valid value");
+static_assert(!std::is_copy_constructible_v<Locked<u32>::Guard>,
+              "two guards would unlock twice");
 static_assert(!std::is_move_constructible_v<Locked<u32>::Guard>,
               "a moved-from guard would have to decide who unlocks");
-static_assert(noexcept(std::declval<Locked<u32>&>().lock()), "the fast path does not throw");
+static_assert(noexcept(std::declval<Locked<u32>&>().lock()),
+              "the fast path does not throw");
 }  // namespace
 
 TEST_CASE("a guard writes the value and releases it at scope exit")
 {
     Locked<u32> locked{41};
     {
-        // the thread-safety analysis does not track a capability through braced init
+        // the thread-safety analysis does not track a capability through braced
+        // init
         auto guard(locked.lock());
         REQUIRE(static_cast<bool>(guard));
         CHECK(*guard == 41);

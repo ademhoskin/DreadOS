@@ -1,13 +1,15 @@
-// Tests for dreadstd::txt::format_to, dreadstd::txt::printk and the Sink concept.
+// Tests for dreadstd::txt::format_to, dreadstd::txt::printk and the Sink
+// concept.
 //
 // Written from the header's contract, not from its implementation: the accepted
 // argument set, every integer width at both boundaries, the exact bytes a sink
-// receives, and the trailing newline `printk` adds. `format_to` is `constexpr`, so
-// the rendering table is `static_assert`s; the trapping halves of the contract -- an
-// unmatched brace, a placeholder with no value, a scratch buffer that would truncate
-// -- kill the process, so a forked child reports those from outside with the shared
-// death helper. A wrong format string is a run-time trap by design: the format string
-// is data and nothing here reads it in a constraint.
+// receives, and the trailing newline `printk` adds. `format_to` is `constexpr`,
+// so the rendering table is `static_assert`s; the trapping halves of the
+// contract -- an unmatched brace, a placeholder with no value, a scratch buffer
+// that would truncate
+// -- kill the process, so a forked child reports those from outside with the
+// shared death helper. A wrong format string is a run-time trap by design: the
+// format string is data and nothing here reads it in a constraint.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/byte_cast.hpp>
@@ -42,10 +44,11 @@ namespace
 {
 using dreadstd::core::Unit;
 
-/// A sink that keeps what it is given, so the tests can compare the exact bytes.
+/// A sink that keeps what it is given, so the tests can compare the exact
+/// bytes.
 ///
-/// Fixed storage and a length, like every container in the library: a test sink that
-/// allocated would not be testing this library's shape.
+/// Fixed storage and a length, like every container in the library: a test sink
+/// that allocated would not be testing this library's shape.
 struct Recorder
 {
     Array<char, 256> bytes{};
@@ -74,9 +77,10 @@ constexpr char LONG_TEXT[]{"012345678901234567890123456789"};
 
 /// Renders one argument through `{}` and compares the bytes with `expected`.
 ///
-/// One instantiation per argument type, which is what makes the width-and-sign table
-/// below a table rather than a copy-pasted block per type.
-template<typename T> constexpr auto renders_as(T value, StrView expected) -> bool
+/// One instantiation per argument type, which is what makes the width-and-sign
+/// table below a table rather than a copy-pasted block per type.
+template<typename T>
+constexpr auto renders_as(T value, StrView expected) -> bool
 {
     Recorder sink{};
     format_to(sink, "{}", value);
@@ -128,19 +132,27 @@ constexpr auto renders_a_literal_argument() -> bool
 constexpr auto null_sink_accepts_everything() -> bool
 {
     NullSink sink{};
-    format_to(sink, "{} {} {} {}", u64{1}, true, 'c', StrView{"text", usize{4}});
+    format_to(sink, "{} {} {} {}", u64{1}, true, 'c',
+              StrView{"text", usize{4}});
     printk(sink, "");
     return true;
 }
 
-static_assert(renders_a_whole_message(), "literal runs and substituted values, in order");
-static_assert(renders_adjacent_placeholders(), "there is no separator between placeholders");
-static_assert(renders_literal_text_only(), "a format string with no placeholder is its own output");
-static_assert(renders_an_empty_format(), "an empty format string writes no bytes at all");
+static_assert(renders_a_whole_message(),
+              "literal runs and substituted values, in order");
+static_assert(renders_adjacent_placeholders(),
+              "there is no separator between placeholders");
+static_assert(renders_literal_text_only(),
+              "a format string with no placeholder is its own output");
+static_assert(renders_an_empty_format(),
+              "an empty format string writes no bytes at all");
 static_assert(renders_a_literal_argument(),
-              "a literal value is viewed through its array bound, with its terminator dropped");
-static_assert(printk_ends_the_line(), "@post of printk: one newline after the formatted line");
-static_assert(null_sink_accepts_everything(), "NullSink is a Sink, whatever the arguments");
+              "a literal value is viewed through its array bound, with its "
+              "terminator dropped");
+static_assert(printk_ends_the_line(),
+              "@post of printk: one newline after the formatted line");
+static_assert(null_sink_accepts_everything(),
+              "NullSink is a Sink, whatever the arguments");
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -151,22 +163,36 @@ static_assert(Sink<Recorder>, "a type with write(StrView) is a sink");
 static_assert(Sink<NullSink>, "a sink that discards is still a sink");
 static_assert(!Sink<int>, "a type with no write is not a sink");
 
-static_assert(Formattable<u8> && Formattable<u16> && Formattable<u32> && Formattable<u64>);
-static_assert(Formattable<i8> && Formattable<i16> && Formattable<i32> && Formattable<i64>);
+static_assert(Formattable<u8> &&
+              Formattable<u16> &&
+              Formattable<u32> &&
+              Formattable<u64>);
+static_assert(Formattable<i8> &&
+              Formattable<i16> &&
+              Formattable<i32> &&
+              Formattable<i64>);
 static_assert(Formattable<bool> && Formattable<char> && Formattable<StrView>);
-static_assert(Formattable<int*> && Formattable<void const*>, "pointers render as hex addresses");
+static_assert(Formattable<int*> && Formattable<void const*>,
+              "pointers render as hex addresses");
 
-// The refusals are the type's definition as much as the acceptances. A pointer converts to
-// `bool` and a `double` converts to both `char` and `bool`, so these two lines are the reason
-// `detail::append`'s scalar overloads are constrained on the exact type: an unconstrained
-// `bool` parameter would accept every pointer and render it `true`.
-static_assert(Formattable<char const[5]>, "a string literal is measured by its array bound");
-static_assert(!Formattable<char const*>, "a C string states no length, so it is refused");
-static_assert(!Formattable<char*>, "and a writable C string is the same refusal");
-static_assert(!Formattable<String<8>>, "pass string.view(); no hidden conversion");
-static_assert(!Formattable<double>, "no FPU: -mgeneral-regs-only would reject the code");
+// The refusals are the type's definition as much as the acceptances. A pointer
+// converts to `bool` and a `double` converts to both `char` and `bool`, so
+// these two lines are the reason `detail::append`'s scalar overloads are
+// constrained on the exact type: an unconstrained `bool` parameter would accept
+// every pointer and render it `true`.
+static_assert(Formattable<char const[5]>,
+              "a string literal is measured by its array bound");
+static_assert(!Formattable<char const*>,
+              "a C string states no length, so it is refused");
+static_assert(!Formattable<char*>,
+              "and a writable C string is the same refusal");
+static_assert(!Formattable<String<8>>,
+              "pass string.view(); no hidden conversion");
+static_assert(!Formattable<double>,
+              "no FPU: -mgeneral-regs-only would reject the code");
 static_assert(!Formattable<void>);
-static_assert(Formattable<usize*>, "a pointer is a pointer, whatever it points at");
+static_assert(Formattable<usize*>,
+              "a pointer is a pointer, whatever it points at");
 
 // ---------------------------------------------------------------------------
 // Every width, both signs, at the boundaries
@@ -177,7 +203,8 @@ static_assert(renders_as(u8{255}, StrView{"255", usize{3}}));
 static_assert(renders_as(u16{0}, StrView{"0", usize{1}}));
 static_assert(renders_as(u16{65'535}, StrView{"65535", usize{5}}));
 static_assert(renders_as(u32{0}, StrView{"0", usize{1}}));
-static_assert(renders_as(u32{4'294'967'295u}, StrView{"4294967295", usize{10}}));
+static_assert(renders_as(u32{4'294'967'295u},
+                         StrView{"4294967295", usize{10}}));
 static_assert(renders_as(u64{0}, StrView{"0", usize{1}}));
 static_assert(renders_as(u64{18'446'744'073'709'551'615ull},
                          StrView{"18446744073709551615", usize{20}}),
@@ -187,7 +214,8 @@ static_assert(renders_as(i8{-128}, StrView{"-128", usize{4}}));
 static_assert(renders_as(i8{127}, StrView{"127", usize{3}}));
 static_assert(renders_as(i16{-32'768}, StrView{"-32768", usize{6}}));
 static_assert(renders_as(i16{32'767}, StrView{"32767", usize{5}}));
-static_assert(renders_as(i32{-2'147'483'647 - 1}, StrView{"-2147483648", usize{11}}));
+static_assert(renders_as(i32{-2'147'483'647 - 1},
+                         StrView{"-2147483648", usize{11}}));
 static_assert(renders_as(i32{2'147'483'647}, StrView{"2147483647", usize{10}}));
 static_assert(renders_as(i64{-9'223'372'036'854'775'807ll - 1},
                          StrView{"-9223372036854775808", usize{20}}),
@@ -201,17 +229,21 @@ static_assert(renders_as(i64{9'223'372'036'854'775'807ll},
 
 static_assert(renders_as(true, StrView{"true", usize{4}}));
 static_assert(renders_as(false, StrView{"false", usize{5}}));
-static_assert(renders_as('a', StrView{"a", usize{1}}), "a char is one byte, not a number");
+static_assert(renders_as('a', StrView{"a", usize{1}}),
+              "a char is one byte, not a number");
 static_assert(renders_as(static_cast<char>('\0'), StrView{"\0", usize{1}}),
               "including a NUL, written as one byte");
 
-static_assert(renders_as(StrView{"as is", usize{5}}, StrView{"as is", usize{5}}));
-static_assert(renders_as(StrView{}, StrView{}), "an empty argument writes nothing");
+static_assert(renders_as(StrView{"as is", usize{5}},
+                         StrView{"as is", usize{5}}));
+static_assert(renders_as(StrView{}, StrView{}),
+              "an empty argument writes nothing");
 static_assert(renders_as(StrView{"\0", usize{1}}, StrView{"\0", usize{1}}),
               "the bytes of an argument are not reinterpreted as text");
 
 // ---------------------------------------------------------------------------
-// The runtime half: the sink interface, pointers, and a format built at run time
+// The runtime half: the sink interface, pointers, and a format built at run
+// time
 // ---------------------------------------------------------------------------
 
 TEST_CASE("a pointer renders as lowercase hex behind 0x")
@@ -300,8 +332,8 @@ TEST_CASE("more values than placeholders traps")
 
 TEST_CASE("a format string built at run time takes the same trap")
 {
-    // The braces above are reached through one scan of the bytes; this case says the scan
-    // is not special-cased for a string the compiler can see.
+    // The braces above are reached through one scan of the bytes; this case
+    // says the scan is not special-cased for a string the compiler can see.
     StrView const format{"{} {", usize{4}};
 
     CHECK(dreadstd_test::dies_by_signal(
@@ -317,8 +349,8 @@ TEST_CASE("a view longer than the scratch buffer traps in append")
     using dreadstd::txt::detail::append;
     using dreadstd::txt::detail::ARGUMENT_BUFFER_SIZE;
     // `format_to` writes a view straight to the sink and so never reaches this
-    // precondition; it is tested because a scratch buffer that truncated silently is
-    // exactly what the precondition exists to refuse.
+    // precondition; it is tested because a scratch buffer that truncated
+    // silently is exactly what the precondition exists to refuse.
     CHECK(dreadstd_test::dies_by_signal(
         []() -> void
         {
@@ -358,8 +390,8 @@ TEST_CASE("braces written back to back are two placeholders, not one")
 
 // ---------------------------------------------------------------------------
 // The arithmetic boundaries: zero and the most negative integer, a view that
-// exactly fills the scratch buffer, a copy at a non-zero offset, a pointer whose
-// low nibble is ten, and a format string whose last byte is a brace.
+// exactly fills the scratch buffer, a copy at a non-zero offset, a pointer
+// whose low nibble is ten, and a format string whose last byte is a brace.
 // ---------------------------------------------------------------------------
 
 namespace
@@ -380,13 +412,16 @@ constexpr auto append_accepts_an_exact_fit() -> bool
         byte = 'x';
     }
     char length{0};
-    fmt_detail::append(buffer, length, StrView{source.data(), static_cast<usize>(sizeof(source))});
+    fmt_detail::append(
+        buffer, length,
+        StrView{source.data(), static_cast<usize>(sizeof(source))});
     return static_cast<usize>(length) == sizeof(source) &&
            buffer[0] == 'x' &&
            buffer[fmt_detail::ARGUMENT_BUFFER_SIZE - 1] == 'x';
 }
-static_assert(append_accepts_an_exact_fit(),
-              "a view that exactly fills the remaining space is not a violation");
+static_assert(
+    append_accepts_an_exact_fit(),
+    "a view that exactly fills the remaining space is not a violation");
 
 constexpr auto append_copies_exactly_the_view() -> bool
 {
@@ -404,8 +439,9 @@ constexpr auto append_copies_exactly_the_view() -> bool
            buffer[3] == 'x' &&
            static_cast<usize>(length) == 3;
 }
-static_assert(append_copies_exactly_the_view(),
-              "the copy loop stops before the byte at size(), and advances by size()");
+static_assert(
+    append_copies_exactly_the_view(),
+    "the copy loop stops before the byte at size(), and advances by size()");
 
 constexpr auto append_at_an_offset_keeps_the_prefix() -> bool
 {
@@ -420,7 +456,8 @@ constexpr auto append_at_an_offset_keeps_the_prefix() -> bool
            static_cast<usize>(length) == 13;
 }
 static_assert(append_at_an_offset_keeps_the_prefix(),
-              "an offset copy writes position + i, and the new length is position + size");
+              "an offset copy writes position + i, and the new length is "
+              "position + size");
 
 constexpr auto format_scans_only_the_view() -> bool
 {
@@ -429,8 +466,9 @@ constexpr auto format_scans_only_the_view() -> bool
     format_to(sink, StrView{bytes.data(), usize{0}});
     return sink.text().empty() && sink.writes == 0;
 }
-static_assert(format_scans_only_the_view(),
-              "the scan stops at size(), even when the byte after it is a brace");
+static_assert(
+    format_scans_only_the_view(),
+    "the scan stops at size(), even when the byte after it is a brace");
 
 constexpr auto format_substitutes_one_placeholder() -> bool
 {
@@ -439,7 +477,8 @@ constexpr auto format_substitutes_one_placeholder() -> bool
     return sink.text() == StrView{"1", usize{1}} && sink.writes == 1;
 }
 static_assert(format_substitutes_one_placeholder(),
-              "a placeholder and no literal text is one write, not an empty one either side");
+              "a placeholder and no literal text is one write, not an empty "
+              "one either side");
 
 constexpr auto format_writes_the_exact_trailing_literal() -> bool
 {
@@ -449,7 +488,8 @@ constexpr auto format_writes_the_exact_trailing_literal() -> bool
     return sink.text() == StrView{"a1b", usize{3}};
 }
 static_assert(format_writes_the_exact_trailing_literal(),
-              "the trailing literal is size() - literal_start bytes, not size() + literal_start");
+              "the trailing literal is size() - literal_start bytes, not "
+              "size() + literal_start");
 }  // namespace
 
 TEST_CASE("the format arithmetic boundaries execute at run time too")
@@ -482,7 +522,8 @@ TEST_CASE("a pointer whose low nibble is ten renders the letter a")
     CHECK(eleven.text() == StrView{"0xb", usize{3}});
 }
 
-TEST_CASE("an open brace at the end of the view traps even when the next byte is a brace")
+TEST_CASE("an open brace at the end of the view traps even when the next byte "
+          "is a brace")
 {
     Array<char, 2> const bytes{'{', '}'};
     StrView const format{bytes.data(), usize{1}};
@@ -518,7 +559,8 @@ TEST_CASE("a view does not fit after a prefix traps in append")
         [count]() -> void
         {
             PaddedBuffer storage{};
-            char length{static_cast<char>(count(fmt_detail::ARGUMENT_BUFFER_SIZE - 4))};
+            char length{
+                static_cast<char>(count(fmt_detail::ARGUMENT_BUFFER_SIZE - 4))};
             append(storage.buffer, length, StrView{"12345", count(5)});
         }));
 }

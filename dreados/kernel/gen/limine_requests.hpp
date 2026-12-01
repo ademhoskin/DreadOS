@@ -7,7 +7,8 @@
 
 extern "C"
 {
-    /// The boot-failure trap a required-missing accessor calls; the kernel defines it.
+    /// The boot-failure trap a required-missing accessor calls; the kernel
+    /// defines it.
     [[noreturn]] void boot_failed();
 } // extern "C"
 

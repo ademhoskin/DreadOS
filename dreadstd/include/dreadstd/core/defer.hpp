@@ -4,8 +4,8 @@
 /// @brief Run a callable when the scope exits.
 ///
 /// `defer(action)` builds a `ScopeExit` that owns `action` inline and runs it
-/// exactly once: on destruction, or earlier through `release()`. Exactly-once is
-/// structural — the type is move-only, so a moved-from guard is inactive. No
+/// exactly once: on destruction, or earlier through `release()`. Exactly-once
+/// is structural — the type is move-only, so a moved-from guard is inactive. No
 /// allocation and no type erasure, because the callable type is a template
 /// parameter. The callable must be `noexcept` and nothrow-move-constructible,
 /// since a guard runs from a destructor and this library has no exception path.
@@ -65,10 +65,12 @@ public:
     /// @param callable the action to run at scope exit, moved or copied in
     /// @post the guard is active and owns the action
     template<typename G>
-        requires is_same_v<remove_cv_t<remove_reference_t<G>>, F> && requires(G&& source) {
-            { F(static_cast<G&&>(source)) } noexcept;
-        }
-    explicit constexpr ScopeExit(G&& callable) noexcept : m_callable{forward<G>(callable)}
+        requires is_same_v<remove_cv_t<remove_reference_t<G>>, F> &&
+                 requires(G&& source) {
+                     { F(static_cast<G&&>(source)) } noexcept;
+                 }
+    explicit constexpr ScopeExit(G&& callable) noexcept
+        : m_callable{forward<G>(callable)}
     {
     }
 
@@ -77,7 +79,8 @@ public:
     /// @param other the guard to move from
     /// @post `other` is inactive and its destructor runs nothing
     constexpr ScopeExit(ScopeExit&& other) noexcept
-        : m_callable{move(other.m_callable)}, m_active{exchange(other.m_active, false)}
+        : m_callable{move(other.m_callable)},
+          m_active{exchange(other.m_active, false)}
     {
     }
 

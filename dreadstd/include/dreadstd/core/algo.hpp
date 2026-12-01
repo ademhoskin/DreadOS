@@ -3,24 +3,27 @@
 /// @file algo.hpp
 /// @brief Ordering and search over `Span`: `sort`, `lower_bound`, `find`.
 ///
-/// `sort` is an in-place introsort: median-of-three partitioning, insertion sort
-/// for short ranges, and a heapsort fallback when the depth budget runs out, so
-/// the worst case is O(n log n) comparisons and O(log n) stack. `lower_bound`
-/// returns the insertion point in an ordered range in O(log n) comparisons;
-/// `find` returns `Result<usize, SearchError>` over an unordered range in O(n).
-/// All are `constexpr` and none allocates.
+/// `sort` is an in-place introsort: median-of-three partitioning, insertion
+/// sort for short ranges, and a heapsort fallback when the depth budget runs
+/// out, so the worst case is O(n log n) comparisons and O(log n) stack.
+/// `lower_bound` returns the insertion point in an ordered range in O(log n)
+/// comparisons; `find` returns `Result<usize, SearchError>` over an unordered
+/// range in O(n). All are `constexpr` and none allocates.
 ///
-/// @unc Ordering is `operator<` on the element type and nothing else: `sort` does not check that
-/// `<` is a strict weak ordering, and a comparator that is not one makes the result arbitrary
-/// rather than wrong in a detectable way. `sort` reorders in place, so it invalidates any stored
-/// pointer or index into the range, and it needs an element type that is move-assignable --
-/// `Span<T const>` is refused by the concept, not trapped. Nothing here is synchronized: a
-/// concurrent reader of a range being sorted sees a half-partitioned array, and no primitive in
-/// this header states a threading model, so an externally synchronized caller is the only correct
-/// one. `lower_bound` on a range that is not ordered returns a meaningless index and does not
-/// report it. `find` compares with `==` only, so it finds the first element equal to the value and
-/// no near match, and it reads every element up to the match -- a range of elements whose `==` has
-/// side effects is outside what this header promises.
+/// @unc Ordering is `operator<` on the element type and nothing else: `sort`
+/// does not check that
+/// `<` is a strict weak ordering, and a comparator that is not one makes the
+/// result arbitrary rather than wrong in a detectable way. `sort` reorders in
+/// place, so it invalidates any stored pointer or index into the range, and it
+/// needs an element type that is move-assignable -- `Span<T const>` is refused
+/// by the concept, not trapped. Nothing here is synchronized: a concurrent
+/// reader of a range being sorted sees a half-partitioned array, and no
+/// primitive in this header states a threading model, so an externally
+/// synchronized caller is the only correct one. `lower_bound` on a range that
+/// is not ordered returns a meaningless index and does not report it. `find`
+/// compares with `==` only, so it finds the first element equal to the value
+/// and no near match, and it reads every element up to the match -- a range of
+/// elements whose `==` has side effects is outside what this header promises.
 
 #include <dreadstd/core/detail/utility.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -37,19 +40,22 @@ using dreadstd::core::detail::swap;
 ///
 /// @tparam T the candidate type
 template<typename T>
-concept Ordered = requires(T const& lhs, T const& rhs) { static_cast<bool>(lhs < rhs); };
+concept Ordered =
+    requires(T const& lhs, T const& rhs) { static_cast<bool>(lhs < rhs); };
 
 /// An element type a search can compare for equality.
 ///
 /// @tparam T the candidate type
 template<typename T>
-concept Equatable = requires(T const& lhs, T const& rhs) { static_cast<bool>(lhs == rhs); };
+concept Equatable =
+    requires(T const& lhs, T const& rhs) { static_cast<bool>(lhs == rhs); };
 
 /// An element type `sort` can reorder in place.
 ///
-/// The move-assignment requirement is what refuses a `Span<T const>`: sorting through a const view
-/// would write through storage the caller promised not to write, so it is a constraint failure at
-/// the call rather than an error inside the partition.
+/// The move-assignment requirement is what refuses a `Span<T const>`: sorting
+/// through a const view would write through storage the caller promised not to
+/// write, so it is a constraint failure at the call rather than an error inside
+/// the partition.
 ///
 /// @tparam T the candidate type
 template<typename T>
@@ -65,21 +71,24 @@ namespace detail
 {
 /// Ranges at or below this length are finished by insertion sort.
 ///
-/// Below this many elements the partition's bookkeeping costs more than the shifts it replaces,
-/// and the depth the recursion never reaches is the depth this saves.
+/// Below this many elements the partition's bookkeeping costs more than the
+/// shifts it replaces, and the depth the recursion never reaches is the depth
+/// this saves.
 inline constexpr usize INSERTION_SORT_THRESHOLD{16};
 
 /// Sorts `range` by shifting each element left past the larger ones.
 ///
 /// @tparam T the element type
 /// @param range the elements to sort
-/// @note O(n^2) comparisons in the worst case and the right loop for a short range: already
-/// ordered input costs one comparison per element.
-template<typename T> constexpr auto insertion_sort(Span<T> range) noexcept -> Unit
+/// @note O(n^2) comparisons in the worst case and the right loop for a short
+/// range: already ordered input costs one comparison per element.
+template<typename T>
+constexpr auto insertion_sort(Span<T> range) noexcept -> Unit
 {
     for (usize current{1}; current < range.size(); ++current)
     {
-        for (usize hole{current}; hole > 0 && range[hole] < range[hole - 1]; --hole)
+        for (usize hole{current}; hole > 0 && range[hole] < range[hole - 1];
+             --hole)
         {
             swap(range[hole], range[hole - 1]);
         }
@@ -94,7 +103,8 @@ template<typename T> constexpr auto insertion_sort(Span<T> range) noexcept -> Un
 /// @param root the index to sift down, below `count`
 /// @param count the number of elements in the heap
 template<typename T>
-constexpr auto sift_down(Span<T> range, usize root, usize count) noexcept -> Unit
+constexpr auto sift_down(Span<T> range, usize root, usize count) noexcept
+    -> Unit
 {
     usize current{root};
     while (true)
@@ -121,9 +131,10 @@ constexpr auto sift_down(Span<T> range, usize root, usize count) noexcept -> Uni
 ///
 /// @tparam T the element type
 /// @param range the elements to sort
-/// @note O(n log n) comparisons and O(1) extra space, in every case. This is the introsort
-/// fallback: it is slower than a partition when the pivot is good and never quadratic when it is
-/// not, which is the property the depth budget buys.
+/// @note O(n log n) comparisons and O(1) extra space, in every case. This is
+/// the introsort fallback: it is slower than a partition when the pivot is good
+/// and never quadratic when it is not, which is the property the depth budget
+/// buys.
 template<typename T> constexpr auto heap_sort(Span<T> range) noexcept -> Unit
 {
     usize const count{range.size()};
@@ -143,11 +154,13 @@ template<typename T> constexpr auto heap_sort(Span<T> range) noexcept -> Unit
 ///
 /// @tparam T the element type
 /// @param range the elements to partition; at least three are required
-/// @return the pivot's final position; every element before it is less than every element after it
-/// @note The pivot is the median of the first, middle and last elements, which is what keeps an
-/// already ordered or reverse ordered range split near the middle instead of at an end. An
-/// all-equal range has no such median -- every candidate compares equal -- and splits one element
-/// off per level, which is the case the depth budget exists for.
+/// @return the pivot's final position; every element before it is less than
+/// every element after it
+/// @note The pivot is the median of the first, middle and last elements, which
+/// is what keeps an already ordered or reverse ordered range split near the
+/// middle instead of at an end. An all-equal range has no such median -- every
+/// candidate compares equal -- and splits one element off per level, which is
+/// the case the depth budget exists for.
 template<typename T> constexpr auto partition(Span<T> range) noexcept -> usize
 {
     usize const last{range.size()};
@@ -183,9 +196,9 @@ template<typename T> constexpr auto partition(Span<T> range) noexcept -> usize
 ///
 /// @param count the number of elements
 /// @return the depth budget for a partition of `count` elements
-/// @note Twice, because a median-of-three pivot leaves a small constant of unbalanced splits
-/// (a 3:1 split costs two levels for one bit) and one per level would trip the fallback on input a
-/// quicksort handles in O(n log n).
+/// @note Twice, because a median-of-three pivot leaves a small constant of
+/// unbalanced splits (a 3:1 split costs two levels for one bit) and one per
+/// level would trip the fallback on input a quicksort handles in O(n log n).
 [[nodiscard]] constexpr auto sort_depth(usize count) noexcept -> usize
 {
     usize depth{0};
@@ -196,15 +209,17 @@ template<typename T> constexpr auto partition(Span<T> range) noexcept -> usize
     return depth * 2;
 }
 
-/// The introsort: insertion sort for short ranges, partitions while the budget lasts, heapsort
-/// when it runs out.
+/// The introsort: insertion sort for short ranges, partitions while the budget
+/// lasts, heapsort when it runs out.
 ///
 /// @tparam T the element type
 /// @param range the elements to sort
 /// @param depth the remaining partition budget
-/// @note Recurses into the smaller partition and loops over the larger, so the stack depth is
-/// O(log n) and the budget is O(2 log2 n) partitions on any path.
-template<typename T> constexpr auto intro_sort(Span<T> range, usize depth) noexcept -> Unit
+/// @note Recurses into the smaller partition and loops over the larger, so the
+/// stack depth is O(log n) and the budget is O(2 log2 n) partitions on any
+/// path.
+template<typename T>
+constexpr auto intro_sort(Span<T> range, usize depth) noexcept -> Unit
 {
     while (true)
     {
@@ -242,11 +257,12 @@ template<typename T> constexpr auto intro_sort(Span<T> range, usize depth) noexc
 ///
 /// @tparam T the element type; move-assignable and ordered by `<`
 /// @param view the range to sort, empty or one element costs nothing
-/// @note O(n log n) comparisons and swaps in the worst case, O(1) extra space, O(log n) stack. An
-/// already ordered, reverse ordered or all-equal range is a case of that bound, not an exception to
-/// it: the last two are what the median-of-three pivot and the heapsort fallback are for.
-/// @note Not a stable sort: equal elements come out in any order, because nothing here carries the
-/// position they arrived in.
+/// @note O(n log n) comparisons and swaps in the worst case, O(1) extra space,
+/// O(log n) stack. An already ordered, reverse ordered or all-equal range is a
+/// case of that bound, not an exception to it: the last two are what the
+/// median-of-three pivot and the heapsort fallback are for.
+/// @note Not a stable sort: equal elements come out in any order, because
+/// nothing here carries the position they arrived in.
 template<Sortable T> constexpr auto sort(Span<T> view) noexcept -> Unit
 {
     if (view.size() < 2)
@@ -256,18 +272,22 @@ template<Sortable T> constexpr auto sort(Span<T> view) noexcept -> Unit
     return detail::intro_sort(view, detail::sort_depth(view.size()));
 }
 
-/// Finds the first position in an ordered range whose element is not less than `value`.
+/// Finds the first position in an ordered range whose element is not less than
+/// `value`.
 ///
 /// @tparam T the element type; ordered by `<`
 /// @param view the range, ordered ascending by `<`
 /// @param value the value whose position is asked for
-/// @return the index of the first element for which `!(element < value)`, so `view.size()` when
-/// every element is less than `value`
-/// @note O(log n) comparisons. The answer is a position, not a hit: an absent value reports where
-/// it would have been inserted, which is why there is no error arm.
-/// @pre `view` is ordered by `<`; an unordered range yields a meaningless index, not a trap.
+/// @return the index of the first element for which `!(element < value)`, so
+/// `view.size()` when every element is less than `value`
+/// @note O(log n) comparisons. The answer is a position, not a hit: an absent
+/// value reports where it would have been inserted, which is why there is no
+/// error arm.
+/// @pre `view` is ordered by `<`; an unordered range yields a meaningless
+/// index, not a trap.
 template<Ordered T>
-[[nodiscard]] constexpr auto lower_bound(Span<T const> view, T const& value) noexcept -> usize
+[[nodiscard]] constexpr auto lower_bound(Span<T const> view,
+                                         T const& value) noexcept -> usize
 {
     usize first{0};
     usize count{view.size()};
@@ -294,9 +314,10 @@ template<Ordered T>
 /// @param view the range, in any order
 /// @param value the value to look for
 /// @return the index of the first matching element, or `SearchError::NotFound`
-/// @note O(n) comparisons in the worst case, and it stops at the match. `Result<usize,
-/// SearchError>` is two words where a sentinel index would be one; the second word is spent so that
-/// "absent" cannot be mistaken for an index.
+/// @note O(n) comparisons in the worst case, and it stops at the match.
+/// `Result<usize, SearchError>` is two words where a sentinel index would be
+/// one; the second word is spent so that "absent" cannot be mistaken for an
+/// index.
 template<Equatable T>
 [[nodiscard]] constexpr auto find(Span<T const> view, T const& value) noexcept
     -> Result<usize, SearchError>

@@ -3,20 +3,22 @@
 /// @file once.hpp
 /// @brief Run a callable exactly once, with no allocation and no sleeping lock.
 ///
-/// Double-checked initialisation over an `Atomic<u8>`: the first caller moves the state
-/// `uninit -> running` with one compare-exchange, runs its callable, and publishes `done` with a
-/// release store; later callers observe `done` and return, and a caller that arrives while the
-/// winner runs spins until it finishes and sees everything the winner wrote. The callable must be
-/// `noexcept`, or a throwing one would leave the state `running` with no owner. No allocation, no
-/// lock, no call except the callable; a winner may run in interrupt context, but a loser spins,
-/// so it must not be the only progress path on a core whose winner it interrupted.
+/// Double-checked initialisation over an `Atomic<u8>`: the first caller moves
+/// the state `uninit -> running` with one compare-exchange, runs its callable,
+/// and publishes `done` with a release store; later callers observe `done` and
+/// return, and a caller that arrives while the winner runs spins until it
+/// finishes and sees everything the winner wrote. The callable must be
+/// `noexcept`, or a throwing one would leave the state `running` with no owner.
+/// No allocation, no lock, no call except the callable; a winner may run in
+/// interrupt context, but a loser spins, so it must not be the only progress
+/// path on a core whose winner it interrupted.
 ///
 /// @unc Re-entrance is not detected: a callable that calls `call_once` on
 /// the same object, directly or through another thread, spins forever because
 /// the state is already `running`. The callable is constrained to `noexcept`
-/// but not to be side-effect-free or idempotent, and if it traps the state stays
-/// `running` with no thread left to finish it. Nothing verifies that the once
-/// object outlives the callable's captures, and no reset/restart exists: a
+/// but not to be side-effect-free or idempotent, and if it traps the state
+/// stays `running` with no thread left to finish it. Nothing verifies that the
+/// once object outlives the callable's captures, and no reset/restart exists: a
 /// callable that needs to run again needs a different object. Exactly-one is
 /// tested by ThreadSanitizer in `tests/tsan_sync.cpp`, not proved here, because
 /// a wrong state machine can still pass a single-threaded test.
@@ -76,7 +78,8 @@ public:
         if (state == k_uninit)
         {
             u8 expected{k_uninit};
-            if (m_state.compare_exchange(expected, k_running, Order::AcqRel, Order::Acquire))
+            if (m_state.compare_exchange(expected, k_running, Order::AcqRel,
+                                         Order::Acquire))
             {
                 forward<F>(callable)();
                 m_state.store(k_done, Order::Release);

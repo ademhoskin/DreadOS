@@ -1,16 +1,16 @@
-// Tests for dreadstd::core::byte_cast -- an object as its bytes, and a value's bits as
-// another type.
+// Tests for dreadstd::core::byte_cast -- an object as its bytes, and a value's
+// bits as another type.
 //
-// Written from the header's contract, not from its implementation: each case is a
-// sentence from the @file block or a member's @note turned into an assertion. The
-// compile-time half asks what the overload set accepts; the runtime half exists
-// because `as_byte_span` cannot be constant-evaluated at all -- a `reinterpret_cast`
-// is not permitted in a constant expression -- so the aliasing claim has no
-// compile-time form.
+// Written from the header's contract, not from its implementation: each case is
+// a sentence from the @file block or a member's @note turned into an assertion.
+// The compile-time half asks what the overload set accepts; the runtime half
+// exists because `as_byte_span` cannot be constant-evaluated at all -- a
+// `reinterpret_cast` is not permitted in a constant expression -- so the
+// aliasing claim has no compile-time form.
 //
-// The refusals are asked through concepts: a concept proves the overload set does
-// not accept an expression, which is the strongest statement a passing test can
-// make about code that must not compile.
+// The refusals are asked through concepts: a concept proves the overload set
+// does not accept an expression, which is the strongest statement a passing
+// test can make about code that must not compile.
 
 #include <dreadstd/core/array.hpp>
 #include <dreadstd/core/byte_cast.hpp>
@@ -46,7 +46,8 @@ struct Word
     u32 value;
 };
 
-/// A byte array of the same size as `Word`, so the two sides of a `bit_cast` match.
+/// A byte array of the same size as `Word`, so the two sides of a `bit_cast`
+/// match.
 struct Quad
 {
     Array<u8, 4> bytes{};
@@ -63,9 +64,9 @@ struct WithCopy
     u32 value;
 };
 
-/// So is a user-provided destructor. The body writes a member on purpose: an empty
-/// one would be `= default`, which is trivial again and would be trivially
-/// copyable, making the case below vacuous.
+/// So is a user-provided destructor. The body writes a member on purpose: an
+/// empty one would be `= default`, which is trivial again and would be
+/// trivially copyable, making the case below vacuous.
 struct WithDtor
 {
     ~WithDtor()
@@ -95,19 +96,26 @@ concept BitCasts = requires(From const& source) { bit_cast<To>(source); };
 static_assert(ByteViewable<u8>);
 static_assert(ByteViewable<u32>);
 static_assert(ByteViewable<u64>);
-static_assert(ByteViewable<Word>, "an aggregate of plain members is trivially copyable");
+static_assert(ByteViewable<Word>,
+              "an aggregate of plain members is trivially copyable");
 static_assert(ByteViewable<Quad>);
 static_assert(ByteViewable<u32*>, "a pointer is trivially copyable too");
-static_assert(ByteViewable<u8[4]>, "so is an array of a trivially copyable type");
+static_assert(ByteViewable<u8[4]>,
+              "so is an array of a trivially copyable type");
 
-// cv-qualified types are refused by the constraint, not by an error at the cast.
-static_assert(!ByteViewable<u32 const>, "a const object cannot be viewed as writable");
-static_assert(!ByteViewable<u32 volatile>, "and volatile cannot survive the cast to u8");
+// cv-qualified types are refused by the constraint, not by an error at the
+// cast.
+static_assert(!ByteViewable<u32 const>,
+              "a const object cannot be viewed as writable");
+static_assert(!ByteViewable<u32 volatile>,
+              "and volatile cannot survive the cast to u8");
 static_assert(!ByteViewable<u32 const volatile>);
 
 // Types whose object representation is not just their value.
-static_assert(!ByteViewable<WithCopy>, "a copy that is not trivial is work a byte view would skip");
-static_assert(!ByteViewable<WithDtor>, "a destructor is work a byte view would skip");
+static_assert(!ByteViewable<WithCopy>,
+              "a copy that is not trivial is work a byte view would skip");
+static_assert(!ByteViewable<WithDtor>,
+              "a destructor is work a byte view would skip");
 static_assert(!ByteViewable<Word&>, "a reference has no object representation");
 static_assert(!ByteViewable<void>);
 
@@ -116,27 +124,32 @@ static_assert(!ByteViewable<void>);
 // ---------------------------------------------------------------------------
 
 // The return type is the whole contract of a view: `Span<u8>` writes, `Span<u8
-// const>` cannot. `std::declval` is the standard spelling for "an lvalue of this
-// type, never built": the operands are unevaluated, so no object is needed and
-// none is created.
+// const>` cannot. `std::declval` is the standard spelling for "an lvalue of
+// this type, never built": the operands are unevaluated, so no object is needed
+// and none is created.
 static_assert(is_same_v<decltype(as_byte_span(declval<Word&>())), Span<u8>>,
               "the writable view is Span<u8>");
-static_assert(is_same_v<decltype(as_const_byte_span(declval<Word&>())), Span<u8 const>>,
-              "the read-only view is Span<u8 const>, even from a mutable object");
-static_assert(is_same_v<decltype(as_const_byte_span(declval<Word const&>())), Span<u8 const>>,
+static_assert(
+    is_same_v<decltype(as_const_byte_span(declval<Word&>())), Span<u8 const>>,
+    "the read-only view is Span<u8 const>, even from a mutable object");
+static_assert(is_same_v<decltype(as_const_byte_span(declval<Word const&>())),
+                        Span<u8 const>>,
               "and from a const object");
 static_assert(is_same_v<decltype(as_byte_span(declval<Word&>()).data()), u8*>);
-static_assert(is_same_v<decltype(as_const_byte_span(declval<Word&>()).data()), u8 const*>);
+static_assert(is_same_v<decltype(as_const_byte_span(declval<Word&>()).data()),
+                        u8 const*>);
 
 static_assert(WritableView<u32>);
 static_assert(WritableView<Word>);
 static_assert(WritableView<u8[4]>, "a raw buffer is the common case");
-static_assert(!WritableView<u32 const>, "the writable view refuses a const object");
+static_assert(!WritableView<u32 const>,
+              "the writable view refuses a const object");
 static_assert(!WritableView<Word const>);
 static_assert(!WritableView<WithDtor>);
 
 static_assert(ReadableView<u32>);
-static_assert(ReadableView<u32 const>, "the read-only view accepts a const object");
+static_assert(ReadableView<u32 const>,
+              "the read-only view accepts a const object");
 static_assert(ReadableView<Word>);
 static_assert(ReadableView<Word const>);
 static_assert(!ReadableView<WithDtor>);
@@ -146,19 +159,24 @@ static_assert(!ReadableView<WithDtor>);
 // ---------------------------------------------------------------------------
 
 static_assert(BitCasts<u32, u32>, "the identity is allowed");
-static_assert(BitCasts<i32, u32>, "signedness is a reading of the bits, not a restriction");
+static_assert(BitCasts<i32, u32>,
+              "signedness is a reading of the bits, not a restriction");
 static_assert(BitCasts<Quad, u32>, "a struct of the same size is allowed");
 static_assert(BitCasts<u32, Quad>);
 static_assert(BitCasts<u64, u64>);
 static_assert(BitCasts<u32*, u32*>);
 static_assert(BitCasts<u64, u32*>, "a pointer is one word on this target");
 
-static_assert(!BitCasts<u64, u32>, "a size mismatch is refused by the constraint");
+static_assert(!BitCasts<u64, u32>,
+              "a size mismatch is refused by the constraint");
 static_assert(!BitCasts<u32, u8>);
 static_assert(!BitCasts<u16, Quad>);
-static_assert(!BitCasts<u32, WithCopy>, "a non-trivially-copyable source is refused");
-static_assert(!BitCasts<WithDtor, u32>, "and a non-trivially-copyable destination");
-static_assert(!BitCasts<u32 const, u32>, "a cv-qualified destination is refused");
+static_assert(!BitCasts<u32, WithCopy>,
+              "a non-trivially-copyable source is refused");
+static_assert(!BitCasts<WithDtor, u32>,
+              "and a non-trivially-copyable destination");
+static_assert(!BitCasts<u32 const, u32>,
+              "a cv-qualified destination is refused");
 
 // ---------------------------------------------------------------------------
 // bit_cast: value cases, all in constant expressions
@@ -172,24 +190,28 @@ static_assert(bit_cast<u64>(u64{0}) == u64{0});
 static_assert(bit_cast<i32>(u32{0xFFFFFFFF}) == -1);
 static_assert(bit_cast<u8>(i8{-1}) == u8{0xFF});
 
-// IEEE-754 single precision: 1.0f and -2.0f, from the compiler's own representation.
+// IEEE-754 single precision: 1.0f and -2.0f, from the compiler's own
+// representation.
 static_assert(bit_cast<u32>(1.0f) == u32{0x3F800000});
 static_assert(bit_cast<u32>(-2.0f) == u32{0xC0000000});
 
 // A struct and a word of the same size, in both directions.
 static_assert(bit_cast<u32>(bit_cast<Quad>(u32{0x01020304})) == u32{0x01020304},
               "a round trip through a byte array returns the bits unchanged");
-static_assert(bit_cast<Quad>(u32{0}).bytes[0] == u8{0}, "and a zero word is zero bytes");
+static_assert(bit_cast<Quad>(u32{0}).bytes[0] == u8{0},
+              "and a zero word is zero bytes");
 // A named constant so the case below reads without a brace nest.
 constexpr Quad k_nonzero_bytes{
     {1, 2, 3, 4}
 };
-static_assert(bit_cast<u32>(k_nonzero_bytes) != u32{0}, "four nonzero bytes are a nonzero word");
+static_assert(bit_cast<u32>(k_nonzero_bytes) != u32{0},
+              "four nonzero bytes are a nonzero word");
 
 // bit_cast is a value copy, so the source is untouched and may be a temporary.
 constexpr u32 k_pattern{0xA5A5A5A5};
 static_assert(bit_cast<u32>(k_pattern) == k_pattern);
-static_assert(k_pattern == 0xA5A5A5A5, "the source of a bit_cast is not modified");
+static_assert(k_pattern == 0xA5A5A5A5,
+              "the source of a bit_cast is not modified");
 
 // ---------------------------------------------------------------------------
 // The runtime half
@@ -219,7 +241,8 @@ TEST_CASE("a read-only view reads the same bytes and cannot write them")
     CHECK(view[0] == 7);
     CHECK(view[1] == 8);
     CHECK(view[2] == 9);
-    CHECK(static_cast<void const*>(view.data()) == static_cast<void const*>(bytes.data()));
+    CHECK(static_cast<void const*>(view.data()) ==
+          static_cast<void const*>(bytes.data()));
 
     // The element type is const-qualified: this would not compile.
     static_assert(is_same_v<decltype(view[0]), u8 const&>);

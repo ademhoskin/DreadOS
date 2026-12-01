@@ -72,14 +72,22 @@ void reset()
 // The zero-overhead and ownership claims
 // ---------------------------------------------------------------------------
 
-static_assert(!std::is_copy_constructible_v<res_handle>, "there is never a second owner");
-static_assert(!std::is_copy_assignable_v<res_handle>, "there is never a second owner");
-static_assert(std::is_move_constructible_v<res_handle>, "ownership must be transferable");
-static_assert(std::is_move_assignable_v<res_handle>, "ownership must be transferable");
-static_assert(std::is_nothrow_move_constructible_v<res_handle>, "a move must not be able to fail");
-static_assert(std::is_nothrow_move_assignable_v<res_handle>, "a move must not be able to fail");
-static_assert(std::is_nothrow_destructible_v<res_handle>, "release must not throw");
-static_assert(sizeof(res_handle) == sizeof(Resource*), "a Handle is exactly its pointer");
+static_assert(!std::is_copy_constructible_v<res_handle>,
+              "there is never a second owner");
+static_assert(!std::is_copy_assignable_v<res_handle>,
+              "there is never a second owner");
+static_assert(std::is_move_constructible_v<res_handle>,
+              "ownership must be transferable");
+static_assert(std::is_move_assignable_v<res_handle>,
+              "ownership must be transferable");
+static_assert(std::is_nothrow_move_constructible_v<res_handle>,
+              "a move must not be able to fail");
+static_assert(std::is_nothrow_move_assignable_v<res_handle>,
+              "a move must not be able to fail");
+static_assert(std::is_nothrow_destructible_v<res_handle>,
+              "release must not throw");
+static_assert(sizeof(res_handle) == sizeof(Resource*),
+              "a Handle is exactly its pointer");
 
 // ---------------------------------------------------------------------------
 // Release happens, exactly once
@@ -211,7 +219,8 @@ TEST_CASE("operator-> reaches the owned resource")
 // Re-entrancy: the Handle is empty before Dispose can see it
 // ---------------------------------------------------------------------------
 
-TEST_CASE("a disposer that resets the Handle it is disposing does not re-enter it")
+TEST_CASE(
+    "a disposer that resets the Handle it is disposing does not re-enter it")
 {
     // THE regression test for the order inside release_current. With
     // "dispose, then clear", the reset below re-enters release_current while

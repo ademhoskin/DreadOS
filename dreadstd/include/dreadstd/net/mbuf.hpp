@@ -3,40 +3,45 @@
 /// @file mbuf.hpp
 /// @brief A single-owner packet header over caller-provided bytes.
 ///
-/// An `Mbuf` is the header a packet queue moves around: a pointer into the storage, the packet
-/// length, the storage capacity, the headroom in front of the data, an offload flag word, and the
-/// next header in a jumbo chain. The bytes themselves live elsewhere -- a pool frame, a driver's
-/// receive buffer -- so the header is small, copyable and allocated by nobody here.
+/// An `Mbuf` is the header a packet queue moves around: a pointer into the
+/// storage, the packet length, the storage capacity, the headroom in front of
+/// the data, an offload flag word, and the next header in a jumbo chain. The
+/// bytes themselves live elsewhere -- a pool frame, a driver's receive buffer
+/// -- so the header is small, copyable and allocated by nobody here.
 ///
-/// **Headroom.** `push_front(k)` moves the data pointer back by `k` into the headroom and returns
-/// the `k` bytes for the caller to write, which is how a header is prepended without copying the
-/// payload. `pop_front(k)` strips `k` bytes off the front: the data pointer moves forward and the
-/// headroom grows by the same `k`. Both keep `headroom + length <= capacity`, so the packet never
-/// reaches the storage's bounds and the headroom never underflows.
+/// **Headroom.** `push_front(k)` moves the data pointer back by `k` into the
+/// headroom and returns the `k` bytes for the caller to write, which is how a
+/// header is prepended without copying the payload. `pop_front(k)` strips `k`
+/// bytes off the front: the data pointer moves forward and the headroom grows
+/// by the same `k`. Both keep `headroom + length <= capacity`, so the packet
+/// never reaches the storage's bounds and the headroom never underflows.
 ///
-/// **Jumbo.** `set_next`/`next` chain headers; a packet too large for one buffer is walked segment
-/// by segment. The chain is a plain intrusive list, so walking it is a pointer per segment and
-/// nothing allocates.
+/// **Jumbo.** `set_next`/`next` chain headers; a packet too large for one
+/// buffer is walked segment by segment. The chain is a plain intrusive list, so
+/// walking it is a pointer per segment and nothing allocates.
 ///
-/// **Construction is either checked or a programmer error.** `checked_mbuf(storage, headroom,
-/// length)` is the boundary for a length that came from a device or a wire format: it returns the
-/// error as a value. The constructor traps instead, because a caller that passes a headroom larger
+/// **Construction is either checked or a programmer error.**
+/// `checked_mbuf(storage, headroom, length)` is the boundary for a length that
+/// came from a device or a wire format: it returns the error as a value. The
+/// constructor traps instead, because a caller that passes a headroom larger
 /// than its own storage has a bug, not an input.
 ///
-/// **Ownership is external.** The header is a value; copying it copies a view of the same bytes.
-/// The queue that owns the buffer is what keeps a single owner, a pool is what recycles it, and the
-/// datapath rule is hand-off rather than share -- see `@unc` for what that leaves undetected.
+/// **Ownership is external.** The header is a value; copying it copies a view
+/// of the same bytes. The queue that owns the buffer is what keeps a single
+/// owner, a pool is what recycles it, and the datapath rule is hand-off rather
+/// than share -- see `@unc` for what that leaves undetected.
 ///
 /// @unc Nothing here detects a double free, nor a
-/// second owner: copying the header, handing the same one to two queues, or freeing
-/// the buffer while another header still points into it are all undefined
-/// behaviour the type does not report. A shared buffer needs an external scheme --
-/// a pool's free list plus a hand-off rule, or a debug quarantine -- because there
-/// is no reference count on the fast path. A `next` chain that loops, or that
-/// points at a recycled header, is walked until it faults; nothing counts segments
-/// or checks that the chain ends. `push_front` does not zero the bytes it hands
-/// out, `data()` does not bound a write to `len()`, and `pop_front` past the packet
-/// length traps as a programmer error rather than reporting a value.
+/// second owner: copying the header, handing the same one to two queues, or
+/// freeing the buffer while another header still points into it are all
+/// undefined behaviour the type does not report. A shared buffer needs an
+/// external scheme -- a pool's free list plus a hand-off rule, or a debug
+/// quarantine -- because there is no reference count on the fast path. A `next`
+/// chain that loops, or that points at a recycled header, is walked until it
+/// faults; nothing counts segments or checks that the chain ends. `push_front`
+/// does not zero the bytes it hands out, `data()` does not bound a write to
+/// `len()`, and `pop_front` past the packet length traps as a programmer error
+/// rather than reporting a value.
 
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/flags.hpp>
@@ -65,9 +70,9 @@ enum class MbufError : u8
 
 /// The offloads a packet may carry.
 ///
-/// A flag word as `Flags<Offload>` rather than four separate booleans: it travels
-/// with the packet as one word, and `Flags` refuses an integer operand where an
-/// enumerator was meant.
+/// A flag word as `Flags<Offload>` rather than four separate booleans: it
+/// travels with the packet as one word, and `Flags` refuses an integer operand
+/// where an enumerator was meant.
 enum class Offload : u16
 {
     Checksum = 1u << 0u,  ///< the NIC verified the layer-4 checksum
@@ -79,8 +84,8 @@ enum class Offload : u16
 /// A packet header over bytes the caller owns.
 ///
 /// @invariant `m_headroom + m_len <= m_capacity`, and `m_data` points at
-/// `storage.data() + m_headroom` while the header refers to its original storage.
-/// `m_next` is either null or the next segment of the same packet.
+/// `storage.data() + m_headroom` while the header refers to its original
+/// storage. `m_next` is either null or the next segment of the same packet.
 ///
 /// @note Trivially copyable and value-initialized to an empty header, so a
 /// caller can hold one in a pool slot or return it from `checked_mbuf`. Copying
@@ -100,11 +105,13 @@ public:
     /// `storage.size()`
     /// @param length the packet length, from `0` to `storage.size() - headroom`
     /// @pre `headroom + length <= storage.size()`
-    /// @post `data() == storage.data() + headroom` and `cap() == storage.size()`
+    /// @post `data() == storage.data() + headroom` and `cap() ==
+    /// storage.size()`
     /// @note A violated precondition traps. Use `checked_mbuf` when the values
     /// came from outside the program; a storage too small for its own headroom
     /// is a programming error, not an input.
-    explicit constexpr Mbuf(Span<u8> storage, usize headroom = 0, usize length = 0) noexcept
+    explicit constexpr Mbuf(Span<u8> storage, usize headroom = 0,
+                            usize length = 0) noexcept
     {
         if (headroom > storage.size() || length > storage.size() - headroom)
         {
@@ -182,7 +189,8 @@ public:
         return Unit{};
     }
 
-    /// Reserves `count` bytes at the front of the packet and returns them to fill.
+    /// Reserves `count` bytes at the front of the packet and returns them to
+    /// fill.
     ///
     /// The data pointer moves back into the headroom and the length grows by
     /// `count`, so the bytes become the new front of the packet.
@@ -192,7 +200,8 @@ public:
     /// the headroom is shorter than `count` and the packet is unchanged
     /// @post on success, `len()` has grown by `count` and `headroom()` has
     /// shrunk by it
-    [[nodiscard]] constexpr auto push_front(usize count) noexcept -> Result<Span<u8>, MbufError>
+    [[nodiscard]] constexpr auto push_front(usize count) noexcept
+        -> Result<Span<u8>, MbufError>
     {
         if (count > m_headroom)
         {
@@ -212,8 +221,9 @@ public:
     /// @param count the number of bytes to strip, no more than `len()`
     /// @pre `count <= len()`
     /// @post `len()` has shrunk by `count` and `headroom()` has grown by it
-    /// @note A violated precondition traps through `contract_violation`: reading
-    /// past the packet is a programmer error, and there is no value to report.
+    /// @note A violated precondition traps through `contract_violation`:
+    /// reading past the packet is a programmer error, and there is no value to
+    /// report.
     constexpr auto pop_front(usize count) noexcept -> Unit
     {
         if (count > m_len)
@@ -227,10 +237,10 @@ public:
     }
 
 private:
-    u8* m_data{};            ///< first byte of the packet; storage + headroom
-    usize m_len{};           ///< packet bytes, not counting the headroom
-    usize m_capacity{};      ///< the whole storage, headroom included
-    usize m_headroom{};      ///< bytes in front of `m_data` available to prepend
+    u8* m_data{};        ///< first byte of the packet; storage + headroom
+    usize m_len{};       ///< packet bytes, not counting the headroom
+    usize m_capacity{};  ///< the whole storage, headroom included
+    usize m_headroom{};  ///< bytes in front of `m_data` available to prepend
     Flags<Offload> m_flags;  ///< offloads recorded for this packet
     Mbuf* m_next{};          ///< next segment of a jumbo packet, or null
 };
@@ -245,7 +255,8 @@ private:
 /// @note A free function, not a static member: `Result<Mbuf, MbufError>` names
 /// `Mbuf` while it is still incomplete inside the class body, and `constexpr`
 /// requires that return type to be complete.
-[[nodiscard]] constexpr auto checked_mbuf(Span<u8> storage, usize headroom, usize length) noexcept
+[[nodiscard]] constexpr auto checked_mbuf(Span<u8> storage, usize headroom,
+                                          usize length) noexcept
     -> Result<Mbuf, MbufError>
 {
     if (headroom > storage.size())

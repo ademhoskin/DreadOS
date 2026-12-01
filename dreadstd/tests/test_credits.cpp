@@ -22,11 +22,14 @@ using dreadstd::net::Credits;
 // Compile-time: one counter, no copies, a constant capacity
 // ---------------------------------------------------------------------------
 
-static_assert(!std::is_copy_constructible_v<Credits<4>>, "a copied counter would fork the count");
-static_assert(!std::is_copy_assignable_v<Credits<4>>, "a copy would fork the count");
+static_assert(!std::is_copy_constructible_v<Credits<4>>,
+              "a copied counter would fork the count");
+static_assert(!std::is_copy_assignable_v<Credits<4>>,
+              "a copy would fork the count");
 static_assert(std::is_base_of_v<CreditCounter, Credits<4>>,
               "credits<N> is the counter with a compile-time bound");
-static_assert(Credits<4>::capacity() == 4, "the capacity is the template argument");
+static_assert(Credits<4>::capacity() == 4,
+              "the capacity is the template argument");
 static_assert(Credits<1>::capacity() == 1, "a one-credit pool is legal");
 
 // ---------------------------------------------------------------------------

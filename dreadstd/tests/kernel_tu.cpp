@@ -252,27 +252,32 @@ extern "C" auto probe_result_err(NonZeroError error) -> u8
     return static_cast<u8>(Result<u32, NonZeroError>::err(error).error());
 }
 
-extern "C" auto probe_result_has_value(Result<u32, NonZeroError> const& result) -> bool
+extern "C" auto probe_result_has_value(Result<u32, NonZeroError> const& result)
+    -> bool
 {
     return result.has_value();
 }
 
-extern "C" auto probe_result_bool(Result<u32, NonZeroError> const& result) -> bool
+extern "C" auto probe_result_bool(Result<u32, NonZeroError> const& result)
+    -> bool
 {
     return static_cast<bool>(result);
 }
 
-extern "C" auto probe_result_deref(Result<u32, NonZeroError> const& result) -> u32
+extern "C" auto probe_result_deref(Result<u32, NonZeroError> const& result)
+    -> u32
 {
     return *result;
 }
 
-extern "C" auto probe_result_arrow(Result<Point, NonZeroError> const& result) -> u32
+extern "C" auto probe_result_arrow(Result<Point, NonZeroError> const& result)
+    -> u32
 {
     return result->x;
 }
 
-extern "C" auto probe_result_value_or(Result<u32, NonZeroError> const& result, u32 fallback) -> u32
+extern "C" auto probe_result_value_or(Result<u32, NonZeroError> const& result,
+                                      u32 fallback) -> u32
 {
     return result.value_or(fallback);
 }
@@ -356,7 +361,8 @@ extern "C" auto probe_span_first(Span<u32> span, usize count) -> usize
     return span.first(count).size();
 }
 
-extern "C" auto probe_span_subspan(Span<u32> span, usize offset, usize count) -> usize
+extern "C" auto probe_span_subspan(Span<u32> span, usize offset, usize count)
+    -> usize
 {
     return span.subspan(offset, count).size();
 }
@@ -410,9 +416,11 @@ extern "C" auto probe_atomic_fetch_sub(Atomic<u64>& value, u64 delta) -> u64
     return value.fetch_sub(delta, Order::AcqRel);
 }
 
-extern "C" auto probe_atomic_compare_exchange(Atomic<u64>& value, u64 expected, u64 desired) -> bool
+extern "C" auto probe_atomic_compare_exchange(Atomic<u64>& value, u64 expected,
+                                              u64 desired) -> bool
 {
-    return value.compare_exchange(expected, desired, Order::AcqRel, Order::Acquire);
+    return value.compare_exchange(expected, desired, Order::AcqRel,
+                                  Order::Acquire);
 }
 
 extern "C" auto probe_atomic_load_relaxed(Atomic<u64> const& value) -> u64
@@ -435,17 +443,20 @@ extern "C" auto probe_atomic_store_release(Atomic<u64>& value, u64 next) -> void
     value.store_release(next);
 }
 
-extern "C" auto probe_atomic_fetch_add_acq_rel(Atomic<u64>& value, u64 delta) -> u64
+extern "C" auto probe_atomic_fetch_add_acq_rel(Atomic<u64>& value, u64 delta)
+    -> u64
 {
     return value.fetch_add_acq_rel(delta);
 }
 
-extern "C" auto probe_atomic_exchange_acq_rel(Atomic<u64>& value, u64 next) -> u64
+extern "C" auto probe_atomic_exchange_acq_rel(Atomic<u64>& value, u64 next)
+    -> u64
 {
     return value.exchange_acq_rel(next);
 }
 
-extern "C" auto probe_atomic_compare_exchange_acq_rel(Atomic<u64>& value, u64 expected, u64 desired)
+extern "C" auto probe_atomic_compare_exchange_acq_rel(Atomic<u64>& value,
+                                                      u64 expected, u64 desired)
     -> bool
 {
     return value.compare_exchange_acq_rel(expected, desired);
@@ -559,8 +570,8 @@ extern "C" auto probe_unit_equal(Unit a, Unit b) -> bool
 
 // --- platform ---------------------------------------------------------------
 //
-// `dreadstd::core::platform::halt` is declared by the library and defined by the
-// platform, like the `mem*` family. The probe TU is not a kernel, so it
+// `dreadstd::core::platform::halt` is declared by the library and defined by
+// the platform, like the `mem*` family. The probe TU is not a kernel, so it
 // provides the definition itself: a stub that traps, so the symbol exists if
 // anything in the TU comes to reference it. It is not a probe -- there is no
 // `probe_` prefix and no budget, because a function that does not return has no

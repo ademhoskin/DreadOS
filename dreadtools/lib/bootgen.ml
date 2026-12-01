@@ -2,7 +2,7 @@
    artifacts. One command, several emitters, one typed table per emitter.
    The .mli states the determinism contract; this file only renders. *)
 
-(* clang-format (ColumnLimit 100, the devshell's pinned version) reflows the
+(* clang-format (ColumnLimit 80, the devshell's pinned version) reflows the
    long one-line form, so the committed banner is the formatter's own two-line
    rendering of it. The emitter must emit the fixed point, or the fmt gate
    goes red on the committed file. *)
@@ -70,7 +70,9 @@ let definition request =
   | "limine_cmdline_request" ->
       Some
         "    __attribute__((\n\
-        \        used, retain, section(\".limine_requests\"))) volatile \
+        \        used,\n\
+        \        retain,\n\
+        \        section(\".limine_requests\"))) volatile \
          limine_executable_cmdline_request\n\
         \        limine_cmdline_request{\n\
         \            .id = LIMINE_EXECUTABLE_CMDLINE_REQUEST_ID,\n\
@@ -79,20 +81,23 @@ let definition request =
         \    };"
   | "limine_hhdm_request" ->
       Some
-        "    __attribute__((used,\n\
-        \                   retain,\n\
-        \                   section(\".limine_requests\"))) volatile \
-         limine_hhdm_request limine_hhdm_request{\n\
-        \        .id = LIMINE_HHDM_REQUEST_ID,\n\
-        \        .revision = 0,\n\
-        \        .response = nullptr,\n\
+        "    __attribute__((\n\
+        \        used, retain, section(\".limine_requests\"))) volatile \
+         limine_hhdm_request\n\
+        \        limine_hhdm_request{\n\
+        \            .id = LIMINE_HHDM_REQUEST_ID,\n\
+        \            .revision = 0,\n\
+        \            .response = nullptr,\n\
         \    };"
   | "limine_memmap_request" ->
       Some
-        "    __attribute__((used, retain, section(\".limine_requests\"))) \
-         volatile limine_memmap_request\n\
-        \        limine_memmap_request{.id = LIMINE_MEMMAP_REQUEST_ID, \
-         .revision = 0, .response = nullptr};"
+        "    __attribute__((used,\n\
+        \                   retain,\n\
+        \                   section(\".limine_requests\"))) volatile \
+         limine_memmap_request\n\
+        \        limine_memmap_request{\n\
+        \            .id = LIMINE_MEMMAP_REQUEST_ID, .revision = 0, .response \
+         = nullptr,};"
   | _ -> None
 
 (* A block is only valid if it still spells its row's facts; a row edit
@@ -125,8 +130,8 @@ let render_requests_hpp () =
      #include <limine.h>\n\n\
      extern \"C\"\n\
      {\n\
-    \    /// The boot-failure trap a required-missing accessor calls; the \
-     kernel defines it.\n\
+    \    /// The boot-failure trap a required-missing accessor calls; the kernel\n\
+    \    /// defines it.\n\
     \    [[noreturn]] void boot_failed();\n\
      } // extern \"C\"\n\n\
      namespace dread::bootgen\n\
@@ -160,12 +165,12 @@ let render_requests_cpp () =
      extern \"C\"\n\
      {\n\
     \    __attribute__((\n\
-    \        used, retain, section(\".limine_requests_start\"))) volatile u64 \
-     limine_requests_start[] =\n\
-    \        LIMINE_REQUESTS_START_MARKER;\n\
+    \        used, retain, section(\".limine_requests_start\"))) volatile u64\n\
+    \        limine_requests_start[] = LIMINE_REQUESTS_START_MARKER;\n\
     \    __attribute__((used, retain, section(\".limine_requests\"))) volatile \
-     u64 limine_base_revision[] =\n\
-    \        LIMINE_BASE_REVISION(REQUESTED_BASE_REVISION);\n";
+     u64\n\
+    \        limine_base_revision[] = \
+     LIMINE_BASE_REVISION(REQUESTED_BASE_REVISION);\n";
   List.iter
     (fun request ->
       Buffer.add_string buffer "\n";
@@ -173,10 +178,9 @@ let render_requests_cpp () =
     requests;
   Buffer.add_string buffer
     "\n\
-    \    __attribute__((\n\
-    \        used, retain, section(\".limine_requests_end\"))) volatile u64 \
-     limine_requests_end[] =\n\
-    \        LIMINE_REQUESTS_END_MARKER;\n\
+    \    __attribute__((used, retain, section(\".limine_requests_end\"))) \
+     volatile u64\n\
+    \        limine_requests_end[] = LIMINE_REQUESTS_END_MARKER;\n\
      }\n\n\
      namespace dread::bootgen\n\
      {\n";

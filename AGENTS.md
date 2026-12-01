@@ -99,7 +99,7 @@ A claim without a gate is a comment. Budgets are numbers in
   the packet path.
 - **No `NOLINT`, ever.** If a check is wrong here, exclude it in `.clang-tidy` with the
   reason written above the exclusion.
-- C++23, clang 23 from the devshell, 100 columns, Allman braces, pointers left.
+- C++23, clang 23 from the devshell, 80 columns, Allman braces, pointers left.
 - A `using` declaration goes at the narrowest scope that covers all of that name's uses
   in the file: inside the single function body that needs it, in the enclosing namespace
   block when several functions there need it, and at file scope only when the name is

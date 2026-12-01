@@ -3,13 +3,15 @@
 /// @file nonzero.hpp
 /// @brief An integer whose value is never zero.
 ///
-/// The zero check is paid once, at construction, so a division or a ring size downstream needs no
-/// branch; `sizeof` is `sizeof(T)` and the invariant lives in the constructor. **Default
-/// construction is `1`**, the smallest legal value, so the type can be a `Result` payload.
+/// The zero check is paid once, at construction, so a division or a ring size
+/// downstream needs no branch; `sizeof` is `sizeof(T)` and the invariant lives
+/// in the constructor. **Default construction is `1`**, the smallest legal
+/// value, so the type can be a `Result` payload.
 ///
-/// @unc The constructor rejects zero, but nothing re-checks the stored value later, and `get()`
-/// hands the raw value back, so a caller can subtract past zero with ordinary arithmetic: the
-/// invariant is about the stored value at construction, not every expression derived from it.
+/// @unc The constructor rejects zero, but nothing re-checks the stored value
+/// later, and `get()` hands the raw value back, so a caller can subtract past
+/// zero with ordinary arithmetic: the invariant is about the stored value at
+/// construction, not every expression derived from it.
 
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -40,9 +42,10 @@ public:
 
     /// @param value a nonzero value
     /// @pre `value != 0`
-    /// @note The precondition is enforced: a zero traps through `contract_violation`, because every
-    /// downstream use of a `NonZero` may assume it is safe to divide by. Use `checked_nonzero` when
-    /// the value comes from outside the program.
+    /// @note The precondition is enforced: a zero traps through
+    /// `contract_violation`, because every downstream use of a `NonZero` may
+    /// assume it is safe to divide by. Use `checked_nonzero` when the value
+    /// comes from outside the program.
     explicit constexpr NonZero(T value) noexcept : m_value{value}
     {
         if (value == T{})
@@ -58,7 +61,8 @@ public:
     }
 
     /// @return whether both hold the same value
-    [[nodiscard]] friend constexpr auto operator==(NonZero const&, NonZero const&) noexcept
+    [[nodiscard]] friend constexpr auto operator==(NonZero const&,
+                                                   NonZero const&) noexcept
         -> bool = default;
 
 private:
@@ -68,12 +72,13 @@ private:
 /// @tparam T an integer type
 /// @param value the candidate value
 /// @return a `NonZero` holding `value`, or `NonZeroError::Zero`
-/// @note A free function, not a member: `NonZero<T>::try_make` would have to name
-/// `Result<NonZero<T>, NonZeroError>` while `NonZero` is still incomplete, and `constexpr` requires
-/// that return type to be complete. Named after the `checked_*` family because it is the checked
-/// way to build the type.
+/// @note A free function, not a member: `NonZero<T>::try_make` would have to
+/// name `Result<NonZero<T>, NonZeroError>` while `NonZero` is still incomplete,
+/// and `constexpr` requires that return type to be complete. Named after the
+/// `checked_*` family because it is the checked way to build the type.
 template<Integer T>
-[[nodiscard]] constexpr auto checked_nonzero(T value) noexcept -> Result<NonZero<T>, NonZeroError>
+[[nodiscard]] constexpr auto checked_nonzero(T value) noexcept
+    -> Result<NonZero<T>, NonZeroError>
 {
     if (value == T{})
     {

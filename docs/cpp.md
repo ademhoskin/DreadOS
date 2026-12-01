@@ -68,7 +68,7 @@ enforces the using rules over `.cpp` files only (the scanner's `in_scope`
 accepts `.hpp` findings only for the copy-init rule), so a `using` in a header
 is caught by review, not by the gate.
 
-100 columns, Allman braces, pointers left (`u8* p`). Gate: `./dread fmt-check`
+80 columns, Allman braces, pointers left (`u8* p`). Gate: `./dread fmt-check`
 (clang-format).
 
 Comments: minimize; a comment earns its place or it does not exist. Comment the

@@ -1,21 +1,26 @@
 #pragma once
 
 /// @file time.hpp
-/// @brief Integer nanoseconds, a distinct instant, and the monotonic-clock policy.
+/// @brief Integer nanoseconds, a distinct instant, and the monotonic-clock
+/// policy.
 ///
-/// `Duration` is a signed count of nanoseconds; `Instant` is a point on a timeline whose origin is
-/// chosen by the clock that produced it. They are separate types with no conversion between them,
-/// so adding a duration to a duration and adding an instant to a duration cannot be confused at a
-/// call site: only `checked_add(Instant, Duration)` produces an instant.
+/// `Duration` is a signed count of nanoseconds; `Instant` is a point on a
+/// timeline whose origin is chosen by the clock that produced it. They are
+/// separate types with no conversion between them, so adding a duration to a
+/// duration and adding an instant to a duration cannot be confused at a call
+/// site: only `checked_add(Instant, Duration)` produces an instant.
 ///
-/// **Checked, not saturating.** An arithmetic overflow returns `ArithmeticError::Overflow` rather
-/// than clamping. A saturated deadline is a value that looks meaningful and is wrong -- a task that
-/// wanted to sleep for a year and got the maximum duration wakes at a time it never asked for --
-/// whereas a `Result` forces the call site to decide, which is what a timeout computation needs.
+/// **Checked, not saturating.** An arithmetic overflow returns
+/// `ArithmeticError::Overflow` rather than clamping. A saturated deadline is a
+/// value that looks meaningful and is wrong -- a task that wanted to sleep for
+/// a year and got the maximum duration wakes at a time it never asked for --
+/// whereas a `Result` forces the call site to decide, which is what a timeout
+/// computation needs.
 ///
-/// **The clock is a policy, not a type here.** A monotonic clock cannot be read without hardware,
-/// so this header defines the `Clock` concept: a `const`-callable `now()` that is `noexcept` and
-/// returns an `Instant`. The kernel supplies the implementation. Nothing in this header reads time.
+/// **The clock is a policy, not a type here.** A monotonic clock cannot be read
+/// without hardware, so this header defines the `Clock` concept: a
+/// `const`-callable `now()` that is `noexcept` and returns an `Instant`. The
+/// kernel supplies the implementation. Nothing in this header reads time.
 ///
 /// @unc A clock that goes backwards, a wall-clock date, and a
 /// `Duration` whose unit the caller got wrong: none is caught. The `Clock`
@@ -63,7 +68,8 @@ public:
 
     /// Adopts a nanosecond count.
     ///
-    /// @param nanos the count; negative is a duration before the reference point
+    /// @param nanos the count; negative is a duration before the reference
+    /// point
     explicit constexpr Duration(i64 nanos) noexcept : m_nanos{nanos}
     {
     }
@@ -121,7 +127,8 @@ namespace detail
     i64 nanos{};
     if (__builtin_mul_overflow(count, unit, &nanos))
     {
-        return Result<Duration, ArithmeticError>::err(ArithmeticError::Overflow);
+        return Result<Duration, ArithmeticError>::err(
+            ArithmeticError::Overflow);
     }
     return Result<Duration, ArithmeticError>::ok(Duration{nanos});
 }
@@ -156,7 +163,8 @@ public:
     ///
     /// @param nanos the reading, in the clock's nanosecond units
     /// @return the instant naming that reading
-    [[nodiscard]] static constexpr auto from_nanos(i64 nanos) noexcept -> Instant
+    [[nodiscard]] static constexpr auto from_nanos(i64 nanos) noexcept
+        -> Instant
     {
         Instant instant{};
         instant.m_nanos = nanos;
@@ -184,7 +192,8 @@ private:
     i64 nanos{};
     if (__builtin_add_overflow(lhs.nanos(), rhs.nanos(), &nanos))
     {
-        return Result<Duration, ArithmeticError>::err(ArithmeticError::Overflow);
+        return Result<Duration, ArithmeticError>::err(
+            ArithmeticError::Overflow);
     }
     return Result<Duration, ArithmeticError>::ok(Duration{nanos});
 }
@@ -200,7 +209,8 @@ private:
     i64 nanos{};
     if (__builtin_sub_overflow(lhs.nanos(), rhs.nanos(), &nanos))
     {
-        return Result<Duration, ArithmeticError>::err(ArithmeticError::Overflow);
+        return Result<Duration, ArithmeticError>::err(
+            ArithmeticError::Overflow);
     }
     return Result<Duration, ArithmeticError>::ok(Duration{nanos});
 }
@@ -216,7 +226,8 @@ private:
     i64 nanos{};
     if (__builtin_sub_overflow(i64{0}, value.nanos(), &nanos))
     {
-        return Result<Duration, ArithmeticError>::err(ArithmeticError::Overflow);
+        return Result<Duration, ArithmeticError>::err(
+            ArithmeticError::Overflow);
     }
     return Result<Duration, ArithmeticError>::ok(Duration{nanos});
 }
@@ -227,7 +238,8 @@ private:
 /// @param delta the duration to add; negative moves backwards
 /// @return the resulting instant, or `ArithmeticError::Overflow` when the
 /// reading does not fit
-[[nodiscard]] constexpr auto checked_add(Instant instant, Duration delta) noexcept
+[[nodiscard]] constexpr auto checked_add(Instant instant,
+                                         Duration delta) noexcept
     -> Result<Instant, ArithmeticError>
 {
     i64 nanos{};
@@ -244,7 +256,8 @@ private:
 /// @param delta the duration to subtract; negative moves forwards
 /// @return the resulting instant, or `ArithmeticError::Overflow` when the
 /// reading does not fit
-[[nodiscard]] constexpr auto checked_sub(Instant instant, Duration delta) noexcept
+[[nodiscard]] constexpr auto checked_sub(Instant instant,
+                                         Duration delta) noexcept
     -> Result<Instant, ArithmeticError>
 {
     i64 nanos{};
@@ -270,7 +283,8 @@ private:
     i64 nanos{};
     if (__builtin_sub_overflow(to.nanos(), from.nanos(), &nanos))
     {
-        return Result<Duration, ArithmeticError>::err(ArithmeticError::Overflow);
+        return Result<Duration, ArithmeticError>::err(
+            ArithmeticError::Overflow);
     }
     return Result<Duration, ArithmeticError>::ok(Duration{nanos});
 }
@@ -278,7 +292,8 @@ private:
 /// @param lhs the left duration
 /// @param rhs the right duration
 /// @return whether they are the same length
-[[nodiscard]] constexpr auto operator==(Duration lhs, Duration rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator==(Duration lhs, Duration rhs) noexcept
+    -> bool
 {
     return lhs.nanos() == rhs.nanos();
 }
@@ -286,7 +301,8 @@ private:
 /// @param lhs the left duration
 /// @param rhs the right duration
 /// @return whether they are different lengths
-[[nodiscard]] constexpr auto operator!=(Duration lhs, Duration rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator!=(Duration lhs, Duration rhs) noexcept
+    -> bool
 {
     return lhs.nanos() != rhs.nanos();
 }
@@ -294,7 +310,8 @@ private:
 /// @param lhs the left duration
 /// @param rhs the right duration
 /// @return whether `lhs` is shorter than `rhs`
-[[nodiscard]] constexpr auto operator<(Duration lhs, Duration rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator<(Duration lhs, Duration rhs) noexcept
+    -> bool
 {
     return lhs.nanos() < rhs.nanos();
 }
@@ -302,7 +319,8 @@ private:
 /// @param lhs the left duration
 /// @param rhs the right duration
 /// @return whether `lhs` is no longer than `rhs`
-[[nodiscard]] constexpr auto operator<=(Duration lhs, Duration rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator<=(Duration lhs, Duration rhs) noexcept
+    -> bool
 {
     return lhs.nanos() <= rhs.nanos();
 }
@@ -310,7 +328,8 @@ private:
 /// @param lhs the left duration
 /// @param rhs the right duration
 /// @return whether `lhs` is longer than `rhs`
-[[nodiscard]] constexpr auto operator>(Duration lhs, Duration rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator>(Duration lhs, Duration rhs) noexcept
+    -> bool
 {
     return lhs.nanos() > rhs.nanos();
 }
@@ -318,7 +337,8 @@ private:
 /// @param lhs the left duration
 /// @param rhs the right duration
 /// @return whether `lhs` is no shorter than `rhs`
-[[nodiscard]] constexpr auto operator>=(Duration lhs, Duration rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator>=(Duration lhs, Duration rhs) noexcept
+    -> bool
 {
     return lhs.nanos() >= rhs.nanos();
 }
@@ -326,7 +346,8 @@ private:
 /// @param lhs the left instant
 /// @param rhs the right instant
 /// @return whether they name the same reading
-[[nodiscard]] constexpr auto operator==(Instant lhs, Instant rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator==(Instant lhs, Instant rhs) noexcept
+    -> bool
 {
     return lhs.nanos() == rhs.nanos();
 }
@@ -334,7 +355,8 @@ private:
 /// @param lhs the left instant
 /// @param rhs the right instant
 /// @return whether they name different readings
-[[nodiscard]] constexpr auto operator!=(Instant lhs, Instant rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator!=(Instant lhs, Instant rhs) noexcept
+    -> bool
 {
     return lhs.nanos() != rhs.nanos();
 }
@@ -342,7 +364,8 @@ private:
 /// @param lhs the left instant
 /// @param rhs the right instant
 /// @return whether `lhs` is earlier than `rhs`
-[[nodiscard]] constexpr auto operator<(Instant lhs, Instant rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator<(Instant lhs, Instant rhs) noexcept
+    -> bool
 {
     return lhs.nanos() < rhs.nanos();
 }
@@ -350,7 +373,8 @@ private:
 /// @param lhs the left instant
 /// @param rhs the right instant
 /// @return whether `lhs` is no later than `rhs`
-[[nodiscard]] constexpr auto operator<=(Instant lhs, Instant rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator<=(Instant lhs, Instant rhs) noexcept
+    -> bool
 {
     return lhs.nanos() <= rhs.nanos();
 }
@@ -358,7 +382,8 @@ private:
 /// @param lhs the left instant
 /// @param rhs the right instant
 /// @return whether `lhs` is later than `rhs`
-[[nodiscard]] constexpr auto operator>(Instant lhs, Instant rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator>(Instant lhs, Instant rhs) noexcept
+    -> bool
 {
     return lhs.nanos() > rhs.nanos();
 }
@@ -366,7 +391,8 @@ private:
 /// @param lhs the left instant
 /// @param rhs the right instant
 /// @return whether `lhs` is no earlier than `rhs`
-[[nodiscard]] constexpr auto operator>=(Instant lhs, Instant rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator>=(Instant lhs, Instant rhs) noexcept
+    -> bool
 {
     return lhs.nanos() >= rhs.nanos();
 }

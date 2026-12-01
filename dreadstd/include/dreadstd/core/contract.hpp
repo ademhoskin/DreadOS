@@ -1,15 +1,16 @@
 #pragma once
 
 /// @file contract.hpp
-/// @brief Termination: a trap for a violated precondition, a promise for a path that cannot be
-/// reached, and the debug-only check.
+/// @brief Termination: a trap for a violated precondition, a promise for a path
+/// that cannot be reached, and the debug-only check.
 ///
 /// `contract_violation()` traps so a failed precondition still executes an
-/// instruction; `unreachable()` is the opposite case, where the statement before it
-/// does not return and the promise is exactly what the optimizer needs. Freestanding,
-/// and the single hook a platform overrides to report before dying — a kernel puts
-/// its panic handler here. `DREADSTD_DEBUG_ASSERT` is a macro because its argument
-/// must not be evaluated when `NDEBUG` is defined, which no function can promise.
+/// instruction; `unreachable()` is the opposite case, where the statement
+/// before it does not return and the promise is exactly what the optimizer
+/// needs. Freestanding, and the single hook a platform overrides to report
+/// before dying — a kernel puts its panic handler here. `DREADSTD_DEBUG_ASSERT`
+/// is a macro because its argument must not be evaluated when `NDEBUG` is
+/// defined, which no function can promise.
 ///
 /// @unc A `contract_violation()` reached in production is a
 /// dead machine: there is no message, no unwinding and no recovery, and nothing
@@ -17,19 +18,19 @@
 /// `SourceLocation` overload from `panic.hpp` or registers a reporting hook
 /// through the platform layer (T2.05). `DREADSTD_DEBUG_ASSERT`
 /// catches nothing in a release build by design: a false expression is silently
-/// accepted there, so it cannot be used for a precondition that must hold in the
-/// shipped kernel -- that is a `@pre` line plus an explicit `contract_violation`
-/// call. And a debug build and a release build are *different programs*: an
-/// argument with side effects is evaluated in one and not the other, so an
-/// expression whose meaning depends on the assert is a bug neither build
-/// reports.
+/// accepted there, so it cannot be used for a precondition that must hold in
+/// the shipped kernel -- that is a `@pre` line plus an explicit
+/// `contract_violation` call. And a debug build and a release build are
+/// *different programs*: an argument with side effects is evaluated in one and
+/// not the other, so an expression whose meaning depends on the assert is a bug
+/// neither build reports.
 
 #include <dreadstd/core/unit.hpp>
 
 namespace dreadstd::core
 {
-/// Defined in `panic.hpp`, and incomplete here so this header does not depend on
-/// the message type.
+/// Defined in `panic.hpp`, and incomplete here so this header does not depend
+/// on the message type.
 struct SourceLocation;
 
 /// Traps on a violated runtime contract.
@@ -43,12 +44,13 @@ struct SourceLocation;
 
 /// Promises the optimizer that control cannot continue past this point.
 ///
-/// For the code after a statement already proven not to return; it exists only to satisfy the
-/// compiler. Nothing verifies the promise.
+/// For the code after a statement already proven not to return; it exists only
+/// to satisfy the compiler. Nothing verifies the promise.
 ///
-/// @unc Reaching it is undefined behaviour, and a false promise miscompiles the enclosing function
-/// silently — the failure shape `tests/test_contract.cpp` records. Never use it for a branch that
-/// an input can take; that is `contract_violation()`.
+/// @unc Reaching it is undefined behaviour, and a false promise miscompiles the
+/// enclosing function silently — the failure shape `tests/test_contract.cpp`
+/// records. Never use it for a branch that an input can take; that is
+/// `contract_violation()`.
 [[noreturn]] inline auto unreachable() noexcept -> Unit
 {
     __builtin_unreachable();
@@ -63,7 +65,8 @@ struct SourceLocation;
 /// message type and the panic path, and keeping this header free of both means
 /// the trap above stays the whole of it. Include `panic.hpp` to call this
 /// overload.
-[[noreturn]] inline auto contract_violation(SourceLocation where) noexcept -> Unit;
+[[noreturn]] inline auto contract_violation(SourceLocation where) noexcept
+    -> Unit;
 }  // namespace dreadstd::core
 
 // Both arms are parenthesised as a whole, so the expansion is one primary

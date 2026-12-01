@@ -2,9 +2,9 @@
 //
 // The compile-time half pins the semantics the header states: a nanosecond is
 // the unit, every fallible operation is a Result, and an Instant and a Duration
-// cannot be confused. The runtime cases exercise the same surface on values that
-// did not come from a literal, including the arithmetic that a timeout path
-// performs.
+// cannot be confused. The runtime cases exercise the same surface on values
+// that did not come from a literal, including the arithmetic that a timeout
+// path performs.
 
 #include <dreadstd/chrono/time.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -65,8 +65,8 @@ struct NotAClock
     }
 };
 
-/// Tests whether `To` can be explicitly constructed from `From`; dependent, so a
-/// failure is a substitution failure rather than a hard error.
+/// Tests whether `To` can be explicitly constructed from `From`; dependent, so
+/// a failure is a substitution failure rather than a hard error.
 template<typename From, typename To>
 concept ConstructibleFrom = requires(From value) { To{value}; };
 
@@ -92,8 +92,10 @@ static_assert(Duration::from_millis(1).value().nanos() == 1'000'000);
 static_assert(Duration::from_seconds(1).value().nanos() == 1'000'000'000);
 static_assert(Duration::from_seconds(-2).value().nanos() == -2'000'000'000);
 
-static_assert(Duration::from_seconds(I64_MAX).has_value() == false, "the scale overflows");
-static_assert(Duration::from_seconds(I64_MIN).has_value() == false, "in both directions");
+static_assert(Duration::from_seconds(I64_MAX).has_value() == false,
+              "the scale overflows");
+static_assert(Duration::from_seconds(I64_MIN).has_value() == false,
+              "in both directions");
 static_assert(Duration::from_millis(I64_MAX).has_value() == false);
 static_assert(Duration::from_micros(I64_MAX).has_value() == false);
 
@@ -117,22 +119,34 @@ static_assert(checked_neg(Duration{0}).value().is_zero());
 static_assert(Instant{}.nanos() == 0, "default construction is the origin");
 static_assert(Instant::from_nanos(7).nanos() == 7);
 
-static_assert(!ConstructibleFrom<Duration, Instant>, "a duration is not an instant");
-static_assert(!ConstructibleFrom<Instant, Duration>, "and an instant is not a duration");
-static_assert(!ImplicitlyConvertsTo<Duration, Instant>, "no implicit widening either");
+static_assert(!ConstructibleFrom<Duration, Instant>,
+              "a duration is not an instant");
+static_assert(!ConstructibleFrom<Instant, Duration>,
+              "and an instant is not a duration");
+static_assert(!ImplicitlyConvertsTo<Duration, Instant>,
+              "no implicit widening either");
 static_assert(!ImplicitlyConvertsTo<Instant, Duration>, "nor narrowing");
-static_assert(ImplicitlyConvertsTo<Instant, Instant>, "an instant converts to itself");
-static_assert(!ImplicitlyConvertsTo<i64, Duration>, "the nanosecond constructor is explicit");
-
-static_assert(checked_add(Instant::from_nanos(10), Duration{5}).value().nanos() == 15,
-              "an instant plus a duration is an instant");
-static_assert(checked_sub(Instant::from_nanos(10), Duration{5}).value().nanos() == 5);
-static_assert(checked_add(Instant::from_nanos(I64_MAX), Duration{1}).has_value() == false);
+static_assert(ImplicitlyConvertsTo<Instant, Instant>,
+              "an instant converts to itself");
+static_assert(!ImplicitlyConvertsTo<i64, Duration>,
+              "the nanosecond constructor is explicit");
 
 static_assert(
-    duration_between(Instant::from_nanos(100), Instant::from_nanos(250)).value().nanos() == 150);
+    checked_add(Instant::from_nanos(10), Duration{5}).value().nanos() == 15,
+    "an instant plus a duration is an instant");
 static_assert(
-    duration_between(Instant::from_nanos(250), Instant::from_nanos(100)).value().nanos() == -150,
+    checked_sub(Instant::from_nanos(10), Duration{5}).value().nanos() == 5);
+static_assert(checked_add(Instant::from_nanos(I64_MAX), Duration{1})
+                  .has_value() == false);
+
+static_assert(duration_between(Instant::from_nanos(100),
+                               Instant::from_nanos(250))
+                  .value()
+                  .nanos() == 150);
+static_assert(
+    duration_between(Instant::from_nanos(250), Instant::from_nanos(100))
+            .value()
+            .nanos() == -150,
     "a backwards clock gives a negative duration, which is still a Duration");
 static_assert(duration_between(Instant{}, Instant{}).value().is_zero());
 
@@ -159,9 +173,11 @@ static_assert(Instant::from_nanos(2) >= Instant::from_nanos(2));
 // Clock: the policy, not the implementation
 // ---------------------------------------------------------------------------
 
-static_assert(Clock<TestClock>, "a const noexcept now() returning Instant is a clock");
+static_assert(Clock<TestClock>,
+              "a const noexcept now() returning Instant is a clock");
 static_assert(!Clock<WrongReturnClock>, "a now() returning a Duration is not");
-static_assert(!Clock<FallibleClock>, "a now() that can fail has no error channel here");
+static_assert(!Clock<FallibleClock>,
+              "a now() that can fail has no error channel here");
 static_assert(!Clock<NotAClock>, "a clock has to be readable");
 static_assert(!Clock<int>, "an integer is not a clock");
 
@@ -183,7 +199,8 @@ TEST_CASE("durations and instants behave the same on a run-time value")
     REQUIRE(later.has_value());
     CHECK(later.value().nanos() == 1'500'001'000);
 
-    auto const elapsed{duration_between(Instant::from_nanos(1000), later.value())};
+    auto const elapsed{
+        duration_between(Instant::from_nanos(1000), later.value())};
     REQUIRE(elapsed.has_value());
     CHECK(elapsed.value().nanos() == 1'500'000'000);
 

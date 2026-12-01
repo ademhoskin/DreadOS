@@ -1,22 +1,23 @@
 // The compiled-out half of DREADSTD_DEBUG_ASSERT (T2.03).
 //
-// This TU is built the way the suite is built -- Release, with NDEBUG defined --
-// so the macro expands to `((void)0)`. Two properties are checked, and neither
-// can be checked by a passing expression: the argument is NOT evaluated, and the
-// argument need not name anything that exists. The second is a compile-time
-// property, so this file failing to build IS the failure; there is no assertion
-// for it, only the code below.
+// This TU is built the way the suite is built -- Release, with NDEBUG defined
+// -- so the macro expands to `((void)0)`. Two properties are checked, and
+// neither can be checked by a passing expression: the argument is NOT
+// evaluated, and the argument need not name anything that exists. The second is
+// a compile-time property, so this file failing to build IS the failure; there
+// is no assertion for it, only the code below.
 //
 // The #error is not decoration. Without NDEBUG this TU would silently test the
-// live path instead, and the "not evaluated" checks would fail for a reason that
-// has nothing to do with the macro. The build configuration is a precondition of
-// these tests, so it is stated as one.
+// live path instead, and the "not evaluated" checks would fail for a reason
+// that has nothing to do with the macro. The build configuration is a
+// precondition of these tests, so it is stated as one.
 //
 // NDEBUG is *not* undefined here: the other half of the pair is
 // tests/test_debug_assert.cpp.
 
 #ifndef NDEBUG
-#error "this translation unit tests the compiled-out path and must be built with NDEBUG"
+#error \
+    "this translation unit tests the compiled-out path and must be built with NDEBUG"
 #endif
 
 #include <dreadstd/core/contract.hpp>

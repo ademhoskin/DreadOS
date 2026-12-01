@@ -4,20 +4,21 @@
 /// @brief Typed addresses: physical, virtual, byte offset, and page frame
 /// number.
 ///
-/// Each space is a distinct type over a `u64`, so passing one where another belongs fails to
-/// compile rather than surfacing far from the call. Within one space the operators are `+`/`-` by
-/// `ByteOffset`, `address - address -> ByteOffset` and comparison; adding two addresses, scaling
-/// and cross-space comparison are unit errors the types refuse. `Pfn` counts frames, so byte
-/// arithmetic on it is refused and `Pfn` -> `PhysAddr` needs the page size, the frame allocator's
-/// policy, not this header's.
+/// Each space is a distinct type over a `u64`, so passing one where another
+/// belongs fails to compile rather than surfacing far from the call. Within one
+/// space the operators are `+`/`-` by `ByteOffset`, `address - address ->
+/// ByteOffset` and comparison; adding two addresses, scaling and cross-space
+/// comparison are unit errors the types refuse. `Pfn` counts frames, so byte
+/// arithmetic on it is refused and `Pfn` -> `PhysAddr` needs the page size, the
+/// frame allocator's policy, not this header's.
 ///
 /// @unc Arithmetic is wrapping `u64` arithmetic: an offset past the top of the
 /// space, or subtracting two addresses in the wrong order, produces a wrapped
-/// value rather than a trap or a `Result`. Alignment is not tracked either, since
-/// the space does not say what the address must be a multiple of, so `align_up`
-/// on the raw value is the caller's step. Nothing checks that a value built by
-/// `from_u64` is a legal member of its space: a `PhysAddr` holding a non-canonical
-/// value is still a `PhysAddr`.
+/// value rather than a trap or a `Result`. Alignment is not tracked either,
+/// since the space does not say what the address must be a multiple of, so
+/// `align_up` on the raw value is the caller's step. Nothing checks that a
+/// value built by `from_u64` is a legal member of its space: a `PhysAddr`
+/// holding a non-canonical value is still a `PhysAddr`.
 
 #include <dreadstd/core/detail/traits.hpp>
 #include <dreadstd/core/nums.hpp>
@@ -58,16 +59,18 @@ concept AddressSpace = is_same_v<Space, PhysSpace> ||
 
 /// A space whose unit is a byte, so a `ByteOffset` can displace it.
 ///
-/// `FrameSpace` is excluded on purpose: a `Pfn` counts frames, and adding a byte
-/// count to a frame count is the unit error the types exist to refuse.
+/// `FrameSpace` is excluded on purpose: a `Pfn` counts frames, and adding a
+/// byte count to a frame count is the unit error the types exist to refuse.
 ///
 /// @tparam Space the candidate type
 template<typename Space>
-concept ByteAddressedSpace = AddressSpace<Space> && !is_same_v<Space, FrameSpace>;
+concept ByteAddressedSpace =
+    AddressSpace<Space> && !is_same_v<Space, FrameSpace>;
 
 /// A `u64` carrying the address space it belongs to.
 ///
-/// @tparam Space one of the four tags; the aliases below name the instantiations
+/// @tparam Space one of the four tags; the aliases below name the
+/// instantiations
 ///
 /// @note One template, not four classes: the space is a parameter, so a helper
 /// can be written once over `BasicAddr<Space>`, while the compiler still
@@ -84,7 +87,8 @@ public:
     /// @return an address holding `value`
     /// @note A named function rather than a constructor, so the conversion
     /// cannot happen by accident: every conversion spells the type it produces.
-    [[nodiscard]] static constexpr auto from_u64(u64 value) noexcept -> BasicAddr
+    [[nodiscard]] static constexpr auto from_u64(u64 value) noexcept
+        -> BasicAddr
     {
         return BasicAddr{value};
     }
@@ -115,9 +119,10 @@ using ByteOffset = BasicAddr<OffsetSpace>;
 
 /// A page frame number.
 ///
-/// The unit is a frame, not a byte: `Pfn::from_u64(3)` names the fourth frame, whatever the page
-/// size is. Turning one into a `PhysAddr` needs the page size, and that policy is deliberately
-/// absent, since the frame allocator that owns the mapping is the caller's, not this header's.
+/// The unit is a frame, not a byte: `Pfn::from_u64(3)` names the fourth frame,
+/// whatever the page size is. Turning one into a `PhysAddr` needs the page
+/// size, and that policy is deliberately absent, since the frame allocator that
+/// owns the mapping is the caller's, not this header's.
 using Pfn = BasicAddr<FrameSpace>;
 
 /// Advances an address by a byte displacement.
@@ -128,7 +133,8 @@ using Pfn = BasicAddr<FrameSpace>;
 /// @return the address `offset` bytes after `address`
 /// @note Wraps modulo 2^64 when the result leaves the range of `u64`.
 template<ByteAddressedSpace Space>
-[[nodiscard]] constexpr auto operator+(BasicAddr<Space> address, ByteOffset offset) noexcept
+[[nodiscard]] constexpr auto operator+(BasicAddr<Space> address,
+                                       ByteOffset offset) noexcept
     -> BasicAddr<Space>
 {
     return BasicAddr<Space>::from_u64(address.to_u64() + offset.to_u64());
@@ -142,7 +148,8 @@ template<ByteAddressedSpace Space>
 /// @return the address `offset` bytes before `address`
 /// @note Wraps modulo 2^64 when `offset` is larger than `address`.
 template<ByteAddressedSpace Space>
-[[nodiscard]] constexpr auto operator-(BasicAddr<Space> address, ByteOffset offset) noexcept
+[[nodiscard]] constexpr auto operator-(BasicAddr<Space> address,
+                                       ByteOffset offset) noexcept
     -> BasicAddr<Space>
 {
     return BasicAddr<Space>::from_u64(address.to_u64() - offset.to_u64());
@@ -166,7 +173,8 @@ template<ByteAddressedSpace Space>
 /// count, not a byte offset.
 template<AddressSpace Space>
     requires ByteAddressedSpace<Space> && (!is_same_v<Space, OffsetSpace>)
-[[nodiscard]] constexpr auto operator-(BasicAddr<Space> lhs, BasicAddr<Space> rhs) noexcept
+[[nodiscard]] constexpr auto operator-(BasicAddr<Space> lhs,
+                                       BasicAddr<Space> rhs) noexcept
     -> ByteOffset
 {
     return ByteOffset::from_u64(lhs.to_u64() - rhs.to_u64());
@@ -176,7 +184,8 @@ template<AddressSpace Space>
 /// @param rhs the right address
 /// @return whether both name the same address in the same space
 template<AddressSpace Space>
-[[nodiscard]] constexpr auto operator==(BasicAddr<Space> lhs, BasicAddr<Space> rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator==(BasicAddr<Space> lhs,
+                                        BasicAddr<Space> rhs) noexcept -> bool
 {
     return lhs.to_u64() == rhs.to_u64();
 }
@@ -185,7 +194,8 @@ template<AddressSpace Space>
 /// @param rhs the right address
 /// @return whether the two name different addresses in the same space
 template<AddressSpace Space>
-[[nodiscard]] constexpr auto operator!=(BasicAddr<Space> lhs, BasicAddr<Space> rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator!=(BasicAddr<Space> lhs,
+                                        BasicAddr<Space> rhs) noexcept -> bool
 {
     return lhs.to_u64() != rhs.to_u64();
 }
@@ -194,7 +204,8 @@ template<AddressSpace Space>
 /// @param rhs the right address
 /// @return whether `lhs` is the lower address, by stored value
 template<AddressSpace Space>
-[[nodiscard]] constexpr auto operator<(BasicAddr<Space> lhs, BasicAddr<Space> rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator<(BasicAddr<Space> lhs,
+                                       BasicAddr<Space> rhs) noexcept -> bool
 {
     return lhs.to_u64() < rhs.to_u64();
 }
@@ -203,7 +214,8 @@ template<AddressSpace Space>
 /// @param rhs the right address
 /// @return whether `lhs` is the lower address or the same one
 template<AddressSpace Space>
-[[nodiscard]] constexpr auto operator<=(BasicAddr<Space> lhs, BasicAddr<Space> rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator<=(BasicAddr<Space> lhs,
+                                        BasicAddr<Space> rhs) noexcept -> bool
 {
     return lhs.to_u64() <= rhs.to_u64();
 }
@@ -212,7 +224,8 @@ template<AddressSpace Space>
 /// @param rhs the right address
 /// @return whether `lhs` is the higher address, by stored value
 template<AddressSpace Space>
-[[nodiscard]] constexpr auto operator>(BasicAddr<Space> lhs, BasicAddr<Space> rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator>(BasicAddr<Space> lhs,
+                                       BasicAddr<Space> rhs) noexcept -> bool
 {
     return lhs.to_u64() > rhs.to_u64();
 }
@@ -221,7 +234,8 @@ template<AddressSpace Space>
 /// @param rhs the right address
 /// @return whether `lhs` is the higher address or the same one
 template<AddressSpace Space>
-[[nodiscard]] constexpr auto operator>=(BasicAddr<Space> lhs, BasicAddr<Space> rhs) noexcept -> bool
+[[nodiscard]] constexpr auto operator>=(BasicAddr<Space> lhs,
+                                        BasicAddr<Space> rhs) noexcept -> bool
 {
     return lhs.to_u64() >= rhs.to_u64();
 }

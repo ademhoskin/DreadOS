@@ -1,7 +1,8 @@
 // Tests for dreadstd::core::align -- power-of-two alignment and bit logarithms.
 //
-// Written from the slice's agreed signatures before include/dreadstd/core/align.hpp
-// existed. A failure here points at a body, not at the test.
+// Written from the slice's agreed signatures before
+// include/dreadstd/core/align.hpp existed. A failure here points at a body, not
+// at the test.
 //
 // Almost every case is a `static_assert` rather than a runtime CHECK: the
 // surface is `constexpr`, and an implementation that loses constexpr-ness
@@ -116,13 +117,19 @@ template<typename T> constexpr auto log_table_holds() -> bool
 // ---------------------------------------------------------------------------
 
 static_assert(is_power_of_two(u32{1}), "1 is a power of two");
-static_assert(is_power_of_two(u32{2}) && is_power_of_two(u32{4}) && is_power_of_two(u32{4096}),
+static_assert(is_power_of_two(u32{2}) &&
+                  is_power_of_two(u32{4}) &&
+                  is_power_of_two(u32{4096}),
               "powers of two are recognised");
-static_assert(is_power_of_two(u64{1} << 63u), "the top bit alone is a power of two");
+static_assert(is_power_of_two(u64{1} << 63u),
+              "the top bit alone is a power of two");
 static_assert(!is_power_of_two(u32{0}), "zero is not a power of two");
-static_assert(!is_power_of_two(u32{3}) && !is_power_of_two(u32{6}) && !is_power_of_two(u32{4095}),
+static_assert(!is_power_of_two(u32{3}) &&
+                  !is_power_of_two(u32{6}) &&
+                  !is_power_of_two(u32{4095}),
               "non-powers are rejected");
-static_assert(!is_power_of_two(static_cast<u64>(~u64{0})), "all bits set is not a power of two");
+static_assert(!is_power_of_two(static_cast<u64>(~u64{0})),
+              "all bits set is not a power of two");
 
 // ---------------------------------------------------------------------------
 // align_up / align_down / is_aligned
@@ -135,25 +142,32 @@ static_assert(align_up<16>(u32{16}) == 16, "an aligned value is unchanged");
 static_assert(align_up<16>(u32{17}) == 32, "rounds to the next boundary");
 
 static_assert(align_down<16>(u32{0}) == 0, "zero stays zero");
-static_assert(align_down<16>(u32{15}) == 0 && align_down<16>(u32{16}) == 16, "rounds down");
+static_assert(align_down<16>(u32{15}) == 0 && align_down<16>(u32{16}) == 16,
+              "rounds down");
 static_assert(align_down<16>(u32{17}) == 16, "truncates to the boundary");
-static_assert(align_down<16>(u32{4095}) == 4080, "truncates near a wide boundary");
+static_assert(align_down<16>(u32{4095}) == 4080,
+              "truncates near a wide boundary");
 
 static_assert(is_aligned<16>(u32{0}), "zero is aligned");
-static_assert(is_aligned<16>(u32{16}) && is_aligned<16>(u32{4096}), "multiples are aligned");
-static_assert(!is_aligned<16>(u32{15}) && !is_aligned<16>(u32{17}), "non-multiples are not");
+static_assert(is_aligned<16>(u32{16}) && is_aligned<16>(u32{4096}),
+              "multiples are aligned");
+static_assert(!is_aligned<16>(u32{15}) && !is_aligned<16>(u32{17}),
+              "non-multiples are not");
 
 // A == 1 is the identity, and the template accepts it.
-static_assert(align_up<1>(u32{0}) == 0 && align_up<1>(u32{7}) == 7, "A == 1 is the identity up");
+static_assert(align_up<1>(u32{0}) == 0 && align_up<1>(u32{7}) == 7,
+              "A == 1 is the identity up");
 static_assert(align_down<1>(u32{7}) == 7, "A == 1 is the identity down");
 static_assert(is_aligned<1>(u32{7}), "everything is 1-aligned");
 
 // The widest alignment the tests use.
 static_assert(align_up<4096>(u32{0}) == 0 && align_up<4096>(u32{1}) == 4096,
               "page alignment rounds up");
-static_assert(align_up<4096>(u32{4096}) == 4096 && align_up<4096>(u32{4097}) == 8192,
+static_assert(align_up<4096>(u32{4096}) == 4096 &&
+                  align_up<4096>(u32{4097}) == 8192,
               "page alignment holds at the boundary");
-static_assert(align_down<4096>(u32{4097}) == 4096, "page alignment rounds down");
+static_assert(align_down<4096>(u32{4097}) == 4096,
+              "page alignment rounds down");
 
 // Exhaustive over every value a u8 may carry, at every alignment that fits.
 static_assert(align_table_holds<u8, 1>(), "u8 exhaustive, A == 1");
@@ -168,8 +182,9 @@ static_assert(align_table_holds<u8, 128>(), "u8 exhaustive, A == 128");
 // A == 256 is the u8 case the table cannot cover: `A - 1` is 255 and
 // `max_alignable<u8, 256>()` is 0, so the loop would assert one value and call
 // it exhaustive. The only legal input is 0, so it is asserted on its own.
-static_assert(align_up<256>(u8{0}) == 0 && align_down<256>(u8{0}) == 0,
-              "u8 with A == 256: zero is the only value that may be aligned up");
+static_assert(
+    align_up<256>(u8{0}) == 0 && align_down<256>(u8{0}) == 0,
+    "u8 with A == 256: zero is the only value that may be aligned up");
 static_assert(is_aligned<256>(u8{0}), "u8 with A == 256: zero is aligned");
 
 // A mask wider than 32 bits. `A == 2^33` is the first alignment whose mask
@@ -178,19 +193,24 @@ static_assert(is_aligned<256>(u8{0}), "u8 with A == 256: zero is aligned");
 // at, not extrapolated from the u32 rows.
 static_assert(align_up<0x2'0000'0000>(u64{0x2'0000'0000}) == 0x2'0000'0000,
               "u64 alignment with a 33-bit mask leaves an aligned value alone");
-static_assert(align_up<0x2'0000'0000>(u64{0x2'0000'0001}) == 0x4'0000'0000,
-              "u64 alignment with a 33-bit mask rounds to the next 8 GiB boundary");
+static_assert(
+    align_up<0x2'0000'0000>(u64{0x2'0000'0001}) == 0x4'0000'0000,
+    "u64 alignment with a 33-bit mask rounds to the next 8 GiB boundary");
 static_assert(align_down<0x2'0000'0000>(u64{0x3'2345'6789}) == 0x2'0000'0000,
               "u64 alignment with a 33-bit mask clears everything below it");
-static_assert(!is_aligned<0x2'0000'0000>(u64{0x1'0000'0000}),
-              "u64 alignment with a 33-bit mask sees bit 32, which a u32 mask cannot");
+static_assert(
+    !is_aligned<0x2'0000'0000>(u64{0x1'0000'0000}),
+    "u64 alignment with a 33-bit mask sees bit 32, which a u32 mask cannot");
 
 // The widest alignment whose mask still fits a u16, at both ends of the range.
-static_assert(align_up<0x8000>(u16{1}) == 0x8000 && align_up<0x8000>(u16{0x8000}) == 0x8000,
+static_assert(align_up<0x8000>(u16{1}) == 0x8000 &&
+                  align_up<0x8000>(u16{0x8000}) == 0x8000,
               "u16 with A == 0x8000 rounds up to its top bit");
-static_assert(align_down<0x8000>(u16{0xFFFF}) == 0x8000, "u16 with A == 0x8000 truncates");
-static_assert(is_aligned<0x8000>(u16{0x8000}) && !is_aligned<0x8000>(u16{0x7FFF}),
-              "u16 with A == 0x8000 distinguishes the top bit from everything below");
+static_assert(align_down<0x8000>(u16{0xFFFF}) == 0x8000,
+              "u16 with A == 0x8000 truncates");
+static_assert(
+    is_aligned<0x8000>(u16{0x8000}) && !is_aligned<0x8000>(u16{0x7FFF}),
+    "u16 with A == 0x8000 distinguishes the top bit from everything below");
 
 // ---------------------------------------------------------------------------
 // log2_floor / log2_ceil / bit_width
@@ -200,24 +220,37 @@ static_assert(log2_floor(u32{0}) == 0, "log2_floor(0) is defined as 0");
 static_assert(log2_ceil(u32{0}) == 0, "log2_ceil(0) is defined as 0");
 static_assert(bit_width(u32{0}) == 0, "zero needs no bits");
 
-static_assert(log2_floor(u32{1}) == 0 && log2_ceil(u32{1}) == 0 && bit_width(u32{1}) == 1,
+static_assert(log2_floor(u32{1}) == 0 &&
+                  log2_ceil(u32{1}) == 0 &&
+                  bit_width(u32{1}) == 1,
               "one is 2^0");
-static_assert(log2_floor(u32{2}) == 1 && log2_ceil(u32{2}) == 1 && bit_width(u32{2}) == 2,
+static_assert(log2_floor(u32{2}) == 1 &&
+                  log2_ceil(u32{2}) == 1 &&
+                  bit_width(u32{2}) == 2,
               "two is 2^1");
-static_assert(log2_floor(u32{3}) == 1 && log2_ceil(u32{3}) == 2 && bit_width(u32{3}) == 2,
+static_assert(log2_floor(u32{3}) == 1 &&
+                  log2_ceil(u32{3}) == 2 &&
+                  bit_width(u32{3}) == 2,
               "three sits between 2^1 and 2^2");
-static_assert(log2_floor(u32{1024}) == 10 && log2_ceil(u32{1024}) == 10, "exact power");
-static_assert(log2_floor(u32{1025}) == 10 && log2_ceil(u32{1025}) == 11, "just above a power");
+static_assert(log2_floor(u32{1024}) == 10 && log2_ceil(u32{1024}) == 10,
+              "exact power");
+static_assert(log2_floor(u32{1025}) == 10 && log2_ceil(u32{1025}) == 11,
+              "just above a power");
 
 static_assert(log2_floor(u8{255}) == 7, "u8 max floors to 7");
-static_assert(log2_ceil(u8{255}) == 8, "u8 max ceils to 8, which still fits u8");
+static_assert(log2_ceil(u8{255}) == 8,
+              "u8 max ceils to 8, which still fits u8");
 static_assert(bit_width(u8{255}) == 8, "u8 max needs 8 bits");
 
 static_assert(log2_floor(u16{0x8000}) == 15, "u16 top bit");
-static_assert(log2_ceil(u16{0x8001}) == 16, "u16 just past the top bit ceils to 16");
-static_assert(log2_floor(static_cast<u64>(~u64{0})) == 63, "u64 max floors to 63");
-static_assert(log2_ceil(static_cast<u64>(~u64{0})) == 64, "u64 max ceils to 64");
-static_assert(bit_width(static_cast<u64>(~u64{0})) == 64, "u64 max needs 64 bits");
+static_assert(log2_ceil(u16{0x8001}) == 16,
+              "u16 just past the top bit ceils to 16");
+static_assert(log2_floor(static_cast<u64>(~u64{0})) == 63,
+              "u64 max floors to 63");
+static_assert(log2_ceil(static_cast<u64>(~u64{0})) == 64,
+              "u64 max ceils to 64");
+static_assert(bit_width(static_cast<u64>(~u64{0})) == 64,
+              "u64 max needs 64 bits");
 
 static_assert(log_table_holds<u8>(), "u8 logarithm ladder");
 static_assert(log_table_holds<u16>(), "u16 logarithm ladder");
@@ -228,33 +261,44 @@ static_assert(log_table_holds<u64>(), "u64 logarithm ladder");
 // Return types: T in, T out, so `1 << log2_floor(x)` needs no cast.
 // ---------------------------------------------------------------------------
 
-static_assert(std::is_same_v<decltype(log2_floor(u8{1})), u8>, "log2_floor keeps the width");
-static_assert(std::is_same_v<decltype(log2_ceil(u16{1})), u16>, "log2_ceil keeps the width");
-static_assert(std::is_same_v<decltype(bit_width(u32{1})), u32>, "bit_width keeps the width");
-static_assert(std::is_same_v<decltype(log2_floor(u64{1})), u64>, "log2_floor keeps u64");
-static_assert(std::is_same_v<decltype(align_up<8>(u16{1})), u16>, "align_up keeps the width");
-static_assert(std::is_same_v<decltype(align_down<8>(u32{1})), u32>, "align_down keeps the width");
+static_assert(std::is_same_v<decltype(log2_floor(u8{1})), u8>,
+              "log2_floor keeps the width");
+static_assert(std::is_same_v<decltype(log2_ceil(u16{1})), u16>,
+              "log2_ceil keeps the width");
+static_assert(std::is_same_v<decltype(bit_width(u32{1})), u32>,
+              "bit_width keeps the width");
+static_assert(std::is_same_v<decltype(log2_floor(u64{1})), u64>,
+              "log2_floor keeps u64");
+static_assert(std::is_same_v<decltype(align_up<8>(u16{1})), u16>,
+              "align_up keeps the width");
+static_assert(std::is_same_v<decltype(align_down<8>(u32{1})), u32>,
+              "align_down keeps the width");
 
 // ---------------------------------------------------------------------------
 // checked_align_up
 // ---------------------------------------------------------------------------
 
-static_assert(checked_align_up<16>(u32{0}).has_value(), "checked: zero is fine");
-static_assert(checked_align_up<16>(u32{0}).value() == 0, "checked: zero aligns to zero");
-static_assert(checked_align_up<16>(u32{17}).value() == 32, "checked: agrees with align_up");
+static_assert(checked_align_up<16>(u32{0}).has_value(),
+              "checked: zero is fine");
+static_assert(checked_align_up<16>(u32{0}).value() == 0,
+              "checked: zero aligns to zero");
+static_assert(checked_align_up<16>(u32{17}).value() == 32,
+              "checked: agrees with align_up");
 
 // The last value that still fits: max - (A - 1).
-static_assert(checked_align_up<16>(static_cast<u32>(0xFFFFFFFFu - 15)).has_value(),
-              "checked: the last representable alignment succeeds");
-static_assert(checked_align_up<16>(static_cast<u32>(0xFFFFFFFFu - 15)).value() ==
-                  (0xFFFFFFFFu & ~15u),
+static_assert(
+    checked_align_up<16>(static_cast<u32>(0xFFFFFFFFu - 15)).has_value(),
+    "checked: the last representable alignment succeeds");
+static_assert(checked_align_up<16>(static_cast<u32>(0xFFFFFFFFu - 15))
+                      .value() == (0xFFFFFFFFu & ~15u),
               "checked: the last representable alignment is aligned");
 
 // One past it.
-static_assert(!checked_align_up<16>(static_cast<u32>(0xFFFFFFFFu - 14)).has_value(),
-              "checked: one past the last value overflows");
-static_assert(checked_align_up<16>(static_cast<u32>(0xFFFFFFFFu - 14)).error() ==
-                  ArithmeticError::Overflow,
+static_assert(
+    !checked_align_up<16>(static_cast<u32>(0xFFFFFFFFu - 14)).has_value(),
+    "checked: one past the last value overflows");
+static_assert(checked_align_up<16>(static_cast<u32>(0xFFFFFFFFu - 14))
+                      .error() == ArithmeticError::Overflow,
               "checked: the failure is Overflow");
 static_assert(!checked_align_up<2>(u8{255}).has_value(),
               "checked: u8 255 cannot align to 2");

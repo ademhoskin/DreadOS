@@ -3,11 +3,12 @@
 /// @file atomic.hpp
 /// @brief Atomic operations over the compiler builtins, not `<atomic>`.
 ///
-/// The `__atomic_*` builtins are freestanding and lower to instructions, where `<atomic>` is
-/// hosted and its non-lock-free cases call `libatomic`. `Atomic<T>` therefore admits only
-/// always-lock-free types, and ordering must be a compile-time constant to stay one instruction;
-/// the `*_relaxed`…`*_acq_rel` helpers guarantee that. No locks, no allocation, no calls: usable
-/// in interrupt and NMI context.
+/// The `__atomic_*` builtins are freestanding and lower to instructions, where
+/// `<atomic>` is hosted and its non-lock-free cases call `libatomic`.
+/// `Atomic<T>` therefore admits only always-lock-free types, and ordering must
+/// be a compile-time constant to stay one instruction; the
+/// `*_relaxed`…`*_acq_rel` helpers guarantee that. No locks, no allocation, no
+/// calls: usable in interrupt and NMI context.
 ///
 /// @unc Ordering *mistakes*: the type requires one, so the
 /// choice is explicit, and each operation's comment names the kinds it accepts
@@ -142,8 +143,8 @@ public:
     /// @param expected updated with the observed value when the exchange fails
     /// @param desired the value to write on success
     /// @param success the ordering on success; any read-modify-write ordering
-    /// @param failure the ordering on failure; must not be `Release` or `AcqRel`,
-    /// and must not be stronger than `success`
+    /// @param failure the ordering on failure; must not be `Release` or
+    /// `AcqRel`, and must not be stronger than `success`
     /// @return whether the exchange happened
     [[nodiscard]] auto compare_exchange(T& expected, T desired, Order success,
                                         Order failure) noexcept -> bool
@@ -200,13 +201,16 @@ public:
     /// @param expected updated with the observed value when the exchange fails
     /// @param desired the value to write on success
     /// @return whether the exchange happened
-    [[nodiscard]] auto compare_exchange_acq_rel(T& expected, T desired) noexcept -> bool
+    [[nodiscard]] auto compare_exchange_acq_rel(T& expected, T desired) noexcept
+        -> bool
     {
-        return compare_exchange(expected, desired, Order::AcqRel, Order::Acquire);
+        return compare_exchange(expected, desired, Order::AcqRel,
+                                Order::Acquire);
     }
 
 private:
-    mutable T m_value;  ///< mutable so a const `load` can pass a non-const pointer
+    mutable T
+        m_value;  ///< mutable so a const `load` can pass a non-const pointer
 };
 
 /// @param order the ordering of the fence
