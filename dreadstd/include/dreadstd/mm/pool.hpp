@@ -86,10 +86,11 @@ public:
     ///
     /// @param item a pointer into this pool's storage, currently acquired
     /// @pre `item` came from this pool and is not already free
-    auto give_back(T* item) noexcept -> void
+    auto give_back(T* item) noexcept -> Unit
     {
         m_free_slots[m_free_count] = static_cast<usize>(item - m_items);
         ++m_free_count;
+        return Unit{};
     }
 
 protected:
@@ -191,13 +192,14 @@ private:
     }
 
     /// Returns the owned slot, if any, to its pool.
-    auto give_back_slot() noexcept -> void
+    auto give_back_slot() noexcept -> Unit
     {
         if (m_item != nullptr)
         {
             m_pool->give_back(m_item);
             m_item = nullptr;
         }
+        return Unit{};
     }
 
     detail::PoolBase<T>* m_pool{nullptr};  ///< where the slot returns

@@ -31,12 +31,13 @@ constexpr u32 K_FULL_FREE{512};      // the count field's full value
 ///
 /// A plain loop: the freestanding build has no libc, and the compiler lowers
 /// the fixed-shape loop to `memset`, which the kernel defines.
-auto zero_bytes(u8* base, u64 bytes) noexcept -> void
+auto zero_bytes(u8* base, u64 bytes) noexcept -> Unit
 {
     for (u64 index{u64{0}}; index < bytes; ++index)
     {
         base[index] = u8{0};
     }
+    return Unit{};
 }
 
 /// The bits of frames `first` through `first + count` that live in `word`.
@@ -55,7 +56,7 @@ auto zero_bytes(u8* base, u64 bytes) noexcept -> void
 /// Idempotent: used by `init` and to give back the words of a run a race
 /// partly took, where another thread may have set some of the bits already.
 auto set_bits(dreados::mm::ChunkBits& chunk, u64 first, u64 count) noexcept
-    -> void
+    -> Unit
 {
     u64 const end{first + count};
     for (usize word{first / 64}; word * 64 < end; ++word)
@@ -70,6 +71,7 @@ auto set_bits(dreados::mm::ChunkBits& chunk, u64 first, u64 count) noexcept
             }
         }
     }
+    return Unit{};
 }
 
 /// Marks `count` frames starting at `first` in one chunk's bitmap free.
@@ -207,19 +209,19 @@ auto try_take_run(dreados::mm::ChunkBits& chunk,
 /// exact. The one early return is a region held as one Huge1g page: no chunk
 /// inside it can legitimately change the count, and its Huge1g free rewrites
 /// the count wholesale, so an update dropped during a takeover is fine.
-auto region_add(Atomic<u32>& region, u32 delta) noexcept -> void
+auto region_add(Atomic<u32>& region, u32 delta) noexcept -> Unit
 {
     u32 state{region.load_relaxed()};
     for (;;)
     {
         if ((state & K_HUGE_BIT) != u32{0})
         {
-            return;
+            return Unit{};
         }
         u32 const next{(state & K_HUGE_BIT) | ((state + delta) & K_FREE_MASK)};
         if (region.compare_exchange_acq_rel(state, next))
         {
-            return;
+            return Unit{};
         }
     }
 }
@@ -696,7 +698,7 @@ auto FrameAllocator::restore_region_chunks(u64 region) noexcept -> Unit
 ///
 /// @pre `address` is a chunk-aligned Huge2m span this allocator handed out and
 /// its region is not held as one Huge1g page
-auto FrameAllocator::unmap_chunk_huge(u64 addr) noexcept -> void
+auto FrameAllocator::unmap_chunk_huge(u64 addr) noexcept -> Unit
 {
     u64 const chunk{addr / K_CHUNK};
     if ((addr % K_CHUNK) != u64{0} || chunk >= m_chunk_count)
@@ -723,6 +725,7 @@ auto FrameAllocator::unmap_chunk_huge(u64 addr) noexcept -> void
     }
     region_add(m_regions[chunk / K_CHUNKS_PER_REGION].m_state, u32{1});
     zero_bytes(m_hhdm_base + addr, K_CHUNK);
+    return Unit{};
 }
 
 /// Publishes the Huge1g span at `address` back to fully-free and zeroes it.
@@ -731,7 +734,7 @@ auto FrameAllocator::unmap_chunk_huge(u64 addr) noexcept -> void
 /// allocator never sees chunks free while the region still counts them held.
 ///
 /// @pre `address` is a region-aligned Huge1g span this allocator handed out
-auto FrameAllocator::unmap_region_huge(u64 addr) noexcept -> void
+auto FrameAllocator::unmap_region_huge(u64 addr) noexcept -> Unit
 {
     u64 const region{addr / K_REGION_BYTES};
     if ((addr % K_REGION_BYTES) != u64{0} || region >= m_region_count)
@@ -753,6 +756,7 @@ auto FrameAllocator::unmap_region_huge(u64 addr) noexcept -> void
     }
     restore_region_chunks(region);
     zero_bytes(m_hhdm_base + addr, K_REGION_BYTES);
+    return Unit{};
 }
 
 auto FrameAllocator::node_of([[maybe_unused]] PhysAddr address) noexcept

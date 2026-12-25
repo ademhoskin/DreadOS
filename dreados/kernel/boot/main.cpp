@@ -7,6 +7,7 @@
 using dreadstd::core::StrView;
 using dreadstd::core::u32;
 using dreadstd::core::u64;
+using dreadstd::core::Unit;
 
 namespace
 {
@@ -27,8 +28,8 @@ extern "C"
     u64 boot_bss_sentinel{0};
 
     [[noreturn]] void early_exit(u32 code);
-    void serial_init();
-    void serial_putc(char byte);
+    auto serial_init() noexcept -> Unit;
+    auto serial_putc(char byte) noexcept -> Unit;
 } // extern "C"
 
 /// The trap the generated accessors call when a required response is missing.
@@ -40,7 +41,6 @@ extern "C" [[noreturn]] void boot_failed()
 namespace
 {
 using dreadstd::txt::Sink;
-using dreadstd::core::Unit;
 using dreadstd::core::usize;
 
 /// The console seam: one byte per call, no allocation, no formatting.

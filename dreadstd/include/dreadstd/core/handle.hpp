@@ -143,7 +143,7 @@ private:
     {
     }
 
-    void release_current() noexcept
+    auto release_current() noexcept -> Unit
     {
         // Clear first: a `Dispose` that touches this Handle (a pool slot
         // resetting its argument) would otherwise re-enter with `m_ptr` still
@@ -154,6 +154,7 @@ private:
         {
             Dispose(resource);
         }
+        return Unit{};
     }
 
     T* m_ptr{nullptr};

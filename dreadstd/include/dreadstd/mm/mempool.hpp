@@ -220,17 +220,18 @@ private:
     ///
     /// @post `m_count == k_cache_capacity`, or the backing reported itself
     /// empty
-    auto refill() noexcept -> void
+    auto refill() noexcept -> Unit
     {
         while (m_count < k_cache_capacity)
         {
             T* const item{m_backing.try_acquire()};
             if (item == nullptr)
             {
-                return;
+                return Unit{};
             }
             cache()[m_count++] = item;
         }
+        return Unit{};
     }
 
     /// Gives the newest bulk on the cache back to the backing.
@@ -240,12 +241,13 @@ private:
     /// bulk of room is enough, because a bulk is at most `k_bulk` objects and
     /// the cache holds two
     /// @post `m_count` is `k_bulk` lower
-    auto flush() noexcept -> void
+    auto flush() noexcept -> Unit
     {
         for (usize index{0}; index < k_bulk; ++index)
         {
             m_backing.release(cache()[--m_count]);
         }
+        return Unit{};
     }
 
     Backing& m_backing;  ///< the caller's free list; not owned

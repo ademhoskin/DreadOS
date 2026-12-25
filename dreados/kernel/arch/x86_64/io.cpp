@@ -5,6 +5,7 @@
 
 using dreadstd::core::u32;
 using dreadstd::core::u8;
+using dreadstd::core::Unit;
 
 namespace
 {
@@ -44,9 +45,10 @@ constexpr auto com1(u16 offset) -> Port
     return Port{.address = static_cast<u16>(COM1_BASE_ADDRESS + offset)};
 }
 
-inline void outb(Port port, u8 value)
+inline auto outb(Port port, u8 value) noexcept -> Unit
 {
     __asm__ volatile("out dx, al" : : "a"(value), "d"(port.address));
+    return Unit{};
 }
 
 inline u8 inb(Port port)
@@ -56,13 +58,14 @@ inline u8 inb(Port port)
     return value;
 }
 
-inline void outl(Port port, u32 value)
+inline auto outl(Port port, u32 value) noexcept -> Unit
 {
     __asm__ volatile("out dx, eax" : : "a"(value), "d"(port.address));
+    return Unit{};
 }
 } // namespace
 
-extern "C" void serial_init()
+extern "C" auto serial_init() noexcept -> Unit
 {
     outb(com1(REG_IER_DLM), IER_INTERRUPTS_OFF);
     outb(com1(REG_LCR), LCR_DLAB);
@@ -71,14 +74,16 @@ extern "C" void serial_init()
     outb(com1(REG_LCR), LCR_8N1);
     outb(com1(REG_FCR), FCR_ENABLE_CLEAR);
     outb(com1(REG_MCR), MCR_DTR_RTS_OUT2);
+    return Unit{};
 }
 
-extern "C" void serial_putc(u8 byte)
+extern "C" auto serial_putc(u8 byte) noexcept -> Unit
 {
     while ((inb(com1(REG_LSR)) & LSR_THR_EMPTY) == 0)
     {
     }
     outb(com1(REG_THR_DLL), byte);
+    return Unit{};
 }
 
 namespace dreadstd::core::platform

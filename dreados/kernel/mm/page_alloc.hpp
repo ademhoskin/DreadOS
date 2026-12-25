@@ -209,9 +209,11 @@ private:
     auto restore_region_chunks(dreadstd::core::u64 region) noexcept
         -> dreadstd::core::Unit;
     /// Publishes the Huge2m span at `address` back to fully-free and zeroes it.
-    auto unmap_chunk_huge(dreadstd::core::u64 address) noexcept -> void;
+    auto unmap_chunk_huge(dreadstd::core::u64 address) noexcept
+        -> dreadstd::core::Unit;
     /// Publishes the Huge1g span at `address` back to fully-free and zeroes it.
-    auto unmap_region_huge(dreadstd::core::u64 address) noexcept -> void;
+    auto unmap_region_huge(dreadstd::core::u64 address) noexcept
+        -> dreadstd::core::Unit;
 
     ChunkBits* m_bits;
     ChunkEntry* m_entries;

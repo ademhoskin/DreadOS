@@ -123,7 +123,7 @@ concept AddressPointer =
 /// and no intermediate overflows.
 template<Integer T>
 constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
-                      T value) noexcept -> void
+                      T value) noexcept -> Unit
 {
     // The sign is a constant: an unsigned instantiation discards the
     // comparison, so the ternary below keeps exactly one live arm.
@@ -166,6 +166,7 @@ constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
         ++position;
     }
     length = static_cast<char>(position);
+    return Unit{};
 }
 
 /// Appends one byte.
@@ -181,12 +182,13 @@ constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
 template<typename T>
     requires is_same_v<T, char>
 constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
-                      T value) noexcept -> void
+                      T value) noexcept -> Unit
 {
     usize const position{static_cast<usize>(length)};
     Span<char> const out{buffer.data(), ARGUMENT_BUFFER_SIZE};
     out[position] = value;
     length        = static_cast<char>(position + 1);
+    return Unit{};
 }
 
 /// Appends `true` or `false`.
@@ -199,7 +201,7 @@ constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
 template<typename T>
     requires is_same_v<T, bool>
 constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
-                      T value) noexcept -> void
+                      T value) noexcept -> Unit
 {
     StrView const word{
         value ? StrView{ "true", usize{4}}
@@ -212,6 +214,7 @@ constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
         out[position + i] = static_cast<char>(word[i]);
     }
     length = static_cast<char>(position + word.size());
+    return Unit{};
 }
 
 /// Appends the bytes of a view.
@@ -225,7 +228,7 @@ constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
 /// to the sink and never reaches this overload; it exists so every accepted
 /// value type has one spelling in `Formattable`.
 constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
-                      StrView text) noexcept -> void
+                      StrView text) noexcept -> Unit
 {
     usize const position{static_cast<usize>(length)};
     if (text.size() > ARGUMENT_BUFFER_SIZE - position)
@@ -238,6 +241,7 @@ constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
         out[position + i] = static_cast<char>(text[i]);
     }
     length = static_cast<char>(position + text.size());
+    return Unit{};
 }
 
 /// Appends the address of a pointer as lowercase hexadecimal behind `0x`.
@@ -252,7 +256,7 @@ constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
 /// a `reinterpret_cast`.
 template<AddressPointer T>
 constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
-                      T value) noexcept -> void
+                      T value) noexcept -> Unit
 {
     usize address{bit_cast<usize>(value)};
 
@@ -283,6 +287,7 @@ constexpr auto append(Array<char, ARGUMENT_BUFFER_SIZE>& buffer, char& length,
         ++position;
     }
     length = static_cast<char>(position);
+    return Unit{};
 }
 
 /// Writes one value to `sink`.
