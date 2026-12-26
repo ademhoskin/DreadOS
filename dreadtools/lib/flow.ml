@@ -226,6 +226,8 @@ let test_tier name =
           "--expect";
           "dread: boot ok";
           "--expect";
+          "dread: memmap ok";
+          "--expect";
           "dread: test smoke ok";
           "--exit-code";
           "0";

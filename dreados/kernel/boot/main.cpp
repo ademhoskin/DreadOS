@@ -106,7 +106,6 @@ extern "C" [[noreturn]] void kmain()
     using dreados::boot::memory::build_usable_map;
     using dreados::bootgen::cmdline;
     using dreadstd::core::contract_violation;
-    using dreados::bootgen::hhdm_offset;
     using dreados::boot::memory::K_USABLE_TYPE;
     using dreados::bootgen::memmap;
     using dreadstd::txt::printk;
@@ -123,7 +122,6 @@ extern "C" [[noreturn]] void kmain()
     }
 
     limine_memmap_response const* const response{memmap()};
-    u64 const hhdm{hhdm_offset()};
     constexpr usize K_MAX_BOOT_REGIONS{256};
     Array<BootRegion, K_MAX_BOOT_REGIONS> regions{};
     usize region_count{};
@@ -148,9 +146,14 @@ extern "C" [[noreturn]] void kmain()
         ++region_count;
     }
 
-    UsableMap const map{
+    UsableMap map{
         build_usable_map(Span<BootRegion const>{regions.data(), region_count}),
     };
+    if (map.span().empty())
+    {
+        early_exit(EXIT_BOOT_FAILED);
+    }
+    printk(sink, "dread: memmap ok");
 
     char const* const cmdline_text{cmdline()};
     if (cmdline_text == nullptr || !selects_smoke(as_view(cmdline_text)))

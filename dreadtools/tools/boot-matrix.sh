@@ -98,7 +98,8 @@ for preset in "${presets[@]}"; do
         bash dreados/tools/mkiso.sh --kernel "build/$preset/vmlinux" \
             --out "$iso" --cmdline "test=$variant quiet=0"
         "$dread" qemu --iso "$repo/$iso" \
-            --expect 'dread: boot ok' --expect "dread: test $variant ok" \
+            --expect 'dread: boot ok' --expect 'dread: memmap ok' \
+            --expect "dread: test $variant ok" \
             --exit-code 0 --serial "build/serial-$preset-$variant.log" \
             --timeout "$timeout"
         boots=$((boots + 1))
