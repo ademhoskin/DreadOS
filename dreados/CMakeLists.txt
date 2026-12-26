@@ -133,6 +133,11 @@ if(DREAD_BUILD_HOST_TESTS)
         "${CMAKE_CURRENT_SOURCE_DIR}/kernel/lib/*.cc")
 
     if(DREAD_HOSTABLE_SOURCES)
+        foreach(source IN LISTS DREAD_HOSTABLE_SOURCES)
+            if(source MATCHES "/mem\\.(cpp|cc|S)$")
+                set_source_files_properties("${source}" PROPERTIES COMPILE_OPTIONS "-fno-builtin")
+            endif()
+        endforeach()
         add_library(dread_core_host STATIC ${DREAD_HOSTABLE_SOURCES})
         target_include_directories(dread_core_host PUBLIC
             "${CMAKE_CURRENT_SOURCE_DIR}"
