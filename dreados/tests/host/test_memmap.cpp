@@ -14,22 +14,22 @@
 #include <doctest/doctest.h>
 #include <vector>
 
-using dreadstd::mm::PhysAddr;
-using dreadstd::core::Span;
-using dreadstd::core::u64;
-using dreadstd::core::usize;
 using dreados::boot::memory::BootRegion;
 using dreados::boot::memory::build_usable_map;
 using dreadstd_test::dies_by_signal;
 using dreados::boot::memory::exclude;
 using dreados::boot::memory::K_USABLE_TYPE;
 using dreados::boot::memory::MAX_USABLE_RANGES;
+using dreadstd::mm::PhysAddr;
+using dreadstd::core::Span;
+using dreadstd::core::u64;
 using dreados::boot::memory::UsableMap;
-using dreados::mm::UsableRange;
+using dreadstd::core::usize;
 
 namespace
 {
 using dreadstd::mm::PAGE_SIZE;
+using dreados::mm::UsableRange;
 
 constexpr u64 K_PAGE{PAGE_SIZE};
 

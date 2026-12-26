@@ -19,14 +19,14 @@
 #include <type_traits>
 #include <vector>
 
+using dreados::boot::memory::BumpAllocator;
+using dreadstd_test::dies_by_signal;
 using dreadstd::mm::PAGE_SIZE;
 using dreadstd::mm::PageError;
 using dreadstd::mm::PhysAddr;
 using dreadstd::core::Span;
 using dreadstd::core::u8;
 using dreadstd::core::usize;
-using dreados::boot::memory::BumpAllocator;
-using dreadstd_test::dies_by_signal;
 
 namespace
 {

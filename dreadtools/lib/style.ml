@@ -686,6 +686,10 @@ let using_prefix text =
     Some ("dreadstd", String.sub text 10 (String.length text - 10))
   else if String.starts_with ~prefix:"dread::" text then
     Some ("dread", String.sub text 7 (String.length text - 7))
+  else if String.starts_with ~prefix:"dreados::" text then
+    Some ("dreados", String.sub text 9 (String.length text - 9))
+  else if String.starts_with ~prefix:"dreadstd_test::" text then
+    Some ("dreadstd_test", String.sub text 15 (String.length text - 15))
   else None
 
 let find_word text word =
@@ -743,6 +747,11 @@ let qualification line =
       && String.sub line index 7 = "dread::"
       && boundary index
     then Some "dread"
+    else if
+      index + 9 <= length
+      && String.sub line index 9 = "dreados::"
+      && boundary index
+    then Some "dreados"
     else scan (index + 1)
   in
   scan 0
@@ -779,7 +788,8 @@ let is_out_of_line line =
     if
       not
         (String.starts_with ~prefix:"dreadstd::" rest
-        || String.starts_with ~prefix:"dread::" rest)
+        || String.starts_with ~prefix:"dread::" rest
+        || String.starts_with ~prefix:"dreados::" rest)
     then false
     else
       match Text.find_sub rest "(" 0 with

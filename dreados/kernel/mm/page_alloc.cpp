@@ -11,6 +11,8 @@ namespace
 {
 using dreadstd::core::Array;
 using dreadstd::sync::Atomic;
+using dreados::mm::ChunkBits;
+using dreados::mm::ChunkEntry;
 using dreadstd::core::min;
 using dreadstd::core::narrow_cast;
 using dreadstd::core::u16;
@@ -55,8 +57,7 @@ auto zero_bytes(u8* base, u64 bytes) noexcept -> Unit
 ///
 /// Idempotent: used by `init` and to give back the words of a run a race
 /// partly took, where another thread may have set some of the bits already.
-auto set_bits(dreados::mm::ChunkBits& chunk, u64 first, u64 count) noexcept
-    -> Unit
+auto set_bits(ChunkBits& chunk, u64 first, u64 count) noexcept -> Unit
 {
     u64 const end{first + count};
     for (usize word{first / 64}; word * 64 < end; ++word)
@@ -78,8 +79,7 @@ auto set_bits(dreados::mm::ChunkBits& chunk, u64 first, u64 count) noexcept
 ///
 /// Traps when any of them is already set: a free of a frame the allocator
 /// believes is in use means the caller freed it twice or never held it.
-auto mark_free(dreados::mm::ChunkBits& chunk, u16 first, u16 count) noexcept
-    -> Unit
+auto mark_free(ChunkBits& chunk, u16 first, u16 count) noexcept -> Unit
 {
     using dreadstd::core::contract_violation;
 
@@ -132,9 +132,7 @@ run_free(Array<u64, 8> const& snapshot, u64 first, u64 count) noexcept -> bool
 /// the whole run.
 ///
 /// @return false when a race took bits this attempt still needed
-auto claim_run_words(dreados::mm::ChunkBits& chunk,
-                     u64 first,
-                     u64 count) noexcept -> bool
+auto claim_run_words(ChunkBits& chunk, u64 first, u64 count) noexcept -> bool
 {
     u64 const end{first + count};
     for (usize word{first / 64}; word <= (end - 1) / 64; ++word)
@@ -167,9 +165,7 @@ auto claim_run_words(dreados::mm::ChunkBits& chunk,
 /// run spans at most two words because `count` is at most 64.
 ///
 /// @return false when no run is free or a racing thread took part of it
-auto try_take_run(dreados::mm::ChunkBits& chunk,
-                  u64 count,
-                  u64& out_first) noexcept -> bool
+auto try_take_run(ChunkBits& chunk, u64 count, u64& out_first) noexcept -> bool
 {
     Array<u64, 8> snapshot{};
     for (usize word{usize{0}}; word < 8; ++word)
@@ -229,7 +225,7 @@ auto region_add(Atomic<u32>& region, u32 delta) noexcept -> Unit
 /// Swaps one fully-free chunk's state word to the huge flag with one CAS.
 ///
 /// @return false when the chunk is not fully free or a race won the CAS
-auto claim_chunk_as_huge(dreados::mm::ChunkEntry& entry) noexcept -> bool
+auto claim_chunk_as_huge(ChunkEntry& entry) noexcept -> bool
 {
     u32 state{entry.m_state.load_relaxed()};
     for (;;)

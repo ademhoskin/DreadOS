@@ -13,9 +13,9 @@
 namespace
 {
 using dreadstd::core::u64;
-using dreadstd::core::usize;
 using dreados::boot::memory::UsableMap;
 using dreados::mm::UsableRange;
+using dreadstd::core::usize;
 
 /// @return whether `[base, base + length)` fits in `u64`
 [[nodiscard]] auto fits(u64 base, u64 length) noexcept -> bool
@@ -48,6 +48,7 @@ auto insert_span(UsableMap& map, u64 lo, u64 hi) noexcept -> void
 {
     using dreadstd::core::contract_violation;
     using dreadstd::core::max;
+    using dreados::boot::memory::MAX_USABLE_RANGES;
     using dreadstd::core::min;
     using dreadstd::mm::PhysAddr;
 
@@ -64,7 +65,7 @@ auto insert_span(UsableMap& map, u64 lo, u64 hi) noexcept -> void
 
     if (first == last)
     {
-        if (map.m_count == dreados::boot::memory::MAX_USABLE_RANGES)
+        if (map.m_count == MAX_USABLE_RANGES)
         {
             contract_violation();
         }

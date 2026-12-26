@@ -30,7 +30,10 @@
 
 namespace
 {
+using dreadstd_test::dies_by_signal;
+using dreados::mm::FrameAllocator;
 using dreadstd::mm::LargePageSource;
+using dreados::mm::Metadata;
 using dreadstd::mm::NodeId;
 using dreadstd::mm::PAGE_SIZE;
 using dreadstd::mm::PageError;
@@ -38,18 +41,14 @@ using dreadstd::mm::PageSize;
 using dreadstd::mm::PageSource;
 using dreadstd::mm::PhysAddr;
 using dreadstd::core::Span;
+using dreados::mm::Tables;
 using dreadstd::core::u16;
 using dreadstd::core::u32;
 using dreadstd::core::u64;
 using dreadstd::core::u8;
 using dreadstd::core::Unit;
-using dreadstd::core::usize;
-
-using dreados::mm::FrameAllocator;
-using dreados::mm::Metadata;
-using dreados::mm::Tables;
 using dreados::mm::UsableRange;
-using dreadstd_test::dies_by_signal;
+using dreadstd::core::usize;
 
 constexpr u64 K_FRAME{PAGE_SIZE};
 constexpr u64 K_CHUNK{2UL * 1024 * 1024};

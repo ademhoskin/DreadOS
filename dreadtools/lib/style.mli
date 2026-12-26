@@ -4,7 +4,8 @@
     The rules are enforced over every [.cpp] and [.hpp] under [dreadstd/] and
     [dreados/], with [external/], [third_party/] and build output skipped:
 
-    - a qualified [dreadstd::] or [dread::] name may not appear at a use site;
+    - a qualified [dreadstd::], [dread::] or [dreados::] name may not appear at
+      a use site;
     - [using namespace] is not allowed;
     - every named using declaration sits at the narrowest scope that encloses
       all of its uses, at the top of that scope, and each block is sorted
