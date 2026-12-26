@@ -12,7 +12,7 @@ extern "C"
     [[noreturn]] void boot_failed();
 } // extern "C"
 
-namespace dread::bootgen
+namespace dreados::bootgen
 {
 
 /// The Limine response, validated.
@@ -27,4 +27,4 @@ auto memmap() -> limine_memmap_response const*;
 /// True when the loaded base revision is valid and at least [minimum].
 auto base_revision_ok(dreadstd::core::u64 minimum) -> bool;
 
-} // namespace dread::bootgen
+} // namespace dreados::bootgen

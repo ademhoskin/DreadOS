@@ -43,7 +43,7 @@ extern "C"
         limine_requests_end[] = LIMINE_REQUESTS_END_MARKER;
 }
 
-namespace dread::bootgen
+namespace dreados::bootgen
 {
 auto cmdline() -> char const*
 {
@@ -82,4 +82,4 @@ auto base_revision_ok(u64 minimum) -> bool
            LIMINE_LOADED_BASE_REVISION(limine_base_revision) >= minimum;
 }
 
-} // namespace dread::bootgen
+} // namespace dreados::bootgen

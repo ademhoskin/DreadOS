@@ -100,20 +100,18 @@ auto selects_smoke(StrView cmdline) -> bool
 
 extern "C" [[noreturn]] void kmain()
 {
-    using dread::bootgen::base_revision_ok;
-    using dread::bootgen::cmdline;
-    using dreadstd::txt::printk;
-    using dread::bootgen::memmap;
-    using dread::bootgen::hhdm_offset;
-    using dreados::boot::memory::build_usable_map;
-    using dreadstd::core::u64;
-    using dreadstd::core::usize;
     using dreadstd::core::Array;
+    using dreados::bootgen::base_revision_ok;
     using dreados::boot::memory::BootRegion;
-    using dreados::boot::memory::UsableMap;
+    using dreados::boot::memory::build_usable_map;
+    using dreados::bootgen::cmdline;
     using dreadstd::core::contract_violation;
-    using dreadstd::core::Span;
+    using dreados::bootgen::hhdm_offset;
     using dreados::boot::memory::K_USABLE_TYPE;
+    using dreados::bootgen::memmap;
+    using dreadstd::txt::printk;
+    using dreadstd::core::Span;
+    using dreados::boot::memory::UsableMap;
 
     serial_init();
     SerialSink sink{};

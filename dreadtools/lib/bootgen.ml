@@ -134,7 +134,7 @@ let render_requests_hpp () =
     \    /// defines it.\n\
     \    [[noreturn]] void boot_failed();\n\
      } // extern \"C\"\n\n\
-     namespace dread::bootgen\n\
+     namespace dreados::bootgen\n\
      {\n";
   List.iter
     (fun request ->
@@ -148,7 +148,7 @@ let render_requests_hpp () =
     "\n\
      /// True when the loaded base revision is valid and at least [minimum].\n\
      auto base_revision_ok(dreadstd::core::u64 minimum) -> bool;\n\n\
-     } // namespace dread::bootgen\n";
+     } // namespace dreados::bootgen\n";
   finalize (Buffer.contents buffer)
 
 let render_requests_cpp () =
@@ -182,7 +182,7 @@ let render_requests_cpp () =
      volatile u64\n\
     \        limine_requests_end[] = LIMINE_REQUESTS_END_MARKER;\n\
      }\n\n\
-     namespace dread::bootgen\n\
+     namespace dreados::bootgen\n\
      {\n";
   List.iteri
     (fun index request ->
@@ -226,7 +226,7 @@ let render_requests_cpp () =
     \    return LIMINE_LOADED_BASE_REVISION_VALID(limine_base_revision) &&\n\
     \           LIMINE_LOADED_BASE_REVISION(limine_base_revision) >= minimum;\n\
      }\n\n\
-     } // namespace dread::bootgen\n";
+     } // namespace dreados::bootgen\n";
   finalize (Buffer.contents buffer)
 
 (* ------------------------------------------------------------------ *)
