@@ -1,4 +1,4 @@
-// Tests for dreados::boot::memory::build_usable_map and exclude -- the boot
+// Tests for dreados::boot::mm::build_usable_map and exclude -- the boot
 // bridge from the Limine memory map to page-aligned usable spans.
 //
 // The cases are derived from the documented contract, not the implementation:
@@ -14,16 +14,16 @@
 #include <doctest/doctest.h>
 #include <vector>
 
-using dreados::boot::memory::BootRegion;
-using dreados::boot::memory::build_usable_map;
+using dreados::boot::mm::BootRegion;
+using dreados::boot::mm::build_usable_map;
 using dreadstd_test::dies_by_signal;
-using dreados::boot::memory::exclude;
-using dreados::boot::memory::K_USABLE_TYPE;
-using dreados::boot::memory::MAX_USABLE_RANGES;
+using dreados::boot::mm::exclude;
+using dreados::boot::mm::K_USABLE_TYPE;
+using dreados::boot::mm::MAX_USABLE_RANGES;
 using dreadstd::mm::PhysAddr;
 using dreadstd::core::Span;
 using dreadstd::core::u64;
-using dreados::boot::memory::UsableMap;
+using dreados::boot::mm::UsableMap;
 using dreadstd::core::usize;
 
 namespace

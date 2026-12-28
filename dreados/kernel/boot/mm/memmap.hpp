@@ -20,7 +20,7 @@
 #include "dreadstd/mm/addr.hpp"
 #include "kernel/mm/page_alloc.hpp"
 
-namespace dreados::boot::memory
+namespace dreados::boot::mm
 {
 
 /// One memory-map entry, in Limine's field order.
@@ -80,4 +80,4 @@ build_usable_map(dreadstd::core::Span<BootRegion const> regions) noexcept
 auto exclude(UsableMap& map,
              dreadstd::mm::PhysAddr start,
              dreadstd::core::usize bytes) noexcept -> void;
-} // namespace dreados::boot::memory
+} // namespace dreados::boot::mm

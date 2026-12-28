@@ -1,4 +1,4 @@
-// Tests for dreados::boot::memory::BumpAllocator -- the boot frame allocator.
+// Tests for dreados::boot::mm::BumpAllocator -- the boot frame allocator.
 //
 // The cases are derived from the class's stated contract, not from the
 // implementation. The two traps (a bad region in `over`, and any `free_pages`)
@@ -19,7 +19,7 @@
 #include <type_traits>
 #include <vector>
 
-using dreados::boot::memory::BumpAllocator;
+using dreados::boot::mm::BumpAllocator;
 using dreadstd_test::dies_by_signal;
 using dreadstd::mm::PAGE_SIZE;
 using dreadstd::mm::PageError;

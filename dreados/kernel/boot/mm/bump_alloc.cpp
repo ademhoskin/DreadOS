@@ -5,7 +5,7 @@
 #include "dreadstd/core/span.hpp"
 #include "dreadstd/mm/mem.hpp"
 
-namespace dreados::boot::memory
+namespace dreados::boot::mm
 {
 
 using dreadstd::mm::ByteOffset;
@@ -109,4 +109,4 @@ auto BumpAllocator::zero_frames(PhysAddr page, usize count) noexcept -> Unit
     return Unit{};
 }
 
-} // namespace dreados::boot::memory
+} // namespace dreados::boot::mm

@@ -13,7 +13,7 @@
 namespace
 {
 using dreadstd::core::u64;
-using dreados::boot::memory::UsableMap;
+using dreados::boot::mm::UsableMap;
 using dreados::mm::UsableRange;
 using dreadstd::core::usize;
 
@@ -48,7 +48,7 @@ auto insert_span(UsableMap& map, u64 lo, u64 hi) noexcept -> void
 {
     using dreadstd::core::contract_violation;
     using dreadstd::core::max;
-    using dreados::boot::memory::MAX_USABLE_RANGES;
+    using dreados::boot::mm::MAX_USABLE_RANGES;
     using dreadstd::core::min;
     using dreadstd::mm::PhysAddr;
 
@@ -95,7 +95,7 @@ auto insert_span(UsableMap& map, u64 lo, u64 hi) noexcept -> void
 }
 } // namespace
 
-namespace dreados::boot::memory
+namespace dreados::boot::mm
 {
 using dreadstd::core::contract_violation;
 using dreadstd::mm::PhysAddr;
@@ -217,4 +217,4 @@ auto exclude(UsableMap& map, PhysAddr start, usize bytes) noexcept -> void
     };
     ++map.m_count;
 }
-} // namespace dreados::boot::memory
+} // namespace dreados::boot::mm

@@ -6,15 +6,16 @@
 #include "dreadstd/mm/addr.hpp"
 #include "dreadstd/mm/pages.hpp"
 
-namespace dreados::boot::memory
+namespace dreados::boot::mm
 {
 
 /// Boot-only linear page allocator over one usable Limine region.
 ///
 /// Single-threaded by construction: boot runs on one CPU, and the handoff to
-/// the runtime allocator (`dreados::kernel::mm`) ends this object's
-/// callability, so there is no lock. The suffix is always one contiguous run,
-/// so allocation needs no scan and no metadata beyond the cursor.
+/// the runtime `FrameAllocator` (`dreados::mm::FrameAllocator`) ends this
+/// object's callability, so there is no lock. The suffix is always one
+/// contiguous run, so allocation needs no scan and no metadata beyond the
+/// cursor.
 ///
 /// Frames come back zeroed: Limine memory is not guaranteed zeroed, so zeroing
 /// is this allocator's job, done through the caller-provided HHDM mapping.
@@ -87,4 +88,4 @@ private:
     dreadstd::mm::PhysAddr m_cursor;
     dreadstd::core::u8* m_hhdm_base;
 };
-} // namespace dreados::boot::memory
+} // namespace dreados::boot::mm
