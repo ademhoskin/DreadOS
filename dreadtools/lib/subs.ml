@@ -21,7 +21,6 @@ let subcommands =
     "clean";
     "status";
     "status-md";
-    "mutate";
     "mutate-full";
   ]
 

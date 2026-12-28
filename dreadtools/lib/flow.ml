@@ -151,7 +151,7 @@ let check rest =
   host_gate ();
   kernel_gate ();
   lint_dreadtools [];
-  run_command Workflows.command [];
+  if Sys.file_exists ".forgejo/workflows" then run_command Workflows.command [];
   run_command Bootgen.command [ "--check" ];
   run_command Umbrella.command [ "--check" ]
 
@@ -271,7 +271,7 @@ let usage_text =
   {|./dread <subcommand>
 
 check        the commit gate: fmt-check, style, tidy, budgets, harness, host,
-             kernel, lint, lint-workflows, gen --check
+             kernel, lint, gen --check
 check-full   check plus the qemu, shape and uapi tiers
 check-strict check-full, then every tier must have proved its claim
 test <tier>  one gate tier, default host: harness budgets host kernel qemu
@@ -290,7 +290,6 @@ build        cmake --preset debug, dune build @all, bridge
 clean        rm -rf build
 status       the gate table
 status-md    the gate table as Markdown
-mutate [config]  mutation lane, default mull.yaml
 mutate-full      mutation lane, mull-full.yaml
 
 Run inside the devshell: ./dread builds the harness on first use.|}
@@ -333,11 +332,6 @@ let dispatch argv =
       | "status-md" ->
           no_flags "status-md" rest;
           run_command Gates.command [ "status"; "--markdown" ]
-      | "mutate" -> (
-          match rest with
-          | [] -> mutate "mull.yaml"
-          | [ config ] -> mutate config
-          | _ -> raise (Error.usage "usage: ./dread mutate [<config>]"))
       | "mutate-full" ->
           no_flags "mutate-full" rest;
           mutate "mull-full.yaml"

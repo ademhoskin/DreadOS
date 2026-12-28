@@ -80,7 +80,7 @@ initialization and conversion policy live in [`docs/cpp.md`](docs/cpp.md) and
 | `harness` | the OCaml harness passes its own tests |
 | `host` | arch-free kernel code passes native tests under ASan/UBSan |
 | `kernel` | every TU builds with the kernel flags, `nm -u` is empty, no ctors |
-| `lint`, `lint-workflows` | shell scripts and workflow files pass shellcheck |
+| `lint` | shell scripts pass shellcheck |
 | `gen --check` | committed boot artifacts match their OCaml tables |
 
 `./dread check-full` adds `qemu`, `shape` and `uapi`. `./dread check-strict`

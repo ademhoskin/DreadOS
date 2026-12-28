@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
-# Mutation-test the host tier. `dread mutate [config]` runs mull.yaml (the
-# demonstration scope), `dread mutate-full` runs mull-full.yaml.
+# Mutation-test the host tier. `dread mutate-full` runs mull-full.yaml.
 #
 # The mutation devshell pins clang 22 because mull's compiler plugin is
 # version-locked to LLVM 22 on Linux; the default shell stays on 23. The build
 # is clean-first because the plugin embeds only the mutants its config selects:
-# a cached binary built for mull.yaml would under-report for mull-full.yaml,
-# and vice versa.
+# a cached binary built for another config would under-report.
 set -euo pipefail
 
 config="${1:?usage: mutate.sh <config>}"
-root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd -- "$root"
 export MULL_CONFIG="$PWD/$config"
 # The embedded script must not expand $PWD's variables in this shell.

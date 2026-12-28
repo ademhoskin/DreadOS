@@ -204,7 +204,7 @@ is excluded in `.clang-tidy` with the reason above the exclusion. Gate:
 | latency | wakeup jitter, forward rate (KVM) | `./dread bench latency` |
 
 Inside `./dread check`: `fmt-check`, `style`, `tidy`, `budgets`, `harness`,
-`host`, `kernel`, `lint`, `lint-workflows` and `bootgen --check`. `./dread
+`host`, `kernel`, `lint` and `bootgen --check`. `./dread
 check-full` adds `test qemu`, `test shape` and `test uapi`; `./dread
 check-strict` requires every tier to have proved its claim, not skipped it.
 `bench latency` and `bench uapi-bench` are standalone tiers outside both.

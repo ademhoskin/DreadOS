@@ -3,7 +3,7 @@ let usage =
 
 workflow subcommands (the ./dread entry point):
 check        the commit gate: fmt-check, style, tidy, budgets, harness, host,
-             kernel, lint, lint-workflows, gen --check
+             kernel, lint, gen --check
 check-full   check plus the qemu, shape and uapi tiers
 check-strict check-full, then every tier must have proved its claim
 test <tier>  one gate tier, default host: harness budgets host kernel qemu
@@ -22,7 +22,6 @@ build        cmake --preset debug, dune build @all, bridge
 clean        rm -rf build
 status       the gate table
 status-md    the gate table as Markdown
-mutate [config]  mutation lane, default mull.yaml
 mutate-full      mutation lane, mull-full.yaml
 
 harness-side commands (used by CI and the workflow subcommands):
