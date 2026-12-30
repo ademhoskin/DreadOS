@@ -35,6 +35,8 @@ public:
     /// @param hhdm_base virtual address of physical 0
     /// @pre the carve is at least `FrameAllocator::metadata_for(map).bytes` and
     /// outside every span
+    /// @pre the metadata table base, `hhdm_base + carve_base`, is cache-line
+    /// aligned (equivalently both `hhdm_base` and `carve_base` are)
     /// @post the allocator is ready and `alloc_pages`/`free_pages` may be
     /// called
     auto init(dreados::boot::mm::UsableMap const& map,
@@ -63,9 +65,9 @@ public:
     }
 
 private:
-    dreados::boot::mm::UsableMap m_map{};
     dreados::mm::FrameAllocator m_allocator{};
     dreadstd::core::u8* m_hhdm_base{nullptr};
+    dreados::boot::mm::UsableMap m_map{};
     bool m_ready{false};
 };
 

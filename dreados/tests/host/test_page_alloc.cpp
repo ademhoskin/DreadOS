@@ -3,14 +3,12 @@
 //
 // Derived from the class's stated contract (free_count == popcount of the chunk
 // bits, a full chunk is 512 free frames, huge pages are the same trick one and
-// two levels up), not from the implementation. The suite is expected to fail:
-// the shipped implementation is a stub that returns OutOfMemory for every
-// allocation, so only the compile-time shape case passes.
+// two levels up), not from the implementation.
 //
 // The bitmap oracle reads the metadata tables the allocator owns. The suite
-// lays out its own carve with the same public helpers `init` uses, so the
-// oracle inspects the bytes `init` was told to initialise rather than whatever
-// the stub happens to keep private.
+// lays out its own carve with the same public helpers `attach` uses, so the
+// oracle inspects the bytes `attach` was told to initialise rather than
+// whatever the allocator keeps private.
 
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "death.hpp"
@@ -19,8 +17,12 @@
 #include <algorithm>
 #include <atomic>
 #include <bit>
+#include <cstdint>
 #include <cstring>
 #include <doctest/doctest.h>
+#include <dreadstd/core/align.hpp>
+#include <dreadstd/core/byte_cast.hpp>
+#include <dreadstd/core/layout.hpp>
 #include <iostream>
 #include <string>
 #include <thread>
@@ -30,6 +32,9 @@
 
 namespace
 {
+using dreadstd::core::CACHE_LINE;
+using dreados::mm::ChunkBits;
+using dreados::mm::ChunkEntry;
 using dreadstd_test::dies_by_signal;
 using dreados::mm::FrameAllocator;
 using dreadstd::mm::LargePageSource;
@@ -40,6 +45,7 @@ using dreadstd::mm::PageError;
 using dreadstd::mm::PageSize;
 using dreadstd::mm::PageSource;
 using dreadstd::mm::PhysAddr;
+using dreados::mm::RegionEntry;
 using dreadstd::core::Span;
 using dreados::mm::Tables;
 using dreadstd::core::u16;
@@ -57,6 +63,8 @@ constexpr u64 K_FRAMES_PER_CHUNK{512};
 constexpr u64 K_CHUNKS_PER_REGION{512};
 constexpr u8 K_POISON{0xAA};
 constexpr u8 K_ZERO{0};
+/// Slack bytes added to the backing so the HHDM base can be aligned up.
+constexpr usize K_ALIGN_SLACK{CACHE_LINE};
 
 /// @return a usable span starting at `start` and `bytes` long
 [[nodiscard]] auto range(u64 start, u64 bytes) -> UsableRange
@@ -79,13 +87,25 @@ constexpr u8 K_ZERO{0};
     return top;
 }
 
+/// @return `base` rounded up to a cache-line boundary
+[[nodiscard]] auto align64(u8 const* base) -> u8*
+{
+    using dreadstd::core::align_up;
+    using dreadstd::core::bit_cast;
+    using dreadstd::core::from_address;
+    using dreadstd::core::usize;
+    auto const raw{bit_cast<usize>(base)};
+    return from_address<u8>(align_up<CACHE_LINE>(raw));
+}
+
 /// One allocator over a caller-chosen map, plus the backing store that stands
 /// in for the HHDM mapping.
 ///
 /// The metadata carve sits just past the managed bytes, inside the same backing
-/// block, at physical `top`. The managed bytes are poisoned before `init` runs,
-/// so a frame handed out that is not zeroed fails its assertion; the carve is
-/// left zeroed, which `init` is responsible for filling in.
+/// block, at physical `top`. The HHDM base is cache-line aligned within the
+/// backing so the carve, at `m_hhdm + m_top`, is too. The managed bytes are
+/// poisoned before `attach` runs, so a frame handed out that is not zeroed
+/// fails its assertion; the carve is left zeroed, which `attach` fills in.
 class System
 {
 public:
@@ -94,32 +114,51 @@ public:
         , m_meta(FrameAllocator::metadata_for(
               Span<UsableRange const>(m_map.data(), m_map.size())))
         , m_top(highest_end(m_map))
-        , m_backing(static_cast<usize>(m_top) + m_meta.bytes, K_ZERO)
-        , m_alloc(FrameAllocator::init(
-              PhysAddr::from_u64(m_top),
-              Span<UsableRange const>(m_map.data(), m_map.size()),
-              m_backing.data()))
+        , m_backing(static_cast<usize>(m_top) + m_meta.bytes + K_ALIGN_SLACK,
+                    K_ZERO)
+        , m_hhdm(align64(m_backing.data()))
     {
-        std::memset(m_backing.data(), K_POISON, static_cast<usize>(m_top));
+        std::memset(m_hhdm, K_POISON, static_cast<usize>(m_top));
+        m_alloc.attach(PhysAddr::from_u64(m_top),
+                       Span<UsableRange const>(m_map.data(), m_map.size()),
+                       m_hhdm);
     }
 
-    /// @return the metadata tables `init` was told to fill in
+    /// @return the metadata tables `attach` was told to fill in
     [[nodiscard]] auto tables() -> Tables
     {
-        return FrameAllocator::tables(
-            static_cast<void*>(m_backing.data() + m_top), m_meta);
+        return FrameAllocator::tables(static_cast<void*>(m_hhdm + m_top),
+                                      m_meta);
     }
 
     /// @return the byte at physical address `address`
     [[nodiscard]] auto at(PhysAddr address) -> u8*
     {
-        return m_backing.data() + address.to_u64();
+        return m_hhdm + address.to_u64();
     }
 
     /// @return the byte at physical address `address`
     [[nodiscard]] auto at(u64 address) -> u8*
     {
-        return m_backing.data() + address;
+        return m_hhdm + address;
+    }
+
+    /// @return the metadata layout the fixture computed
+    [[nodiscard]] auto meta() const noexcept -> Metadata
+    {
+        return m_meta;
+    }
+
+    /// @return the aligned HHDM base
+    [[nodiscard]] auto hhdm() noexcept -> u8*
+    {
+        return m_hhdm;
+    }
+
+    /// @return the metadata carve base, at `m_hhdm + m_top`
+    [[nodiscard]] auto carve() noexcept -> u8*
+    {
+        return m_hhdm + m_top;
     }
 
     [[nodiscard]] auto alloc() noexcept -> FrameAllocator&
@@ -132,7 +171,8 @@ private:
     Metadata m_meta;
     u64 m_top;
     std::vector<u8> m_backing;
-    FrameAllocator m_alloc;
+    u8* m_hhdm;
+    FrameAllocator m_alloc{};
 };
 
 [[nodiscard]] auto map_one_chunk() -> std::vector<UsableRange>
@@ -559,20 +599,65 @@ TEST_CASE("the allocator satisfies PageSource and LargePageSource")
                   "a page source is not movable");
     static_assert(!std::is_move_assignable_v<FrameAllocator>,
                   "a page source is not move-assignable");
+    static_assert(sizeof(ChunkBits) == CACHE_LINE,
+                  "ChunkBits is one cache line");
+    static_assert(alignof(ChunkBits) == CACHE_LINE,
+                  "ChunkBits is cache-line aligned");
+    static_assert(sizeof(ChunkEntry) == CACHE_LINE,
+                  "ChunkEntry is one cache line");
+    static_assert(alignof(ChunkEntry) == CACHE_LINE,
+                  "ChunkEntry is cache-line aligned");
+    static_assert(sizeof(RegionEntry) == CACHE_LINE,
+                  "RegionEntry is one cache line");
+    static_assert(alignof(RegionEntry) == CACHE_LINE,
+                  "RegionEntry is cache-line aligned");
+    static_assert(alignof(FrameAllocator) == CACHE_LINE,
+                  "the hint cache line aligns the allocator");
+    static_assert(sizeof(FrameAllocator) % CACHE_LINE == 0,
+                  "the hint cache line ends the allocator on a line boundary");
     CHECK(true);
 }
 
 TEST_CASE("init marks every usable frame free")
 {
     System system(map_one_chunk());
+    CHECK(reinterpret_cast<std::uintptr_t>(system.carve()) % CACHE_LINE == 0U);
+    CHECK(system.meta().bytes % CACHE_LINE == 0U);
 
     Tables const tables{system.tables()};
+    CHECK(reinterpret_cast<std::uintptr_t>(tables.bits) % CACHE_LINE == 0U);
+    CHECK(reinterpret_cast<std::uintptr_t>(tables.entries) % CACHE_LINE == 0U);
+    CHECK(reinterpret_cast<std::uintptr_t>(tables.regions) % CACHE_LINE == 0U);
     CHECK(tables.chunk_count == 1);
     CHECK(tables.region_count == 1);
     CHECK(chunk_free(tables, 0) == 512);
     CHECK(chunk_huge(tables, 0) == 0);
     CHECK(region_full(tables, 0) == 1);
     expect_oracle(system);
+}
+
+TEST_CASE("init returns a directly initializable allocator")
+{
+    std::vector<UsableRange> map{range(0, K_CHUNK)};
+    Span<UsableRange const> const spans{map.data(), map.size()};
+    Metadata const meta{FrameAllocator::metadata_for(spans)};
+    u64 const top{highest_end(map)};
+    std::vector<u8> backing(
+        static_cast<usize>(top) + meta.bytes + K_ALIGN_SLACK, K_ZERO);
+    u8* const hhdm{align64(backing.data())};
+    std::memset(hhdm, K_POISON, static_cast<usize>(top));
+    FrameAllocator allocator{
+        FrameAllocator::init(PhysAddr::from_u64(top), spans, hhdm),
+    };
+
+    auto const page{allocator.alloc_pages(usize{1})};
+    REQUIRE(page.has_value());
+    CHECK(page.value().to_u64() % PAGE_SIZE == 0);
+    CHECK(all_bytes_are(Span<u8 const>(hhdm + page.value().to_u64(), PAGE_SIZE),
+                        K_ZERO));
+    allocator.free_pages(page.value(), usize{1});
+    CHECK(all_bytes_are(Span<u8 const>(hhdm + page.value().to_u64(), PAGE_SIZE),
+                        K_ZERO));
 }
 
 TEST_CASE("alloc_pages returns contiguous, zeroed, aligned frames")

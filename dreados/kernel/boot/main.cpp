@@ -1,6 +1,7 @@
 #include "dreadstd/core/align.hpp"
 #include "dreadstd/core/byte_cast.hpp"
 #include "dreadstd/core/contract.hpp"
+#include "dreadstd/core/layout.hpp"
 #include "dreadstd/mm/pages.hpp"
 #include "kernel/boot/mm/bump_alloc.hpp"
 #include "kernel/mm/kernel_mem.hpp"
@@ -189,6 +190,7 @@ extern "C" [[noreturn]] void kmain()
     using dreados::boot::mm::BootRegion;
     using dreados::boot::mm::build_usable_map;
     using dreados::boot::mm::BumpAllocator;
+    using dreadstd::core::CACHE_LINE;
     using dreados::bootgen::cmdline;
     using dreadstd::core::contract_violation;
     using dreados::boot::mm::exclude;
@@ -248,6 +250,10 @@ extern "C" [[noreturn]] void kmain()
     };
 
     u8* const hhdm{from_address<u8>(u64{hhdm_offset()})};
+    if (!is_aligned<CACHE_LINE>(u64{hhdm_offset()}))
+    {
+        early_exit(EXIT_BOOT_FAILED);
+    }
     Metadata const meta{FrameAllocator::metadata_for(map.span())};
     usize const carve_bytes{align_up<PAGE_SIZE>(meta.bytes)};
 
@@ -272,6 +278,10 @@ extern "C" [[noreturn]] void kmain()
 
     auto const carved{bump.take_carve_out(meta.bytes)};
     if (!carved.has_value())
+    {
+        early_exit(EXIT_BOOT_FAILED);
+    }
+    if (!is_aligned<CACHE_LINE>(carved.value().to_u64()))
     {
         early_exit(EXIT_BOOT_FAILED);
     }

@@ -3,6 +3,7 @@
 #include "kernel/mm/page_alloc.hpp"
 
 #include "dreadstd/core/byte_cast.hpp"
+#include "dreadstd/core/layout.hpp"
 #include "dreadstd/core/math.hpp"
 #include "dreadstd/core/narrow.hpp"
 #include "dreadstd/core/widths.hpp"
@@ -264,6 +265,7 @@ using dreadstd::core::usize;
 auto FrameAllocator::metadata_for(Span<UsableRange const> map) noexcept
     -> Metadata
 {
+    using dreadstd::core::CACHE_LINE;
     using dreadstd::core::u64;
 
     u64 const top{
@@ -279,7 +281,7 @@ auto FrameAllocator::metadata_for(Span<UsableRange const> map) noexcept
         (chunk_count * sizeof(ChunkBits)) + (chunk_count * sizeof(ChunkEntry)) +
             (region_count * sizeof(RegionEntry)),
     };
-    usize const bytes{(raw + usize{7}) & ~usize{7}};
+    usize const bytes{(raw + (CACHE_LINE - 1)) & ~usize{CACHE_LINE - 1}};
     return Metadata{
         .bytes = bytes,
         .chunk_count = chunk_count,
@@ -383,7 +385,7 @@ auto FrameAllocator::attach(PhysAddr carve_base,
     m_chunk_count = t.chunk_count;
     m_region_count = t.region_count;
     m_hhdm_base = hhdm_base;
-    m_hint.store_relaxed(u64{0});
+    m_hint.value.store_relaxed(u64{0});
     return Unit{};
 }
 
@@ -408,7 +410,7 @@ auto FrameAllocator::alloc_pages(usize count) noexcept
 
     for (u64 step{u64{0}}; step < m_chunk_count; ++step)
     {
-        u64 const chunk{(m_hint.load_relaxed() + step) % m_chunk_count};
+        u64 const chunk{(m_hint.value.load_relaxed() + step) % m_chunk_count};
         ChunkEntry& entry{m_entries[chunk]};
 
         u32 const seen{entry.m_state.load_relaxed()};
@@ -458,7 +460,7 @@ auto FrameAllocator::alloc_pages(usize count) noexcept
             continue;
         }
 
-        m_hint.store_relaxed(chunk);
+        m_hint.value.store_relaxed(chunk);
         u64 const address{(chunk * K_CHUNK) + (first * PAGE_SIZE)};
         zero_bytes(m_hhdm_base + address, count * PAGE_SIZE);
         return Result<PhysAddr, PageError>::ok(PhysAddr::from_u64(address));
@@ -566,7 +568,7 @@ auto FrameAllocator::claim_chunk_huge(u64& out_address) noexcept -> bool
 {
     for (u64 step{u64{0}}; step < m_chunk_count; ++step)
     {
-        u64 const chunk{(m_hint.load_relaxed() + step) % m_chunk_count};
+        u64 const chunk{(m_hint.value.load_relaxed() + step) % m_chunk_count};
         if (!claim_chunk_as_huge(m_entries[chunk]))
         {
             continue;
@@ -574,7 +576,7 @@ auto FrameAllocator::claim_chunk_huge(u64& out_address) noexcept -> bool
 
         region_add(m_regions[chunk / K_CHUNKS_PER_REGION].m_state, -u32{1});
 
-        m_hint.store_relaxed(chunk);
+        m_hint.value.store_relaxed(chunk);
         out_address = chunk * K_CHUNK;
         return true;
     }

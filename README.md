@@ -30,17 +30,23 @@ re-execs itself inside the Nix devshell when the OCaml toolchain is not on
 
 ```
 Limine memmap -> BootRegion[] -> build_usable_map() -> UsableMap
-             -> BumpAllocator + metadata carve
-             -> exclude consumed frames
-             -> FrameAllocator::init()
+             -> choose a span for the metadata carve
+             -> BumpAllocator::take_carve_out()
+             -> exclude(map, consumed frames)
+             -> KernelMemory::init()
+             -> FrameAllocator::attach() -> fill_tables()
 ```
 
 `dread bootgen` generates the Limine request declarations and linker script
 from typed OCaml tables. `kmain()` reads the map and HHDM base through those
 generated accessors, builds the sorted, page-aligned `UsableMap`, carves the
-frame allocator's metadata out of a bump region, and initializes the runtime
-allocator. The smoke test allocates and frees one page before exiting through
-QEMU's debug port.
+frame allocator's metadata out of a bump region, excludes the consumed frames,
+and initializes the persistent `KernelMemory` (a `constinit` singleton in
+`.bss`) over the remaining spans. The smoke test allocates four distinct
+aligned pages, paints each with a distinct byte pattern through the HHDM and
+verifies all of them (catching aliasing), frees them, and reallocates to
+confirm a zeroed frame before exiting through QEMU's debug port. The design is
+in [`docs/memory.md`](docs/memory.md).
 
 The QEMU matrix asserts these serial markers in order:
 
@@ -102,7 +108,7 @@ probe that says this checkout can run it.
 | `dreadtools/` | OCaml harness: gates, QEMU, budgets, bootgen, style, tidy |
 | `dreadstd/` | vendored toolkit with its own tests and gate |
 | `external/limine/` | pinned Limine v12.11.1 bootloader and protocol header |
-| `docs/` | C++ and OCaml conventions, generator design |
+| `docs/` | C++ and OCaml conventions, generator and memory design |
 | `CMakePresets.json` | `debug`, `release`, `shape`, `host` and `mutation` presets |
 | `flake.nix` | pinned devshell |
 | `dread.yaml` | host-only QEMU knobs |

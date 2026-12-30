@@ -135,6 +135,7 @@ apply to it.
 - `README.md` — the current overview, layout and status entry point.
 - `docs/cpp.md` and `docs/ocaml.md` — the C++ and OCaml convention documents; read them instead of re-deriving style and conversion rules.
 - `docs/generators.md` — the design doc for generated artifacts: what `dread bootgen` builds today and the proposed `dread schema` IDL.
+- `docs/memory.md` — the design doc for the persistent memory state: the boot handoff, `KernelMemory` and the `FrameAllocator`.
 - `dread gates status` — the only status source. Do not mirror status elsewhere.
 - `dreados/kernel/` — boot, arch and memory management; drivers and the network stack as they land.
 - `dreados/tests/budgets/` — the recorded budget numbers and each gate's threshold.

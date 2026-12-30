@@ -4,10 +4,11 @@
 /// @brief The LLFREE-lower frame allocator: bitfields, no lock, CAS alloc/free.
 ///
 /// One `ChunkBits` per 2 MiB chunk (eight 64-bit words, a set bit is a free
-/// frame), one packed `ChunkEntry` word for its free counter and huge flag, one
-/// packed `RegionEntry` word per 1 GiB for its count of fully-free chunks and
-/// its Huge1g flag. Every state transition is one CAS on the packed word, and
-/// a reader that decides "allocatable" or "huge" CASes the same word it read.
+/// frame), one `ChunkEntry` word in its own cache line for its free counter
+/// and huge flag, one `RegionEntry` word in its own cache line per 1 GiB for
+/// its count of fully-free chunks and its Huge1g flag. Every state transition
+/// is one CAS on the entry word, and a reader that decides "allocatable" or
+/// "huge" CASes the same word it read.
 ///
 /// The invariant the implementation keeps is `free_count == popcount(chunk
 /// bits)` for every chunk that is not out as a huge page; a chunk whose counter
@@ -21,7 +22,9 @@
 /// in-place initialization of a long-lived allocator, and the static
 /// metadata helpers. The metadata tables are laid out inside a carve-out the
 /// boot allocator hands over, so `metadata_for` says how large that carve
-/// must be and `tables` says where the three tables sit in it.
+/// must be and `tables` says where the three tables sit in it. The carve base
+/// and `metadata_for(map).bytes` are both cache-line aligned, so every
+/// one-cache-line `ChunkBits`, `ChunkEntry` and `RegionEntry` is aligned.
 ///
 /// @unc Double free, a forged (address, count) pair, and a free of a run that
 /// was never handed out are unrepresentable in the concepts; the implementation
@@ -30,6 +33,7 @@
 /// the node the hardware has.
 
 #include "dreadstd/core/array.hpp"
+#include "dreadstd/core/layout.hpp"
 #include "dreadstd/core/span.hpp"
 #include "dreadstd/core/unit.hpp"
 #include "dreadstd/core/widths.hpp"
@@ -43,7 +47,9 @@ namespace dreados::mm
 /// 512-bit allocation map for one 2 MiB chunk: 8 words, 64 frames each.
 ///
 /// A set bit is a free frame. Naturally aligned, as `AtomicValue` requires.
-struct ChunkBits
+/// One cache line (64 bytes): two chunks' bitmaps never share a line, so a
+/// set or clear in one chunk does not false-share with another.
+struct alignas(dreadstd::core::CACHE_LINE) ChunkBits
 {
     dreadstd::core::Array<dreadstd::sync::Atomic<dreadstd::core::u64>, 8>
         m_word; ///< word `w` holds frames `w * 64` through `w * 64 + 63`
@@ -55,8 +61,9 @@ struct ChunkBits
 /// the chunk is out as one Huge2m page. Count 512 and the flag are mutually
 /// exclusive by construction: claiming the chunk swaps 512 for the flag in one
 /// CAS, and a free that would push the count past 512 traps in the bitmap
-/// first. Ten bits are needed because 512 does not fit in nine.
-struct ChunkEntry
+/// first. Ten bits are needed because 512 does not fit in nine. One cache line
+/// (64 bytes): state updates in one chunk never false-share with another.
+struct alignas(dreadstd::core::CACHE_LINE) ChunkEntry
 {
     dreadstd::sync::Atomic<dreadstd::core::u32>
         m_state; ///< bits 0..9 free frames, bit 10 Huge2m, bits 11..31 zero
@@ -66,11 +73,13 @@ struct ChunkEntry
 ///
 /// Bits 0 through 9 hold the number of chunks with `free == 512`, 0 to 512;
 /// bit 10 is set while the region is out as one Huge1g page. Same layout and
-/// same one-CAS transitions as `ChunkEntry`, one level up.
+/// same one-CAS transitions as `ChunkEntry`, one level up, in its own cache
+/// line (64 bytes) so state updates in one region never false-share with
+/// another.
 ///
 /// Chunks are indexed absolutely, so a region is 1 GiB aligned and contiguous
 /// by construction.
-struct RegionEntry
+struct alignas(dreadstd::core::CACHE_LINE) RegionEntry
 {
     dreadstd::sync::Atomic<dreadstd::core::u32>
         m_state; ///< bits 0..9 fully-free chunks, bit 10 Huge1g, bits 11..31
@@ -87,8 +96,9 @@ struct UsableRange
 /// What a carve-out for the metadata needs.
 struct Metadata
 {
-    dreadstd::core::usize bytes{0};      ///< carve size, eight-byte aligned
-    dreadstd::core::u64 chunk_count{0};  ///< 2 MiB chunks covered by the map
+    dreadstd::core::usize bytes{0};     ///< carve size, cache-line aligned; the
+                                        ///< virtual table base is too
+    dreadstd::core::u64 chunk_count{0}; ///< 2 MiB chunks covered by the map
     dreadstd::core::u64 region_count{0}; ///< 1 GiB regions covered by the map
 };
 
@@ -120,6 +130,8 @@ public:
     /// @pre this allocator is default-constructed or not in use
     /// @pre the carve is at least `metadata_for(map).bytes` bytes and outside
     /// every usable span
+    /// @pre the metadata table base, `hhdm_base + carve_base`, is cache-line
+    /// aligned (equivalently both `hhdm_base` and `carve_base` are)
     /// @post the allocator behaves as one `init` returned for the same map
     auto attach(dreadstd::mm::PhysAddr carve_base,
                 dreadstd::core::Span<UsableRange const> map,
@@ -136,7 +148,9 @@ public:
 
     /// Places the metadata tables in a carve.
     ///
-    /// @param carve_base the first byte of the carve; eight-byte aligned
+    /// @param carve_base the first byte of the carve, the virtual metadata
+    /// table base; cache-line aligned so every `ChunkBits` entry is one aligned
+    /// cache line
     /// @param meta the layout `metadata_for` returned for the same map
     /// @return the three tables and the counts they cover
     [[nodiscard]] static auto tables(void* carve_base,
@@ -150,6 +164,8 @@ public:
     /// @return the allocator; its tables sit at `hhdm_base + carve_base`
     /// @pre the carve is at least `metadata_for(map).bytes` bytes and outside
     /// every usable span
+    /// @pre the metadata table base, `hhdm_base + carve_base`, is cache-line
+    /// aligned (equivalently both `hhdm_base` and `carve_base` are)
     [[nodiscard]] static auto init(dreadstd::mm::PhysAddr carve_base,
                                    dreadstd::core::Span<UsableRange const> map,
                                    dreadstd::core::u8* hhdm_base) noexcept
@@ -247,7 +263,10 @@ private:
     RegionEntry* m_regions{nullptr};
     dreadstd::core::u64 m_chunk_count{0};
     dreadstd::core::u64 m_region_count{0};
-    dreadstd::sync::Atomic<dreadstd::core::u64> m_hint{};
     dreadstd::core::u8* m_hhdm_base{nullptr};
+    /// Hint on its own cache line so hint writes do not invalidate the table
+    /// pointers line.
+    dreadstd::core::CacheLine<dreadstd::sync::Atomic<dreadstd::core::u64>>
+        m_hint{};
 };
 } // namespace dreados::mm

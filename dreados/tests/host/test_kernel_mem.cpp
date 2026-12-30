@@ -12,8 +12,12 @@
 #include "kernel/mm/kernel_mem.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <doctest/doctest.h>
+#include <dreadstd/core/align.hpp>
+#include <dreadstd/core/byte_cast.hpp>
+#include <dreadstd/core/layout.hpp>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -32,6 +36,7 @@ using dreadstd::core::usize;
 
 namespace
 {
+using dreadstd::core::CACHE_LINE;
 using dreadstd::mm::PageSource;
 using dreadstd::core::Unit;
 
@@ -43,6 +48,8 @@ constexpr u64 K_BYTES{K_FRAMES * PAGE_SIZE};
 constexpr u8 K_POISON{0xAA};
 /// The zero byte every newly handed-out frame must hold.
 constexpr u8 K_ZERO{0};
+/// Slack bytes added to the backing so the HHDM base can be aligned up.
+constexpr usize K_ALIGN_SLACK{CACHE_LINE};
 
 /// @return the fixture's single usable memory-map entry
 [[nodiscard]] auto usable_region() -> BootRegion
@@ -85,13 +92,25 @@ constexpr u8 K_ZERO{0};
     return build_usable_map(Span<BootRegion const>(regions, usize{1}));
 }
 
+/// @return `base` rounded up to a cache-line boundary
+[[nodiscard]] auto align64(u8 const* base) -> u8*
+{
+    using dreadstd::core::align_up;
+    using dreadstd::core::bit_cast;
+    using dreadstd::core::from_address;
+    using dreadstd::core::usize;
+    auto const raw{bit_cast<usize>(base)};
+    return from_address<u8>(align_up<CACHE_LINE>(raw));
+}
+
 /// One initialized KernelMemory plus the backing store that stands in for the
 /// HHDM mapping.
 ///
 /// The metadata carve sits just past the managed bytes, inside the same backing
-/// block, at physical `top`. The managed bytes are poisoned before `init` runs,
-/// so a handed-out frame that is not zeroed fails its assertion; the carve is
-/// left zeroed, which `init` fills in.
+/// block, at physical `top`. The HHDM base is cache-line aligned within the
+/// backing so the carve, at `m_hhdm + m_top`, is too. The managed bytes are
+/// poisoned before `init` runs, so a handed-out frame that is not zeroed fails
+/// its assertion; the carve is left zeroed, which `init` fills in.
 class System
 {
 public:
@@ -99,28 +118,36 @@ public:
         : m_map(usable_map(entry))
         , m_meta(FrameAllocator::metadata_for(m_map.span()))
         , m_top(highest_end(m_map))
-        , m_backing(static_cast<usize>(m_top) + m_meta.bytes, K_ZERO)
+        , m_backing(static_cast<usize>(m_top) + m_meta.bytes + K_ALIGN_SLACK,
+                    K_ZERO)
+        , m_hhdm(align64(m_backing.data()))
     {
-        std::memset(m_backing.data(), K_POISON, static_cast<usize>(m_top));
-        m_mem.init(m_map, PhysAddr::from_u64(m_top), m_backing.data());
+        std::memset(m_hhdm, K_POISON, static_cast<usize>(m_top));
+        m_mem.init(m_map, PhysAddr::from_u64(m_top), m_hhdm);
     }
 
     /// @return the byte at physical address `address`
     [[nodiscard]] auto at(PhysAddr address) -> u8*
     {
-        return m_backing.data() + address.to_u64();
+        return m_hhdm + address.to_u64();
     }
 
     /// @return the byte at physical address `address`
     [[nodiscard]] auto at(u64 address) -> u8*
     {
-        return m_backing.data() + address;
+        return m_hhdm + address;
     }
 
     /// @return the HHDM base the wrapper was handed
     [[nodiscard]] auto hhdm() noexcept -> u8*
     {
-        return m_backing.data();
+        return m_hhdm;
+    }
+
+    /// @return the metadata carve base, at `m_hhdm + m_top`
+    [[nodiscard]] auto carve() noexcept -> u8*
+    {
+        return m_hhdm + m_top;
     }
 
     [[nodiscard]] auto mem() noexcept -> KernelMemory&
@@ -133,6 +160,7 @@ private:
     Metadata m_meta{};
     u64 m_top{0};
     std::vector<u8> m_backing;
+    u8* m_hhdm;
     KernelMemory m_mem{};
 };
 
@@ -212,6 +240,7 @@ TEST_CASE("after init alloc_pages returns aligned zeroed pages")
 {
     BootRegion const entry{usable_region()};
     System system{entry};
+    CHECK(reinterpret_cast<std::uintptr_t>(system.carve()) % CACHE_LINE == 0U);
 
     auto const page{system.mem().alloc_pages(usize{1})};
     REQUIRE(page.has_value());
@@ -283,32 +312,31 @@ TEST_CASE("kernel_memory singleton forwards to the free entry points")
     map = build_usable_map(Span<BootRegion const>(&entry, usize{1}));
     Metadata const meta{FrameAllocator::metadata_for(map.span())};
     u64 const top{highest_end(map)};
-    backing.assign(static_cast<usize>(top) + meta.bytes, K_ZERO);
-    std::memset(backing.data(), K_POISON, static_cast<usize>(top));
+    backing.assign(static_cast<usize>(top) + meta.bytes + K_ALIGN_SLACK,
+                   K_ZERO);
+    u8* const hhdm{align64(backing.data())};
+    std::memset(hhdm, K_POISON, static_cast<usize>(top));
 
     KernelMemory& memory{kernel_memory()};
-    memory.init(map, PhysAddr::from_u64(top), backing.data());
+    memory.init(map, PhysAddr::from_u64(top), hhdm);
     CHECK(&kernel_memory() == &memory);
-    CHECK(memory.view_hhdm_base() == backing.data());
+    CHECK(memory.view_hhdm_base() == hhdm);
 
     auto const page{alloc_pages(usize{1})};
     REQUIRE(page.has_value());
     CHECK(page.value().to_u64() % PAGE_SIZE == 0);
-    CHECK(all_bytes_are(
-        Span<u8 const>(backing.data() + page.value().to_u64(), PAGE_SIZE),
-        K_ZERO));
+    CHECK(all_bytes_are(Span<u8 const>(hhdm + page.value().to_u64(), PAGE_SIZE),
+                        K_ZERO));
 
-    std::memset(backing.data() + page.value().to_u64(), 0x5A, PAGE_SIZE);
+    std::memset(hhdm + page.value().to_u64(), 0x5A, PAGE_SIZE);
     free_pages(page.value(), usize{1});
-    CHECK(all_bytes_are(
-        Span<u8 const>(backing.data() + page.value().to_u64(), PAGE_SIZE),
-        K_ZERO));
+    CHECK(all_bytes_are(Span<u8 const>(hhdm + page.value().to_u64(), PAGE_SIZE),
+                        K_ZERO));
 
     auto const again{alloc_pages(usize{1})};
     REQUIRE(again.has_value());
     CHECK(again.value().to_u64() % PAGE_SIZE == 0);
     CHECK(all_bytes_are(
-        Span<u8 const>(backing.data() + again.value().to_u64(), PAGE_SIZE),
-        K_ZERO));
+        Span<u8 const>(hhdm + again.value().to_u64(), PAGE_SIZE), K_ZERO));
     free_pages(again.value(), usize{1});
 }
