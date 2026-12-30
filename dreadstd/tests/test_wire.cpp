@@ -17,18 +17,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-using dreadstd::core::Array;
-using dreadstd::core::i16;
-using dreadstd::core::i32;
-using dreadstd::core::i64;
-using dreadstd::core::i8;
 using dreadstd::net::read_header;
-using dreadstd::core::Span;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 using dreadstd::net::WIRE_HEADER_SIZE;
 using dreadstd::net::WIRE_VERSION;
 using dreadstd::net::WireError;

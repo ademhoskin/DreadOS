@@ -27,14 +27,9 @@
 #include <thread>
 
 using dreadstd::core::RingBuffer;
-using dreadstd::core::Span;
-using dreadstd::core::u8;
 
 namespace
 {
-using dreadstd::core::Array;
-using dreadstd::core::usize;
-
 inline constexpr usize CAPACITY{1024};
 inline constexpr usize TOTAL{1u << 20u};
 inline constexpr usize CHUNK{64};

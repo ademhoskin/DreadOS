@@ -9,8 +9,6 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::core::Unit;
-
 static_assert(sizeof(Unit) == 1, "an empty success value costs one byte");
 static_assert(alignof(Unit) == 1, "no alignment requirement");
 static_assert(std::is_trivially_copyable_v<Unit>,

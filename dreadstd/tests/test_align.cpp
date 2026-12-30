@@ -21,19 +21,12 @@
 #include <doctest/doctest.h>
 
 using dreadstd::core::align_down;
-using dreadstd::core::align_up;
 using dreadstd::core::ArithmeticError;
 using dreadstd::core::bit_width;
 using dreadstd::core::checked_align_up;
-using dreadstd::core::is_aligned;
 using dreadstd::core::is_power_of_two;
 using dreadstd::core::log2_ceil;
 using dreadstd::core::log2_floor;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 
 namespace
 {

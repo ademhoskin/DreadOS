@@ -16,11 +16,6 @@
 #include <dreadstd/sync/atomic.hpp>
 
 using dreadstd::io::Mmio;
-using dreadstd::sync::Order;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
 
 extern "C" auto probe_mmio_load_u8(Mmio<u8> const& reg) -> u8
 {
@@ -64,8 +59,6 @@ extern "C" auto probe_mmio_store_u64(Mmio<u64>& reg, u64 value) -> void
 
 extern "C" auto probe_mmio_from_address(u32* address) -> u32
 {
-    using dreadstd::core::usize;
-
     return Mmio<u32>::from_address(reinterpret_cast<usize>(address))
         .load(Order::Acquire);
 }

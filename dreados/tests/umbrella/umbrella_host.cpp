@@ -126,15 +126,7 @@ auto noop() noexcept -> core::Unit
 
 [[maybe_unused]] auto instantiate() -> void
 {
-    using core::Array;
-    using core::Result;
-    using core::Span;
     using core::StrView;
-    using core::u32;
-    using core::u64;
-    using core::u8;
-    using core::Unit;
-    using core::usize;
 
     Array<u8, 64> bytes{};
     Span<u8> const byte_span{bytes.data(), bytes.size()};

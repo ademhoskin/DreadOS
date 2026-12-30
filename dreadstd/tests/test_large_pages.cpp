@@ -34,30 +34,15 @@
 #include <doctest/doctest.h>
 
 using dreadstd::mm::alloc_node_run;
-using dreadstd::core::Array;
 using dreadstd::core::detail::is_same_v;
 using dreadstd::mm::LargePageSource;
-using dreadstd::mm::NodeId;
 using dreadstd::mm::NodePool;
 using dreadstd::mm::NodeRun;
 using dreadstd::mm::NodeSlot;
 using dreadstd::mm::page_bytes;
-using dreadstd::mm::PAGE_SIZE;
-using dreadstd::mm::PageError;
-using dreadstd::mm::PageSize;
-using dreadstd::mm::PageSource;
-using dreadstd::mm::PhysAddr;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::core::Result;
-using dreadstd::core::u16;
-using dreadstd::core::Unit;
-
 /// The node the mock serves.
 constexpr u16 MOCK_NODE{0};
 

@@ -14,6 +14,7 @@
 # presets have their own trees so a checkpoint of the release build never mixes
 # sanitizer objects into the binary the tests ship with.
 /build/
+/build-tidy/
 /build-ubsan/
 /build-asan/
 /build-rescope-*/

@@ -23,15 +23,9 @@ using dreadstd::core::isqrt;
 using dreadstd::core::max;
 using dreadstd::core::min;
 using dreadstd::core::Q1616;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::core::i32;
-
 constexpr i32 I32_MAX{0x7FFFFFFF};
 constexpr i32 I32_MIN{-I32_MAX - 1};
 constexpr u32 U32_MAX{0xFFFFFFFFu};

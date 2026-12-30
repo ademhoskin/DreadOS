@@ -2,9 +2,6 @@
 
 #include <dreadstd/core/widths.hpp>
 
-using dreadstd::core::u8;
-using dreadstd::core::usize;
-
 extern "C"
 {
     auto memset(void* destination, int value, usize count) noexcept -> void*

@@ -32,21 +32,10 @@
 #include <dreadstd/mm/pool.hpp>
 #include <dreadstd/sync/atomic.hpp>
 
-using dreadstd::core::Array;
-using dreadstd::sync::Atomic;
 using dreadstd::core::Handle;
-using dreadstd::core::i32;
 using dreadstd::core::NonZero;
 using dreadstd::core::NonZeroError;
-using dreadstd::sync::Order;
-using dreadstd::core::Result;
 using dreadstd::core::RingBuffer;
-using dreadstd::core::Span;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::Unit;
-using dreadstd::core::usize;
 
 namespace
 {
@@ -114,8 +103,6 @@ extern "C" auto probe_is_power_of_two(u32 value) -> bool
 
 extern "C" auto probe_align_up(usize value) -> usize
 {
-    using dreadstd::core::align_up;
-
     return align_up<64>(value);
 }
 
@@ -128,8 +115,6 @@ extern "C" auto probe_align_down(usize value) -> usize
 
 extern "C" auto probe_is_aligned(usize value) -> bool
 {
-    using dreadstd::core::is_aligned;
-
     return is_aligned<64>(value);
 }
 
@@ -172,8 +157,6 @@ extern "C" auto probe_narrow(i32 value) -> bool
 
 extern "C" auto probe_narrow_cast(i32 value) -> u8
 {
-    using dreadstd::core::narrow_cast;
-
     return narrow_cast<u8>(value);
 }
 

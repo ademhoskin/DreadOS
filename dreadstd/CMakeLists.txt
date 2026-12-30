@@ -39,6 +39,10 @@ function(dreadstd_target_settings target)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror -fno-exceptions
                                              -fno-rtti)
     target_link_libraries(${target} PRIVATE dreadstd)
+    target_compile_options(
+        ${target} PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/include/dreadstd/prelude.hpp")
+    target_precompile_headers(${target} PRIVATE
+                              "${CMAKE_CURRENT_SOURCE_DIR}/include/dreadstd/prelude.hpp")
 endfunction()
 
 # Benchmarks measure; they do not gate. A benchmark that runs on every commit is one people stop
@@ -135,6 +139,10 @@ add_executable(
 # `Locked<T>`/`Guard` are annotated for clang's thread-safety analysis; the annotations are only
 # checked where the option is on, so the one TU that uses them compiles with it.
 set_source_files_properties(tests/test_locked.cpp PROPERTIES COMPILE_OPTIONS "-Wthread-safety")
+# The prelude is force-included before this TU's `#undef NDEBUG`, so NDEBUG is cleared on the
+# command line to make the macro see the same value.
+set_source_files_properties(tests/test_debug_assert.cpp PROPERTIES COMPILE_OPTIONS "-UNDEBUG"
+                                                                   SKIP_PRECOMPILE_HEADERS TRUE)
 
 dreadstd_target_settings(tests)
 # AFTER the settings above, because -Wpedantic (inside dreadstd_target_settings) re-enables the
@@ -189,7 +197,8 @@ function(dreadstd_compile_fail_tests source)
             NAME "compile_fail.${guard_name}"
             COMMAND
                 ${CMAKE_CXX_COMPILER} -std=c++23 -fsyntax-only -Wno-unused-command-line-argument
-                -I${CMAKE_CURRENT_SOURCE_DIR}/include -D${guard}
+                -I${CMAKE_CURRENT_SOURCE_DIR}/include -include
+                ${CMAKE_CURRENT_SOURCE_DIR}/include/dreadstd/prelude.hpp -D${guard}
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/compile_fail/${source})
         set_tests_properties("compile_fail.${guard_name}" PROPERTIES WILL_FAIL TRUE)
     endforeach()

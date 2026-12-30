@@ -51,7 +51,6 @@
 #include <dreadstd/sync/spinlock.hpp>
 
 using dreadstd::mm::Arena;
-using dreadstd::sync::Atomic;
 using dreadstd::core::Bitmap;
 using dreadstd::mm::CacheMaintenance;
 using dreadstd::net::detail::CreditCounter;
@@ -59,47 +58,30 @@ using dreadstd::net::Credits;
 using dreadstd::chrono::Duration;
 using dreadstd::net::Endpoint;
 using dreadstd::io::Field;
-using dreadstd::core::i32;
-using dreadstd::core::i64;
 using dreadstd::chrono::Instant;
 using dreadstd::sync::IrqGuard;
 using dreadstd::core::detail::is_same_v;
 using dreadstd::sync::Locked;
 using dreadstd::io::Mmio;
-using dreadstd::mm::NodeId;
 using dreadstd::mm::NodePool;
 using dreadstd::mm::NodeRun;
 using dreadstd::mm::NodeSlot;
 using dreadstd::core::NonNull;
 using dreadstd::sync::Once;
-using dreadstd::mm::PAGE_SIZE;
-using dreadstd::mm::PageError;
-using dreadstd::mm::PageSize;
 using dreadstd::core::panic_hook;
-using dreadstd::mm::PhysAddr;
 using dreadstd::mm::Pooled;
 using dreadstd::core::Q1616;
 using dreadstd::io::Register;
-using dreadstd::core::Result;
 using dreadstd::core::ScopeExit;
 using dreadstd::sync::Seqlock;
 using dreadstd::core::SourceLocation;
-using dreadstd::core::Span;
 using dreadstd::sync::Spinlock;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 using dreadstd::net::WireReader;
 using dreadstd::net::WireWriter;
 
 namespace
 {
 using dreadstd::core::ArithmeticError;
-using dreadstd::core::Array;
-using dreadstd::mm::ByteOffset;
-using dreadstd::core::CACHE_LINE;
 using dreadstd::core::CacheLine;
 using dreadstd::net::DescriptorRing;
 using dreadstd::core::Flags;
@@ -109,8 +91,6 @@ using dreadstd::core::Padded;
 using dreadstd::mm::Pfn;
 using dreadstd::core::RingBuffer;
 using dreadstd::core::StatVector;
-using dreadstd::core::Unit;
-using dreadstd::mm::VirtAddr;
 
 /// A flag enumeration whose underlying type is a word, and one whose is a byte:
 /// the two say whether `Flags<E>` costs what `E` costs.

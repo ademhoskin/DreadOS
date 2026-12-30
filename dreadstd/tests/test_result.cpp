@@ -17,9 +17,6 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::core::Result;
-using dreadstd::core::Unit;
-
 namespace
 {
 enum class Err : uint8_t

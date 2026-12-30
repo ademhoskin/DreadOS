@@ -21,29 +21,16 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::core::Array;
-using dreadstd::core::contract_violation;
 using dreadstd::txt::format_to;
 using dreadstd::txt::Formattable;
-using dreadstd::core::i16;
-using dreadstd::core::i32;
-using dreadstd::core::i64;
-using dreadstd::core::i8;
 using dreadstd::txt::NullSink;
 using dreadstd::txt::printk;
 using dreadstd::txt::Sink;
 using dreadstd::core::String;
 using dreadstd::core::StrView;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::core::Unit;
-
 /// A sink that keeps what it is given, so the tests can compare the exact
 /// bytes.
 ///
@@ -508,8 +495,6 @@ TEST_CASE("the format arithmetic boundaries execute at run time too")
 
 TEST_CASE("a pointer whose low nibble is ten renders the letter a")
 {
-    using dreadstd::core::bit_cast;
-
     Recorder ten{};
     int* nibble_ten{bit_cast<int*>(usize{0xA})};
     format_to(ten, "{}", nibble_ten);

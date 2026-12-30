@@ -682,6 +682,11 @@ let copy_init_violations tokens =
   List.rev !found
 
 let using_prefix text =
+  let text =
+    if String.starts_with ~prefix:"::" text then
+      String.sub text 2 (String.length text - 2)
+    else text
+  in
   if String.starts_with ~prefix:"dreadstd::" text then
     Some ("dreadstd", String.sub text 10 (String.length text - 10))
   else if String.starts_with ~prefix:"dread::" text then
@@ -938,7 +943,7 @@ let literal_cast_violations tokens =
   done;
   List.rev !found
 
-let analyse ~path ~text =
+let analyse_prelude ~prelude ~path ~text =
   let sanitized = sanitize text in
   let lines = Array.of_list (Text.split_lines sanitized) in
   let preprocessor = preprocessor_lines lines in
@@ -997,6 +1002,15 @@ let analyse ~path ~text =
     |> List.sort (fun (left, _, _, _, _, _) (right, _, _, _, _, _) ->
         compare left right)
   in
+  (* A prelude name is already in scope unqualified; declaring it again with
+     using in a translation unit is a redundant shadow of the prelude rule. *)
+  if Filename.check_suffix path ".cpp" then
+    List.iter
+      (fun (line, _, _, _, name, _) ->
+        if List.mem name prelude then
+          report line
+            (Printf.sprintf "using of prelude name %s; use it unqualified" name))
+      declarations;
   (* Ordering: a run of using lines with only blank lines between is a block. *)
   let blocks = ref [] in
   let current = ref [] in
@@ -1156,9 +1170,30 @@ let analyse ~path ~text =
     (literal_cast_violations tokens);
   List.rev !violations
 
+let analyse_with_prelude ~prelude ~path ~text =
+  analyse_prelude ~prelude ~path ~text
+
+let analyse ~path ~text = analyse_prelude ~prelude:[] ~path ~text
+
 let read_file path =
   try Text.read_file path
   with Sys_error _ -> raise (Error.usage ("cannot read " ^ path))
+
+let prelude_relative = "dreadstd/include/dreadstd/prelude.hpp"
+
+let prelude_names_of_text text =
+  Text.lines text
+  |> List.filter_map (fun line ->
+      match classify_line line with
+      | Some (`Using (_, _, name)) -> Some name
+      | _ -> None)
+  |> List.sort_uniq String.compare
+
+let prelude_names ~root =
+  let path = Filename.concat root prelude_relative in
+  if Sys.file_exists path then
+    try prelude_names_of_text (read_file path) with Error.Tool_error _ -> []
+  else []
 
 let skipped_directory name =
   name = "external" || name = "third_party" || name = ".git"
@@ -1207,10 +1242,12 @@ let in_scope relative violation =
   Filename.check_suffix relative ".cpp" || violation.header
 
 let scan_root ~root =
+  let prelude = prelude_names ~root in
   List.concat_map
     (fun relative ->
       let text = read_file (Filename.concat root relative) in
-      List.filter (in_scope relative) (analyse ~path:relative ~text))
+      List.filter (in_scope relative)
+        (analyse_with_prelude ~prelude ~path:relative ~text))
     (collect_files root)
 
 let emit violations =
@@ -1230,11 +1267,13 @@ let emit violations =
 let command_in ~root arguments =
   ignore (Parsed.parse arguments { Parsed.booleans = []; valued = [] });
   let files = collect_files root in
+  let prelude = prelude_names ~root in
   let violations =
     List.concat_map
       (fun relative ->
         let text = read_file (Filename.concat root relative) in
-        List.filter (in_scope relative) (analyse ~path:relative ~text))
+        List.filter (in_scope relative)
+          (analyse_with_prelude ~prelude ~path:relative ~text))
       files
   in
   if violations = [] then begin

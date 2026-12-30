@@ -25,10 +25,6 @@
 
 namespace
 {
-using dreadstd::sync::Atomic;
-using dreadstd::core::u32;
-using dreadstd::core::usize;
-
 constexpr u32 UPDATES{200'000};
 constexpr usize THREAD_COUNT{8};
 
@@ -100,7 +96,6 @@ auto seqlock_case() -> bool
 
 auto once_case() -> bool
 {
-    using dreadstd::core::Array;
     using dreadstd::sync::Once;
 
     Once flag{};

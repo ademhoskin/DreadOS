@@ -23,11 +23,7 @@ using dreadstd::sync::IrqGuard;
 
 namespace
 {
-using dreadstd::core::Array;
 using dreadstd::sync::IrqArch;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::usize;
 
 /// Room for the deepest case below, which records six calls.
 constexpr usize LOG_CAPACITY{16};

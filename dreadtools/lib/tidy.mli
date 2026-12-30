@@ -12,6 +12,19 @@ val compiler : string -> string
 (** The first word of the first ["command"] entry, or [clang++] when the entry
     or the field is absent. *)
 
+val strip_pch_flags : string list -> string list
+(** Remove CMake's precompiled-header driver flags from a tokenised compile
+    command: [-Xclang -include-pch -Xclang <path>], [-include-pch <path>],
+    [-include-pch=<path>] and the wrapper [-include .../cmake_pch.hxx] (with or
+    without [-Xclang] wrappers), but only when the path names CMake's
+    [cmake_pch.hxx] or [cmake_pch.hxx.pch]. A user PCH flag is preserved, and so
+    is the explicit [-include] of the prelude header. *)
+
+val rewrite_database : string -> string
+(** Rewrite a [compile_commands.json] with {!strip_pch_flags} applied to every
+    entry's ["command"] or ["arguments"], so clang-tidy never chases a PCH file
+    that has not been built. Every other field and argument is preserved. *)
+
 val system_includes : string -> string list
 (** The absolute, non-framework directories from [compiler -v]. *)
 

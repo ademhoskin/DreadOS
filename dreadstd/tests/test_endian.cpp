@@ -22,10 +22,6 @@ using dreadstd::core::from_be;
 using dreadstd::core::from_le;
 using dreadstd::core::to_be;
 using dreadstd::core::to_le;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
 
 namespace
 {

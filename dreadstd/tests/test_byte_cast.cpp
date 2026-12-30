@@ -22,19 +22,10 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::core::Array;
 using dreadstd::core::as_byte_span;
 using dreadstd::core::as_const_byte_span;
-using dreadstd::core::bit_cast;
 using dreadstd::core::ByteViewable;
-using dreadstd::core::i32;
-using dreadstd::core::i8;
 using dreadstd::core::detail::is_same_v;
-using dreadstd::core::Span;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
 
 namespace
 {
@@ -250,7 +241,6 @@ TEST_CASE("a read-only view reads the same bytes and cannot write them")
 
 TEST_CASE("the two views describe one object's bytes")
 {
-    using dreadstd::core::usize;
     Word word{0x11223344u};
     Span<u8> writable{as_byte_span(word)};
     Span<u8 const> readable{as_const_byte_span(word)};

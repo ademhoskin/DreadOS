@@ -604,6 +604,64 @@ let tidy_probe () =
   check "a probe with no search list yields no includes"
     (Tidy.system_includes "no search list" = [])
 
+let tidy_rewrite () =
+  let pch_database =
+    "[{\"directory\": \"/b\", \"command\": \"clang++ -include \
+     /repo/prelude.hpp -Winvalid-pch -Xclang -include-pch -Xclang \
+     /b/cmake_pch.hxx.pch -Xclang -include -Xclang /b/cmake_pch.hxx -c \
+     /src/a.cpp\", \"file\": \"/src/a.cpp\"}]"
+  in
+  let stripped = Tidy.rewrite_database pch_database in
+  check "pch include flags are stripped"
+    (not (Text.contains stripped "include-pch"));
+  check "the cmake pch wrapper is stripped"
+    (not (Text.contains stripped "cmake_pch.hxx"));
+  check "the explicit prelude include stays"
+    (Text.contains stripped "/repo/prelude.hpp");
+  check "the source stays" (Text.contains stripped "/src/a.cpp");
+  let plain =
+    "[{\"directory\": \"/b\", \"command\": \"clang++ -include \
+     /repo/prelude.hpp -c /src/a.cpp\", \"file\": \"/src/a.cpp\"}]"
+  in
+  check "a database without pch flags keeps its command"
+    (Text.contains (Tidy.rewrite_database plain) "-include /repo/prelude.hpp");
+  let spaced =
+    Tidy.rewrite_database
+      "[{\"directory\": \"/b\", \"command\": \"clang++ -Xclang -include-pch \
+       -Xclang '/b/my pch.pch' -include '/repo/my prelude.hpp' -c '/src/a \
+       b.cpp'\", \"file\": \"/src/a b.cpp\"}]"
+  in
+  check "a spaced source path stays intact"
+    (Text.contains spaced "'/src/a b.cpp'");
+  check "a spaced prelude path stays intact"
+    (Text.contains spaced "'/repo/my prelude.hpp'");
+  check "a spaced user pch path is preserved"
+    (Text.contains spaced "my pch.pch");
+  let arguments =
+    Tidy.rewrite_database
+      "[{\"directory\": \"/b\", \"arguments\": [\"clang++\", \"-include-pch\", \
+       \"/b/cmake_pch.hxx.pch\", \"-include\", \"/repo/prelude.hpp\", \"-c\", \
+       \"/src/a.cpp\"], \"file\": \"/src/a.cpp\"}]"
+  in
+  check "an arguments database strips include-pch"
+    (not (Text.contains arguments "-include-pch"));
+  check "an arguments database keeps the prelude"
+    (Text.contains arguments "/repo/prelude.hpp");
+  check "a non-cmake include-pch is preserved"
+    (Tidy.strip_pch_flags
+       [ "-Xclang"; "-include-pch"; "-Xclang"; "/b/other.pch"; "-c"; "a.cpp" ]
+    = [ "-Xclang"; "-include-pch"; "-Xclang"; "/b/other.pch"; "-c"; "a.cpp" ]);
+  check "a plain cmake pch include is stripped"
+    (Tidy.strip_pch_flags [ "-include"; "/b/cmake_pch.hxx"; "-c"; "a.cpp" ]
+    = [ "-c"; "a.cpp" ]);
+  check "the prelude include is not mistaken for a pch"
+    (Tidy.strip_pch_flags [ "-include"; "/repo/prelude.hpp" ]
+    = [ "-include"; "/repo/prelude.hpp" ]);
+  check "the generated pch TU is not linted"
+    (Tidy.units
+       "[{\"file\": \"/b/cmake_pch.hxx.cxx\"}, {\"file\": \"/a/b.cpp\"}]"
+    = [ "/a/b.cpp" ])
+
 let process_helpers () =
   equal_int "a zero wait status is a zero exit" 0
     (Proc.decode_wait_status (Unix.WEXITED 0));
@@ -838,6 +896,64 @@ void two() { u32 b; }
   check "a macro that names a using-declaration is not classified"
     (clean {|#define BEGIN_USING using namespace std
 |});
+  let prelude_analyse path text =
+    Style.analyse_with_prelude ~prelude:[ "u32" ] ~path ~text
+  in
+  check "a using of a prelude name is flagged in a .cpp"
+    (List.exists
+       (fun (violation : Style.violation) ->
+         Text.contains violation.Style.reason "using of prelude name u32")
+       (prelude_analyse "x.cpp"
+          {|using dreadstd::core::u32;
+
+void one()
+{
+    u32 value{0};
+}
+|}));
+  check "a leading-:: using of a prelude name is flagged in a .cpp"
+    (List.exists
+       (fun (violation : Style.violation) ->
+         Text.contains violation.Style.reason "using of prelude name u32")
+       (prelude_analyse "x.cpp"
+          {|using ::dreadstd::core::u32;
+
+void one()
+{
+    u32 value{0};
+}
+|}));
+  check "a using of a non-prelude name is fine"
+    (prelude_analyse "x.cpp"
+       {|void one()
+{
+    using dreadstd::core::u64;
+    u64 value{0};
+}
+|}
+    = []);
+  check "the prelude's own using declarations are not flagged"
+    (prelude_analyse "dreadstd/include/dreadstd/prelude.hpp"
+       {|using dreadstd::core::u32;
+using dreadstd::core::u64;
+|}
+    = []);
+  check "a prelude-name using in a header stays out of the .cpp rule"
+    (prelude_analyse "x.hpp" {|using dreadstd::core::u32;
+|} = []);
+  equal_int "the prelude name list is read from the header" 2
+    (List.length
+       (Style.prelude_names_of_text
+          "using dreadstd::core::u32;\nusing dreadstd::core::u64;\n"));
+  let root = temp_dir "style-prelude" in
+  mkdir_p (Filename.concat root "dreadstd/include/dreadstd");
+  write_file
+    (Filename.concat root "dreadstd/include/dreadstd/prelude.hpp")
+    "using dreadstd::core::u32;\n";
+  let names = Style.prelude_names ~root in
+  equal_int "the prelude names come from the file at root" 1 (List.length names);
+  check "the parsed prelude name is the header's name" (List.mem "u32" names);
+  remove_tree root;
   (* Copy-initialized declarations. Given a C++ source, when a variable is
      declared with `=`, then the line is flagged; when the `=` is an
      assignment, an operator, an alias, an enumerator or a default argument,
@@ -2318,6 +2434,13 @@ let umbrella_checks () =
                 || String.starts_with ~prefix:"namespace" (String.trim line))
               (Text.lines text))
        once);
+  check "the umbrella keeps only non-prelude using declarations"
+    (List.for_all
+       (fun text ->
+         (not (Text.contains text "using core::Array;"))
+         && (not (Text.contains text "using core::u32;"))
+         && Text.contains text "using core::StrView;")
+       once);
   check "no render embeds an absolute path"
     (not
        (List.exists
@@ -2341,6 +2464,7 @@ let unit_suites =
     ("workflow_lint", workflow_lint);
     ("compile_database", compile_database);
     ("tidy_probe", tidy_probe);
+    ("tidy_rewrite", tidy_rewrite);
     ("style", style_checks);
     ("yaml_config", yaml_config);
     ("process_helpers", process_helpers);
@@ -2369,9 +2493,9 @@ let run dispatch _arguments =
   let unit_total = !checks in
   (* The unit suites' check count is asserted below; bump it whenever a suite
      grows, which is exactly the gate the C++ port used. *)
-  if unit_total <> 292 then
+  if unit_total <> 315 then
     fail "unit check count"
-      (Printf.sprintf "expected 292, got %d (yaml_config %d)" unit_total
+      (Printf.sprintf "expected 315, got %d (yaml_config %d)" unit_total
          yaml_checks);
   (try golden dispatch run_self ()
    with exn -> fail "golden" ("crashed: " ^ Printexc.to_string exn));

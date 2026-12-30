@@ -19,14 +19,10 @@
 #include <doctest/doctest.h>
 
 using dreadstd::mm::BasicAddr;
-using dreadstd::mm::ByteOffset;
 using dreadstd::mm::FrameSpace;
 using dreadstd::mm::OffsetSpace;
 using dreadstd::mm::Pfn;
-using dreadstd::mm::PhysAddr;
 using dreadstd::mm::PhysSpace;
-using dreadstd::core::u64;
-using dreadstd::mm::VirtAddr;
 using dreadstd::mm::VirtSpace;
 
 namespace

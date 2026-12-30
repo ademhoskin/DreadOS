@@ -61,12 +61,18 @@ declarations and keep `=`; the scanner excludes them. Gate: `./dread style` flag
 initializers for aggregates.
 
 Headers never write `using`, not even scoped ones: every includer must see the
-same file, so headers spell names fully qualified. In `.cpp` files a `using`
-declaration sits at the narrowest scope covering all its uses, sorted
-case-insensitively. `using namespace` is never allowed. Gate: `./dread style`
-enforces the using rules over `.cpp` files only (the scanner's `in_scope`
-accepts `.hpp` findings only for the copy-init rule), so a `using` in a header
-is caught by review, not by the gate.
+same file, so headers spell names fully qualified. The one exception is
+`dreadstd/include/dreadstd/prelude.hpp`, which is force-included into every
+consumer TU through CMake `-include` and a target precompiled header, and
+exposes the curated dreadstd names at global scope so kernel and host code can
+write them unqualified. In `.cpp` files those names are never re-declared with
+`using`; any other `using` declaration sits at the narrowest scope covering all
+its uses, sorted case-insensitively. `using namespace` is never allowed. Gate:
+`./dread style` enforces the using rules over `.cpp` files only (the scanner's
+`in_scope` accepts `.hpp` findings only for the copy-init rule). It flags a
+`.cpp` `using` that names a prelude name when spelled fully qualified with
+`dreadstd::` (optionally with a leading `::`); alias-qualified spellings are
+not resolved. A `using` in a header is caught by review, not by the gate.
 
 80 columns, Allman braces, pointers left (`u8* p`). Gate: `./dread fmt-check`
 (clang-format).

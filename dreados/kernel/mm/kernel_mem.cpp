@@ -11,14 +11,7 @@ constinit KernelMemory g_memory{};
 
 namespace dreados::mm
 {
-using dreadstd::core::contract_violation;
-using dreadstd::mm::PageError;
-using dreadstd::mm::PhysAddr;
-using dreadstd::core::Result;
-using dreadstd::core::u8;
-using dreadstd::core::Unit;
 using dreados::boot::mm::UsableMap;
-using dreadstd::core::usize;
 
 auto KernelMemory::init(UsableMap const& map,
                         PhysAddr carve_base,

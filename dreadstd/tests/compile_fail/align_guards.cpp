@@ -16,10 +16,7 @@
 auto main() -> int
 {
     using dreadstd::core::align_down;
-    using dreadstd::core::align_up;
     using dreadstd::core::checked_align_up;
-    using dreadstd::core::u32;
-    using dreadstd::core::u8;
 #if defined(CASE_ALIGN_UP_NOT_POW2)
     return static_cast<int>(align_up<3>(u32{16}));
 #elif defined(CASE_ALIGN_DOWN_NOT_POW2)

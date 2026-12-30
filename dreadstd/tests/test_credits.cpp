@@ -121,7 +121,6 @@ TEST_CASE("a one-credit pool has a single slot")
 
 TEST_CASE("two threads never take more than the capacity")
 {
-    using dreadstd::core::usize;
     Credits<1000> pool{};
     std::atomic<usize> taken{0};
 

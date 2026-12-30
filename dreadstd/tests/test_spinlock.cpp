@@ -31,12 +31,9 @@
 #include <doctest/doctest.h>
 
 using dreadstd::sync::Spinlock;
-using dreadstd::core::u64;
-using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::core::Array;
 using dreadstd::sync::IrqArch;
 
 // Non-copyable: two lock objects over one flag would each believe they own it.

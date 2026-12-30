@@ -10,18 +10,9 @@
 
 namespace
 {
-using dreadstd::core::Array;
-using dreadstd::sync::Atomic;
 using dreados::mm::ChunkBits;
 using dreados::mm::ChunkEntry;
 using dreadstd::core::min;
-using dreadstd::core::narrow_cast;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::Unit;
-using dreadstd::core::usize;
 
 constexpr u64 K_FRAMES_PER_CHUNK{512};
 constexpr u64 K_REGION_BYTES{1024UL * 1024 * 1024};
@@ -82,8 +73,6 @@ auto set_bits(ChunkBits& chunk, u64 first, u64 count) noexcept -> Unit
 /// believes is in use means the caller freed it twice or never held it.
 auto mark_free(ChunkBits& chunk, u16 first, u16 count) noexcept -> Unit
 {
-    using dreadstd::core::contract_violation;
-
     u64 const begin{first};
     u64 const end{begin + count};
     if (count == 0 || end > K_FRAMES_PER_CHUNK)
@@ -246,28 +235,11 @@ auto claim_chunk_as_huge(ChunkEntry& entry) noexcept -> bool
 
 namespace dreados::mm
 {
-using dreadstd::core::contract_violation;
 using dreadstd::core::min;
-using dreadstd::core::narrow_cast;
-using dreadstd::mm::NodeId;
-using dreadstd::mm::PAGE_SIZE;
-using dreadstd::mm::PageError;
-using dreadstd::mm::PageSize;
-using dreadstd::mm::PhysAddr;
-using dreadstd::core::Result;
-using dreadstd::core::Span;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::Unit;
-using dreadstd::core::usize;
 
 auto FrameAllocator::metadata_for(Span<UsableRange const> map) noexcept
     -> Metadata
 {
-    using dreadstd::core::CACHE_LINE;
-    using dreadstd::core::u64;
-
     u64 const top{
         map.empty() ? u64{0}
                     : map.data()[map.size() - 1].start.to_u64() +
@@ -292,9 +264,6 @@ auto FrameAllocator::metadata_for(Span<UsableRange const> map) noexcept
 auto FrameAllocator::tables(void* carve_base, Metadata const& meta) noexcept
     -> Tables
 {
-    using dreadstd::core::bit_cast;
-    using dreadstd::core::from_address;
-
     usize const base{bit_cast<usize>(carve_base)};
     usize const entries_address{base + (meta.chunk_count * sizeof(ChunkBits))};
     usize const regions_address{
@@ -661,8 +630,6 @@ auto FrameAllocator::free_pages(PhysAddr address,
                                 usize count,
                                 PageSize size) noexcept -> Unit
 {
-    using dreadstd::core::u64;
-
     if (size == PageSize::Base4k)
     {
         return free_pages(address, count);
@@ -785,8 +752,6 @@ auto FrameAllocator::node_of([[maybe_unused]] PhysAddr address) noexcept
 
 auto FrameAllocator::page_size_of(PhysAddr address) noexcept -> PageSize
 {
-    using dreadstd::core::u64;
-
     u64 const addr{address.to_u64()};
     u64 const region{addr / K_REGION_BYTES};
     if (region < m_region_count &&

@@ -18,8 +18,6 @@ using dreadstd::mm::Pooled;
 
 namespace
 {
-using dreadstd::core::u32;
-
 /// A payload whose value proves the test is looking at the slot it acquired.
 struct Slot
 {

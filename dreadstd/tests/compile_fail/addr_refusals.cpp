@@ -27,11 +27,7 @@ struct NotASpace
 auto main() -> int
 {
     using dreadstd::mm::BasicAddr;
-    using dreadstd::mm::ByteOffset;
     using dreadstd::mm::Pfn;
-    using dreadstd::mm::PhysAddr;
-    using dreadstd::core::u64;
-    using dreadstd::mm::VirtAddr;
 #if defined(CASE_ADDR_UNKNOWN_SPACE)
     // The template accepts the four space tags and nothing else.
     return static_cast<int>(BasicAddr<NotASpace>::from_u64(1).to_u64());

@@ -21,12 +21,8 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::core::Array;
 using dreadstd::core::RingBuffer;
 using dreadstd::core::detail::saturating_sub;
-using dreadstd::core::Span;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 
 namespace
 {

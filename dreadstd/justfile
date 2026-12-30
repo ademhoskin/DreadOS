@@ -20,6 +20,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 cxx          := "clang++ -std=c++23"
 header_flags := "-ffreestanding -fno-exceptions -fno-rtti -fno-stack-protector -Wall -Wextra -Werror"
 test_flags   := "-fno-exceptions -fno-rtti -Iinclude -isystem third_party -DDOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS -Wall -Wextra -Werror"
+prelude      := "-include include/dreadstd/prelude.hpp"
 
 # The nix compiler wrapper prepends linker arguments (-Wl,...) to every
 # invocation. Under -Werror and -fsyntax-only those become "unused during
@@ -129,11 +130,28 @@ configure:
 build: configure
     cmake --build --preset dev
 
+# Configure the PCH-free build directory clang-tidy reads from.
+configure-tidy:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    want="$(command -v clang++ || true)"
+    if [[ -z $want ]]; then
+        echo "error: clang++ is not on PATH; enter the devshell (nix develop), which provides clang" >&2
+        exit 78
+    fi
+    have="$(sed -n 's/^CMAKE_CXX_COMPILER:FILEPATH=//p' build-tidy/CMakeCache.txt 2>/dev/null || true)"
+    if [[ -n $have && -n $want && $have != "$want" ]]; then
+        echo "compiler changed: ${have} -> ${want}" >&2
+        echo "reconfiguring build-tidy/ from scratch" >&2
+        rm -rf build-tidy
+    fi
+    CXX="$want" cmake --preset tidy
+
 # Remove build output, generated docs, and the compile database symlink.
 
 # Remove build output, docs, and the compile database symlink
 clean:
-    rm -rf build compile_commands.json
+    rm -rf build build-tidy compile_commands.json
 
 # Put compile_commands.json where clangd and clang-tidy look for it.
 #
@@ -363,7 +381,7 @@ check-strict:
             echo "FAIL: '$name' is listed in strict_headers but $t does not exist"
             exit 1
         fi
-        if ! {{cxx}} {{test_flags}} -Wconversion -Wsign-conversion {{syntax_only}} "$t"; then
+        if ! {{cxx}} {{test_flags}} {{prelude}} -Wconversion -Wsign-conversion {{syntax_only}} "$t"; then
             echo "FAIL: $t has conversion warnings"
             exit 1
         fi
@@ -403,7 +421,7 @@ check-unsafe-buffer:
         # fails harder than that by design -- it is built with NDEBUG and names a
         # symbol that does not exist to prove the compiled-out path -- and `ctest`
         # is what builds it correctly.
-        {{cxx}} {{test_flags}} -Wunsafe-buffer-usage -ferror-limit=0 {{syntax_only}} "$t" \
+        {{cxx}} {{test_flags}} {{prelude}} -Wunsafe-buffer-usage -ferror-limit=0 {{syntax_only}} "$t" \
             2>> "$tmp/log" || true
     done
     # Matched on the diagnostic's flag, not its wording: the group reports both
@@ -469,22 +487,23 @@ check-freestanding:
 
 # Run clang-tidy over every project translation unit.
 #
-# Depends on `cc` because clang-tidy needs compile_commands.json, which CMake
-# generates and .gitignore excludes. Without the dependency `just tidy` works
-# only after a build has already happened in that checkout, which is exactly the
-# "works on my machine" failure this file exists to avoid.
+# Depends on configure-tidy because clang-tidy needs compile_commands.json,
+# which CMake generates and .gitignore excludes. The tidy preset disables
+# precompiled headers, so the database never names a PCH file that does not
+# exist yet on a fresh tree.
 #
 # --header-filter keeps doctest (a third-party header the tests pull in) out of
 # the report without weakening .clang-tidy for the editor. Suppress third-party
 # noise, never project flags.
 
 # clang-tidy over every project translation unit
-tidy: cc
-    clang-tidy -p . --header-filter='^(include|examples|tests|bench)/' examples/*.cpp tests/*.cpp bench/*.cpp
+tidy: configure-tidy
+    cmake --build build-tidy --target thresholds_embed.inc
+    clang-tidy -p build-tidy --header-filter='^(include|examples|tests|bench)/' examples/*.cpp tests/*.cpp bench/*.cpp
 
 # Size and alignment claims, asserted in one place and compiled freestanding.
 check-layout:
-    {{cxx}} {{header_flags}} -Iinclude {{syntax_only}} tests/layout.cpp
+    {{cxx}} {{header_flags}} {{prelude}} -Iinclude {{syntax_only}} tests/layout.cpp
     @echo "layout: size and alignment claims hold"
 
 # Constant-ordering atomics must lower to instructions, not libatomic calls.
@@ -507,7 +526,7 @@ check-atomic-codegen:
     set -euo pipefail
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
-    {{cxx}} -O0 {{header_flags}} -nostdinc++ -Iinclude -c tests/atomic_codegen.cpp \
+    {{cxx}} -O0 {{header_flags}} {{prelude}} -nostdinc++ -Iinclude -c tests/atomic_codegen.cpp \
         -o "$tmp/probe.o"
     if nm -u "$tmp/probe.o" | grep -q .; then
         echo "FAIL: constant-ordering atomics reference undefined symbols:"
@@ -545,7 +564,7 @@ check-kernel-flags:
     set -euo pipefail
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
-    {{probe_cxx}} {{header_flags}} {{kernel_flags}} -Iinclude -c {{probe_tu}} \
+    {{probe_cxx}} {{header_flags}} {{prelude}} {{kernel_flags}} -Iinclude -c {{probe_tu}} \
         -o "$tmp/kernel_tu.o"
     undefined="$(nm -u -C "$tmp/kernel_tu.o" | awk '{print $2}')"
     unexpected="$(grep -vE '^(memcpy|memmove|memset|memcmp|__stack_chk_fail|dreadstd::core::platform::halt\(\))$' <<<"$undefined" || true)"
@@ -569,7 +588,7 @@ check-no-global-ctors:
     set -euo pipefail
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
-    {{probe_cxx}} {{header_flags}} {{kernel_flags}} -Iinclude -c {{probe_tu}} \
+    {{probe_cxx}} {{header_flags}} {{prelude}} {{kernel_flags}} -Iinclude -c {{probe_tu}} \
         -o "$tmp/kernel_tu.o"
     sections="$(readelf -S --wide "$tmp/kernel_tu.o")"
     symbols="$(nm "$tmp/kernel_tu.o")"
@@ -602,7 +621,7 @@ check-stack:
     set -euo pipefail
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
-    {{probe_cxx}} {{header_flags}} {{kernel_flags}} -Wframe-larger-than=1024 -fstack-usage \
+    {{probe_cxx}} {{header_flags}} {{prelude}} {{kernel_flags}} -Wframe-larger-than=1024 -fstack-usage \
         -Iinclude -c {{probe_tu}} -o "$tmp/kernel_tu.o"
     su="$(find "$tmp" -name '*.su' -print -quit)"
     if [[ -z "$su" ]]; then
@@ -664,7 +683,7 @@ check-hotpath:
     set -euo pipefail
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
-    {{probe_cxx}} {{header_flags}} {{kernel_flags}} -Iinclude -c {{probe_tu}} \
+    {{probe_cxx}} {{header_flags}} {{prelude}} {{kernel_flags}} -Iinclude -c {{probe_tu}} \
         -o "$tmp/kernel_tu.o"
     objdump -d --no-show-raw-insn "$tmp/kernel_tu.o" > "$tmp/disassembly.txt"
     awk '
@@ -712,7 +731,7 @@ budgets-update:
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     mkdir -p tests/budgets
-    {{probe_cxx}} {{header_flags}} {{kernel_flags}} -fstack-usage \
+    {{probe_cxx}} {{header_flags}} {{prelude}} {{kernel_flags}} -fstack-usage \
         -Iinclude -c {{probe_tu}} -o "$tmp/kernel_tu.o"
     su="$(find "$tmp" -name '*.su' -print -quit)"
     awk -F'\t' -v OFS=' ' '
@@ -749,11 +768,13 @@ check-tsan:
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
     clang++ -std=c++23 -O1 -g -fsanitize=thread -fno-exceptions -fno-rtti -pthread \
+        {{prelude}} \
         -Iinclude tests/tsan_ring.cpp -o "$tmp/tsan-ring"
     TSAN_OPTIONS=halt_on_error=1:exitcode=66 "$tmp/tsan-ring"
     # seqlock / once / Locked: the sync primitives get their own litmus, because
     # the ring's ordering says nothing about a sequence counter or a state machine.
     clang++ -std=c++23 -O1 -g -fsanitize=thread -fno-exceptions -fno-rtti -pthread \
+        {{prelude}} \
         -Iinclude tests/tsan_sync.cpp -o "$tmp/tsan-sync"
     TSAN_OPTIONS=halt_on_error=1:exitcode=66 "$tmp/tsan-sync"
 
@@ -965,7 +986,7 @@ check-mmio-codegen:
     set -euo pipefail
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
-    {{cxx}} -O0 {{header_flags}} -nostdinc++ -Iinclude -c tests/mmio_codegen.cpp \
+    {{cxx}} -O0 {{header_flags}} {{prelude}} -nostdinc++ -Iinclude -c tests/mmio_codegen.cpp \
         -o "$tmp/probe.o"
     if nm -u "$tmp/probe.o" | grep -q .; then
         echo "FAIL: mmio references undefined symbols:"
@@ -1054,7 +1075,7 @@ check-arch:
                 exit 1
             fi
         done
-        if ! {{probe_cxx}} --target=$target {{header_flags}} -nostdinc++ -Iinclude \
+        if ! {{probe_cxx}} --target=$target {{header_flags}} {{prelude}} -nostdinc++ -Iinclude \
             -Wno-unused-command-line-argument \
             -fsyntax-only {{probe_tu}}; then
             echo "FAIL: the instantiation probe does not compile for $target" >&2

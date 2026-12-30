@@ -20,15 +20,10 @@ using dreadstd_test::dies_by_signal;
 using dreados::boot::mm::exclude;
 using dreados::boot::mm::K_USABLE_TYPE;
 using dreados::boot::mm::MAX_USABLE_RANGES;
-using dreadstd::mm::PhysAddr;
-using dreadstd::core::Span;
-using dreadstd::core::u64;
 using dreados::boot::mm::UsableMap;
-using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::mm::PAGE_SIZE;
 using dreados::mm::UsableRange;
 
 constexpr u64 K_PAGE{PAGE_SIZE};

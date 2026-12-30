@@ -2,8 +2,6 @@
  * (dreados/kernel/gen/limine_requests.cpp) */
 #include "limine_requests.hpp"
 
-using dreadstd::core::u64;
-
 namespace
 {
 /// Request Limine base revision 6 (README.md).

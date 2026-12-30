@@ -21,19 +21,13 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::core::Array;
 using dreadstd::core::detail::is_default_constructible_v;
 using dreadstd::core::detail::is_same_v;
 using dreadstd::core::detail::is_trivially_copyable_v;
-using dreadstd::core::isize;
-using dreadstd::core::Result;
 using dreadstd::core::String;
 using dreadstd::core::StringError;
 using dreadstd::core::StrView;
 using dreadstd::core::StrViewError;
-using dreadstd::core::u8;
-using dreadstd::core::Unit;
-using dreadstd::core::usize;
 
 namespace
 {

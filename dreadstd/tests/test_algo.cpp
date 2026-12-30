@@ -17,16 +17,10 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::core::Array;
 using dreadstd::core::find;
 using dreadstd::core::lower_bound;
-using dreadstd::core::Result;
 using dreadstd::core::SearchError;
 using dreadstd::core::sort;
-using dreadstd::core::Span;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::usize;
 
 namespace
 {

@@ -32,29 +32,15 @@
 
 namespace
 {
-using dreadstd::core::CACHE_LINE;
 using dreados::mm::ChunkBits;
 using dreados::mm::ChunkEntry;
 using dreadstd_test::dies_by_signal;
 using dreados::mm::FrameAllocator;
 using dreadstd::mm::LargePageSource;
 using dreados::mm::Metadata;
-using dreadstd::mm::NodeId;
-using dreadstd::mm::PAGE_SIZE;
-using dreadstd::mm::PageError;
-using dreadstd::mm::PageSize;
-using dreadstd::mm::PageSource;
-using dreadstd::mm::PhysAddr;
 using dreados::mm::RegionEntry;
-using dreadstd::core::Span;
 using dreados::mm::Tables;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::Unit;
 using dreados::mm::UsableRange;
-using dreadstd::core::usize;
 
 constexpr u64 K_FRAME{PAGE_SIZE};
 constexpr u64 K_CHUNK{2UL * 1024 * 1024};
@@ -90,10 +76,6 @@ constexpr usize K_ALIGN_SLACK{CACHE_LINE};
 /// @return `base` rounded up to a cache-line boundary
 [[nodiscard]] auto align64(u8 const* base) -> u8*
 {
-    using dreadstd::core::align_up;
-    using dreadstd::core::bit_cast;
-    using dreadstd::core::from_address;
-    using dreadstd::core::usize;
     auto const raw{bit_cast<usize>(base)};
     return from_address<u8>(align_up<CACHE_LINE>(raw));
 }

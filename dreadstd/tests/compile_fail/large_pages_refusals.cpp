@@ -18,19 +18,9 @@
 #include <dreadstd/mm/large_pages.hpp>
 #include <dreadstd/mm/pages.hpp>
 
-using dreadstd::mm::NodeId;
-using dreadstd::mm::PageSize;
-
 namespace
 {
 using dreadstd::mm::LargePageSource;
-using dreadstd::mm::PAGE_SIZE;
-using dreadstd::mm::PageError;
-using dreadstd::mm::PhysAddr;
-using dreadstd::core::Result;
-using dreadstd::core::u8;
-using dreadstd::core::Unit;
-using dreadstd::core::usize;
 
 /// A source that only knows base pages: `PageSource`'s shape, with no page size
 /// and no node in its arguments. It cannot be asked for a large page at all,
@@ -91,7 +81,6 @@ struct SmallSource
                                    NodeId node) noexcept
         -> Result<PhysAddr, PageError>
     {
-        using dreadstd::core::u64;
         (void)count;
         (void)size;
         (void)node;
@@ -133,7 +122,6 @@ auto main() -> int
     using dreadstd::mm::alloc_node_run;
     using dreadstd::mm::NodePool;
     using dreadstd::mm::NodeSlot;
-    using dreadstd::core::u32;
 #if defined(CASE_LARGE_PAGES_FOUR_KIB_ONLY)
     // A source that only allocates base pages satisfies `PageSource` and not
     // this: the constraint has no argument in which a size or a node could

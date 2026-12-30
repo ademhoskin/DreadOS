@@ -33,7 +33,6 @@ namespace
 /// A precondition check written the way the library writes them.
 auto checked_positive(int v) -> int
 {
-    using dreadstd::core::contract_violation;
     if (v <= 0)
     {
         contract_violation();

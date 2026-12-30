@@ -26,14 +26,10 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::core::Array;
 using dreadstd::net::Credits;
 using dreadstd::net::Endpoint;
 using dreadstd::net::EndpointError;
 using dreadstd::core::RingBuffer;
-using dreadstd::core::Span;
-using dreadstd::core::u32;
-using dreadstd::core::u8;
 
 namespace
 {
@@ -227,7 +223,6 @@ TEST_CASE("a pump loop loses no message as credits recycle")
 
 TEST_CASE("recv on a silent peer returns Empty and consumes nothing")
 {
-    using dreadstd::core::usize;
     Link link{};
     Credits<4> host_credits{};
     Credits<4> peer_credits{};
@@ -250,7 +245,6 @@ TEST_CASE("recv on a silent peer returns Empty and consumes nothing")
 
 TEST_CASE("recv waits for a whole message and never takes a partial one")
 {
-    using dreadstd::core::u16;
     Link link{};
     Credits<4> host_credits{};
     Credits<4> peer_credits{};
@@ -276,7 +270,6 @@ TEST_CASE("recv waits for a whole message and never takes a partial one")
 
 TEST_CASE("a ring too small for one message traps")
 {
-    using dreadstd::core::u64;
     Array<u8, 4> inbound_storage{};
     Array<u8, 64> outbound_storage{};
     RingBuffer inbound{

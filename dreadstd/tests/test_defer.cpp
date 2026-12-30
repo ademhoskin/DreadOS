@@ -17,8 +17,6 @@
 
 using dreadstd::core::defer;
 using dreadstd::core::ScopeExit;
-using dreadstd::core::u32;
-using dreadstd::core::usize;
 
 namespace
 {

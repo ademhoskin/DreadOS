@@ -21,18 +21,8 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::mm::PAGE_SIZE;
-using dreadstd::mm::PageError;
-using dreadstd::mm::PageSource;
-
 namespace
 {
-using dreadstd::mm::PhysAddr;
-using dreadstd::core::Result;
-using dreadstd::core::u64;
-using dreadstd::core::Unit;
-using dreadstd::core::usize;
-
 /// How many frames the fake starts with.
 constexpr usize FAKE_FRAMES{8};
 

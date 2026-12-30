@@ -20,7 +20,6 @@
 #include <doctest/doctest.h>
 
 using dreadstd::sync::Once;
-using dreadstd::core::u32;
 
 namespace
 {
@@ -90,10 +89,6 @@ TEST_CASE("a losing caller does not invoke its own callable")
 
 TEST_CASE("many threads racing produce exactly one execution")
 {
-    using dreadstd::core::Array;
-    using dreadstd::sync::Atomic;
-    using dreadstd::core::usize;
-
     constexpr usize THREAD_COUNT{8};
 
     Once flag{};

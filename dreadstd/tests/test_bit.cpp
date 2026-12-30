@@ -21,14 +21,9 @@ using dreadstd::core::ctz;
 using dreadstd::core::popcount;
 using dreadstd::core::rotl;
 using dreadstd::core::rotr;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
 
 namespace
 {
-using dreadstd::core::Array;
 /// One test per bit, so this shares nothing with the builtin under test.
 ///
 /// @param value the word to count

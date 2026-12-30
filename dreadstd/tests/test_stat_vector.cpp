@@ -17,10 +17,6 @@
 #include <doctest/doctest.h>
 
 using dreadstd::core::StatVector;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 using dreadstd::core::VectorError;
 
 namespace

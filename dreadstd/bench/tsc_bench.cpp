@@ -45,12 +45,6 @@
 #include <cstring>
 #include <ctime>
 
-using dreadstd::core::Array;
-using dreadstd::core::Span;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
-
 namespace
 {
 // `xxd -i` output: `k_thresholds_text[]` and `k_thresholds_text_len`, promoted
@@ -62,8 +56,6 @@ namespace
 
 namespace
 {
-using dreadstd::core::u32;
-
 /// Bytes in the line this harness measures in. One cache line, and the floor an
 /// Ethernet frame fills: a 64-byte frame is 84 bytes on the wire and that
 /// arithmetic lives in the inventory.

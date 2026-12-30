@@ -18,12 +18,10 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::sync::Atomic;
 using dreadstd::core::FlagEnum;
 using dreadstd::core::Flags;
 using dreadstd::core::detail::is_default_constructible_v;
 using dreadstd::core::detail::is_trivially_copyable_v;
-using dreadstd::core::Result;
 
 namespace
 {

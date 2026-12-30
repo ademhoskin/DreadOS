@@ -105,8 +105,12 @@ A claim without a gate is a comment. Budgets are numbers in
   block when several functions there need it, and at file scope only when the name is
   used across more than one namespace block. This applies to `.cpp` files only —
   **headers never write `using`, not even scoped ones**; they spell names fully
-  qualified so every includer sees the same file. Headers also
-  never write `using namespace`.
+  qualified so every includer sees the same file.
+  `dreadstd/include/dreadstd/prelude.hpp` is the one header that may write `using`:
+  it is force-included into every consumer TU, and the names it exposes are written
+  unqualified in `.cpp` files and must not be re-declared with `using`. Every other
+  name keeps the narrowest-scope rule, and all other headers never write `using` and
+  spell names fully qualified. Headers never write `using namespace`.
 - Naming: `snake_case` functions and variables, `PascalCase` types/concepts/enumerators,
   `m_` members, `k_` member constants, `SCREAMING_SNAKE_CASE` namespace-scope
   `constexpr`, `namespace dread::...` closed with `}  // namespace dread`.

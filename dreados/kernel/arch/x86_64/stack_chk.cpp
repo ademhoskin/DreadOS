@@ -1,8 +1,6 @@
 #include <dreadstd/core/contract.hpp>
 #include <dreadstd/core/widths.hpp>
 
-using dreadstd::core::u64;
-
 extern "C"
 {
     /// Named by -mstack-protector-guard=global; the kernel has no TLS, so the
@@ -13,8 +11,6 @@ extern "C"
 
     [[noreturn]] void __stack_chk_fail()
     {
-        using dreadstd::core::contract_violation;
-
         contract_violation();
     }
 }

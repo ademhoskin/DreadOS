@@ -19,9 +19,7 @@ using dreadstd::core::checked_sub;
 using dreadstd::chrono::Clock;
 using dreadstd::chrono::Duration;
 using dreadstd::chrono::duration_between;
-using dreadstd::core::i64;
 using dreadstd::chrono::Instant;
-using dreadstd::core::Result;
 
 namespace
 {

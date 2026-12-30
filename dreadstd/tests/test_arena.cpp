@@ -21,10 +21,6 @@
 
 using dreadstd::mm::Arena;
 using dreadstd::mm::ArenaError;
-using dreadstd::core::Array;
-using dreadstd::core::Span;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 
 namespace
 {

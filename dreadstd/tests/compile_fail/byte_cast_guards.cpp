@@ -19,8 +19,6 @@ auto main() -> int
 {
     using dreadstd::core::as_byte_span;
     using dreadstd::core::as_const_byte_span;
-    using dreadstd::core::Span;
-    using dreadstd::core::u8;
 #if defined(CASE_AS_BYTE_SPAN_ON_SPAN)
     u8 buf[4]{};
     Span<u8> view{buf};

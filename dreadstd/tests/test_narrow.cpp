@@ -18,17 +18,8 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::core::i16;
-using dreadstd::core::i32;
-using dreadstd::core::i64;
-using dreadstd::core::i8;
 using dreadstd::core::narrow;
-using dreadstd::core::narrow_cast;
 using dreadstd::core::NarrowError;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
 
 namespace
 {

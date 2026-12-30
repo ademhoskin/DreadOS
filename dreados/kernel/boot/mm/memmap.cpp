@@ -12,10 +12,8 @@
 
 namespace
 {
-using dreadstd::core::u64;
 using dreados::boot::mm::UsableMap;
 using dreados::mm::UsableRange;
-using dreadstd::core::usize;
 
 /// @return whether `[base, base + length)` fits in `u64`
 [[nodiscard]] auto fits(u64 base, u64 length) noexcept -> bool
@@ -46,11 +44,9 @@ auto remove_span(UsableMap& map, usize index) noexcept -> void
 /// them in one step and the live count grows only when nothing merges.
 auto insert_span(UsableMap& map, u64 lo, u64 hi) noexcept -> void
 {
-    using dreadstd::core::contract_violation;
     using dreadstd::core::max;
     using dreados::boot::mm::MAX_USABLE_RANGES;
     using dreadstd::core::min;
-    using dreadstd::mm::PhysAddr;
 
     usize first{0};
     while (first < map.m_count && range_end(map.m_ranges[first]) < lo)
@@ -97,12 +93,6 @@ auto insert_span(UsableMap& map, u64 lo, u64 hi) noexcept -> void
 
 namespace dreados::boot::mm
 {
-using dreadstd::core::contract_violation;
-using dreadstd::mm::PhysAddr;
-using dreadstd::core::Span;
-using dreadstd::core::u64;
-using dreadstd::core::usize;
-
 auto UsableMap::span() const noexcept -> Span<UsableRange const>
 {
     return {m_ranges.data(), m_count};
@@ -122,7 +112,6 @@ auto build_usable_map(Span<BootRegion const> regions) noexcept -> UsableMap
 {
     using dreadstd::core::align_down;
     using dreadstd::core::checked_align_up;
-    using dreadstd::mm::PAGE_SIZE;
 
     UsableMap map{};
     for (BootRegion const& region : regions)

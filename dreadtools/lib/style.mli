@@ -7,6 +7,9 @@
     - a qualified [dreadstd::], [dread::] or [dreados::] name may not appear at
       a use site;
     - [using namespace] is not allowed;
+    - a [.cpp] may not re-declare a name the prelude already exposes with a
+      fully qualified [dreadstd::] [using] declaration (a leading `::` is
+      accepted); alias-qualified spellings are not resolved;
     - every named using declaration sits at the narrowest scope that encloses
       all of its uses, at the top of that scope, and each block is sorted
       case-insensitively by the name it imports;
@@ -36,6 +39,19 @@ type violation = { path : string; line : int; reason : string; header : bool }
 val analyse : path:string -> text:string -> violation list
 (** Scan one translation unit. [path] appears in the report and selects the
     reinterpret_cast allowlist. *)
+
+val analyse_with_prelude :
+  prelude:string list -> path:string -> text:string -> violation list
+(** Like {!analyse}, with [prelude] as the list of names the prelude exposes; a
+    [using] declaration of one of them in a [.cpp] is reported. *)
+
+val prelude_names_of_text : string -> string list
+(** The distinct names declared by [using] in a prelude header's text, sorted.
+*)
+
+val prelude_names : root:string -> string list
+(** The names the prelude exposes at [root], read from
+    [dreadstd/include/dreadstd/prelude.hpp]; empty when the file is absent. *)
 
 val scan_root : root:string -> violation list
 (** Scan every in-scope [.cpp] and [.hpp] below [root], in path then line order.

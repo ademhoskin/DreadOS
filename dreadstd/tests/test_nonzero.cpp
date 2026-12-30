@@ -18,9 +18,6 @@
 using dreadstd::core::checked_nonzero;
 using dreadstd::core::NonZero;
 using dreadstd::core::NonZeroError;
-using dreadstd::core::Result;
-using dreadstd::core::u32;
-using dreadstd::core::u8;
 
 // ---------------------------------------------------------------------------
 // Layout and storage properties

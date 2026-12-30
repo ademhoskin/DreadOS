@@ -23,15 +23,10 @@ using dreadstd::core::crc32;
 using dreadstd::core::crc32c;
 using dreadstd::core::fnv1a_32;
 using dreadstd::core::fnv1a_64;
-using dreadstd::core::Span;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 using dreadstd::core::xxh64;
 
 namespace
 {
-using dreadstd::core::Array;
-
 /// A literal's bytes, without the terminating null.
 ///
 /// `char` may be signed, so each character is cast to `u8` rather than

@@ -25,15 +25,8 @@
 #include <cstdio>
 #include <ctime>
 
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-
 namespace
 {
-using dreadstd::core::Array;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
-
 /// Written by every loop and read once, so the optimizer cannot delete the
 /// work.
 u64 volatile g_sink{0};

@@ -15,14 +15,8 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::core::Array;
-using dreadstd::core::CACHE_LINE;
 using dreadstd::core::CacheLine;
 using dreadstd::core::Padded;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 
 namespace
 {

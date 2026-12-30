@@ -16,14 +16,8 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::sync::Atomic;
 using dreadstd::sync::detail::atomic_order;
 using dreadstd::sync::AtomicValue;
-using dreadstd::sync::Order;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
 
 // ---------------------------------------------------------------------------
 // Compile-time: the widths are always lock-free, so no libatomic call appears

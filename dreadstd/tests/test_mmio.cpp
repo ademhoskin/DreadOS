@@ -14,11 +14,6 @@
 
 using dreadstd::io::Mmio;
 using dreadstd::io::MmioValue;
-using dreadstd::sync::Order;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
 
 namespace
 {
@@ -128,7 +123,6 @@ TEST_CASE("copying the handle copies the address, not the register")
 
 TEST_CASE("from_address builds a handle from the integer address")
 {
-    using dreadstd::core::usize;
     u32 storage{0x5A5A5A5A};
     auto const address{reinterpret_cast<usize>(&storage)};
     Mmio<u32> reg{Mmio<u32>::from_address(address)};

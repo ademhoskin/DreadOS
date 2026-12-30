@@ -18,9 +18,6 @@
 #include <dreadstd/core/widths.hpp>
 #include <dreadstd/sync/atomic.hpp>
 
-using dreadstd::sync::Atomic;
-using dreadstd::core::u64;
-
 extern "C" auto probe_load_relaxed(Atomic<u64> const& value) -> u64
 {
     return value.load_relaxed();
@@ -48,7 +45,6 @@ extern "C" auto probe_fetch_add(Atomic<u64>& value, u64 delta) -> u64
 
 extern "C" auto probe_fetch_sub(Atomic<u64>& value, u64 delta) -> u64
 {
-    using dreadstd::sync::Order;
     return value.fetch_sub(delta, Order::AcqRel);
 }
 

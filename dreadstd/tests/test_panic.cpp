@@ -26,9 +26,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-using dreadstd::core::contract_violation;
 using dreadstd::core::SourceLocation;
-using dreadstd::core::u32;
 
 // The platform's half of `platform::halt`: this hosted test is the platform,
 // and it dies the way the library expects a halt to. Declared by dreadstd,
@@ -44,14 +42,11 @@ namespace dreadstd::core::platform
 
 namespace
 {
-using dreadstd::core::Array;
 using dreadstd::core::detail::is_same_v;
 using dreadstd::core::panic;
 using dreadstd::core::panic_hook;
 using dreadstd::core::set_panic_hook;
 using dreadstd::core::StrView;
-using dreadstd::core::Unit;
-using dreadstd::core::usize;
 
 /// Room for the longest message below; a longer one is truncated, which no case
 /// here relies on.

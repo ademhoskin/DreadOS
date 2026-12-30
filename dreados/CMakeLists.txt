@@ -44,6 +44,8 @@ set(DREAD_KERNEL_FLAGS_ASM
     -fdata-sections
     -fno-pie)
 
+set(DREAD_PRELUDE "${CMAKE_SOURCE_DIR}/dreadstd/include/dreadstd/prelude.hpp")
+
 if(DREAD_BUILD_KERNEL)
     file(GLOB_RECURSE DREAD_KERNEL_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/kernel/*.cpp"
@@ -59,11 +61,16 @@ if(DREAD_BUILD_KERNEL)
         # into a call to itself (design S4.3).
         foreach(source IN LISTS DREAD_KERNEL_SOURCES)
             if(source MATCHES "/mem\\.(cpp|cc|S)$")
-                set_source_files_properties("${source}" PROPERTIES COMPILE_OPTIONS "-fno-builtin")
+                set_source_files_properties("${source}" PROPERTIES
+                    COMPILE_OPTIONS "-fno-builtin"
+                    SKIP_PRECOMPILE_HEADERS TRUE)
             endif()
         endforeach()
 
         add_executable(vmlinux ${DREAD_KERNEL_SOURCES})
+        target_precompile_headers(vmlinux PRIVATE "${DREAD_PRELUDE}")
+        target_compile_options(vmlinux PRIVATE
+            "$<$<COMPILE_LANGUAGE:CXX>:-include;${DREAD_PRELUDE}>")
         target_compile_options(vmlinux PRIVATE
             "$<$<COMPILE_LANGUAGE:CXX>:${DREAD_WARNINGS};${DREAD_KERNEL_FLAGS_CXX}>"
             "$<$<COMPILE_LANGUAGE:ASM>:${DREAD_KERNEL_FLAGS_ASM}>")
@@ -94,6 +101,8 @@ if(DREAD_BUILD_KERNEL)
         add_library(dreadstd_umbrella_kernel OBJECT
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/umbrella/umbrella_kernel.cpp")
         target_compile_options(dreadstd_umbrella_kernel PRIVATE
+            -include "${DREAD_PRELUDE}")
+        target_compile_options(dreadstd_umbrella_kernel PRIVATE
             "$<$<COMPILE_LANGUAGE:CXX>:${DREAD_WARNINGS};${DREAD_KERNEL_FLAGS_CXX}>")
         target_include_directories(dreadstd_umbrella_kernel PRIVATE
             "${CMAKE_SOURCE_DIR}/dreadstd/include")
@@ -110,6 +119,8 @@ if(DREAD_BUILD_HOST_TESTS)
     # here with the host flags only.
     add_library(dreadstd_umbrella_host OBJECT
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/umbrella/umbrella_host.cpp")
+    target_compile_options(dreadstd_umbrella_host PRIVATE
+        -include "${DREAD_PRELUDE}")
     target_include_directories(dreadstd_umbrella_host PRIVATE
         "${CMAKE_SOURCE_DIR}/dreadstd/include")
     target_compile_options(dreadstd_umbrella_host PRIVATE ${DREAD_WARNINGS})
@@ -135,10 +146,15 @@ if(DREAD_BUILD_HOST_TESTS)
     if(DREAD_HOSTABLE_SOURCES)
         foreach(source IN LISTS DREAD_HOSTABLE_SOURCES)
             if(source MATCHES "/mem\\.(cpp|cc|S)$")
-                set_source_files_properties("${source}" PROPERTIES COMPILE_OPTIONS "-fno-builtin")
+                set_source_files_properties("${source}" PROPERTIES
+                    COMPILE_OPTIONS "-fno-builtin"
+                    SKIP_PRECOMPILE_HEADERS TRUE)
             endif()
         endforeach()
         add_library(dread_core_host STATIC ${DREAD_HOSTABLE_SOURCES})
+        target_compile_options(dread_core_host PRIVATE
+            -include "${DREAD_PRELUDE}")
+        target_precompile_headers(dread_core_host PRIVATE "${DREAD_PRELUDE}")
         target_include_directories(dread_core_host PUBLIC
             "${CMAKE_CURRENT_SOURCE_DIR}"
             "${CMAKE_SOURCE_DIR}/dreadstd/include")
@@ -158,6 +174,9 @@ if(DREAD_BUILD_HOST_TESTS)
         foreach(source IN LISTS DREAD_HOST_TEST_SOURCES)
             get_filename_component(test_name "${source}" NAME_WE)
             add_executable(${test_name} "${source}")
+            target_compile_options(${test_name} PRIVATE
+                -include "${DREAD_PRELUDE}")
+            target_precompile_headers(${test_name} PRIVATE "${DREAD_PRELUDE}")
             target_compile_options(${test_name} PRIVATE ${DREAD_WARNINGS})
             target_include_directories(${test_name} SYSTEM PRIVATE
                 "${CMAKE_SOURCE_DIR}/dreadstd/third_party"

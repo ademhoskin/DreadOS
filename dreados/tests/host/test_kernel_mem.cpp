@@ -26,20 +26,10 @@ using dreados::boot::mm::BootRegion;
 using dreados::mm::FrameAllocator;
 using dreados::mm::KernelMemory;
 using dreados::mm::Metadata;
-using dreadstd::mm::PAGE_SIZE;
-using dreadstd::mm::PhysAddr;
-using dreadstd::core::Span;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
 using dreados::boot::mm::UsableMap;
-using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::core::CACHE_LINE;
-using dreadstd::mm::PageSource;
-using dreadstd::core::Unit;
-
 /// Frames in the fixture's single usable region.
 constexpr usize K_FRAMES{8};
 /// Bytes in that region.
@@ -86,8 +76,6 @@ constexpr usize K_ALIGN_SLACK{CACHE_LINE};
 [[nodiscard]] auto usable_map(BootRegion const& entry) -> UsableMap
 {
     using dreados::boot::mm::build_usable_map;
-    using dreadstd::core::Span;
-    using dreadstd::core::usize;
     BootRegion const regions[1]{entry};
     return build_usable_map(Span<BootRegion const>(regions, usize{1}));
 }
@@ -95,10 +83,6 @@ constexpr usize K_ALIGN_SLACK{CACHE_LINE};
 /// @return `base` rounded up to a cache-line boundary
 [[nodiscard]] auto align64(u8 const* base) -> u8*
 {
-    using dreadstd::core::align_up;
-    using dreadstd::core::bit_cast;
-    using dreadstd::core::from_address;
-    using dreadstd::core::usize;
     auto const raw{bit_cast<usize>(base)};
     return from_address<u8>(align_up<CACHE_LINE>(raw));
 }

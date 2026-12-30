@@ -22,12 +22,9 @@
 #include <doctest/doctest.h>
 
 using dreadstd::sync::Seqlock;
-using dreadstd::core::u32;
 
 namespace
 {
-using dreadstd::sync::Atomic;
-
 /// A payload whose fields must agree. Both fields are atomic so the test itself
 /// has no data race; the seqlock is what keeps the pair consistent.
 struct Snapshot
@@ -76,8 +73,6 @@ static_assert(!Readable<ThrowingSampler>,
 
 TEST_CASE("a read with no writer samples once and returns the value")
 {
-    using dreadstd::core::usize;
-
     Payload payload{};
     payload.first.store_release(7);
     payload.second.store_release(7);

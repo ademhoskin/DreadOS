@@ -17,8 +17,6 @@
 
 using dreadstd::core::NonNull;
 using dreadstd::core::NullError;
-using dreadstd::core::Result;
-using dreadstd::core::u32;
 
 namespace
 {

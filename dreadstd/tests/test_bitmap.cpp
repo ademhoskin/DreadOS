@@ -14,7 +14,6 @@
 using dreadstd::core::Bitmap;
 using dreadstd::core::BitmapError;
 using dreadstd::core::detail::is_trivially_copyable_v;
-using dreadstd::core::u64;
 
 namespace
 {
@@ -145,7 +144,6 @@ static_assert(is_trivially_copyable_v<Bitmap<130>>);
 
 TEST_CASE("a bitmap filled from run-time indices counts and finds them")
 {
-    using dreadstd::core::usize;
     usize const count{67};
     Bitmap<128> bits{};
 

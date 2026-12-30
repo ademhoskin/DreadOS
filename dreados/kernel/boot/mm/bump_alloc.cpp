@@ -7,22 +7,9 @@
 
 namespace dreados::boot::mm
 {
-
-using dreadstd::mm::ByteOffset;
-using dreadstd::core::contract_violation;
-using dreadstd::mm::PAGE_SIZE;
-using dreadstd::mm::PageError;
-using dreadstd::mm::PhysAddr;
-using dreadstd::core::Result;
-using dreadstd::core::u8;
-using dreadstd::core::Unit;
-using dreadstd::core::usize;
-
 auto BumpAllocator::over(PhysAddr start, usize frames, u8* hhdm_base) noexcept
     -> BumpAllocator
 {
-    using dreadstd::core::is_aligned;
-
     if (!is_aligned<PAGE_SIZE>(start.to_u64()) || frames == 0)
     {
         contract_violation();
@@ -57,9 +44,6 @@ auto BumpAllocator::free_pages([[maybe_unused]] PhysAddr addr,
 auto BumpAllocator::take_carve_out(usize bytes) noexcept
     -> Result<PhysAddr, PageError>
 {
-    using dreadstd::core::align_up;
-    using dreadstd::core::CACHE_LINE;
-
     if (bytes == 0)
     {
         return Result<PhysAddr, PageError>::err(PageError::InvalidCount);
@@ -102,7 +86,6 @@ BumpAllocator::BumpAllocator(PhysAddr start,
 
 auto BumpAllocator::zero_frames(PhysAddr page, usize count) noexcept -> Unit
 {
-    using dreadstd::core::Span;
     using dreadstd::mm::zero;
 
     zero(Span<u8>{m_hhdm_base + page.to_u64(), count * PAGE_SIZE});

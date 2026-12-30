@@ -22,6 +22,15 @@
       }
     },
     {
+      "name": "tidy",
+      "displayName": "Ninja / Release / compile_commands without PCH",
+      "inherits": "dev",
+      "binaryDir": "${sourceDir}/build-tidy",
+      "cacheVariables": {
+        "CMAKE_DISABLE_PRECOMPILE_HEADERS": "ON"
+      }
+    },
+    {
       "name": "asan",
       "displayName": "Ninja / Release / ASan",
       "inherits": "dev",

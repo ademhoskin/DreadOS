@@ -17,12 +17,7 @@
 
 using dreadstd::io::Field;
 using dreadstd::io::Mmio;
-using dreadstd::sync::Order;
 using dreadstd::io::Register;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::u8;
 
 namespace
 {

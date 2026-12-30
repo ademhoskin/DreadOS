@@ -18,9 +18,6 @@
 #include <kernel/gen/limine_requests.hpp>
 
 using dreadstd::core::StrView;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::Unit;
 
 namespace
 {
@@ -54,8 +51,6 @@ extern "C" [[noreturn]] void boot_failed()
 namespace
 {
 using dreadstd::txt::Sink;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 
 /// The console seam: one byte per call, no allocation, no formatting.
 struct SerialSink
@@ -110,12 +105,7 @@ auto selects_smoke(StrView cmdline) -> bool
 auto prove_multi_page_smoke(u8* hhdm) -> bool
 {
     using dreados::mm::alloc_pages;
-    using dreadstd::core::Array;
     using dreados::mm::free_pages;
-    using dreadstd::core::is_aligned;
-    using dreadstd::mm::PAGE_SIZE;
-    using dreadstd::mm::PhysAddr;
-    using dreadstd::core::Span;
 
     Array<PhysAddr, 4> picked{};
     for (usize index{0}; index < picked.size(); ++index)
@@ -183,30 +173,21 @@ auto prove_multi_page_smoke(u8* hhdm) -> bool
 
 extern "C" [[noreturn]] void kmain()
 {
-    using dreadstd::core::align_up;
     using dreados::mm::alloc_pages;
-    using dreadstd::core::Array;
     using dreados::bootgen::base_revision_ok;
     using dreados::boot::mm::BootRegion;
     using dreados::boot::mm::build_usable_map;
     using dreados::boot::mm::BumpAllocator;
-    using dreadstd::core::CACHE_LINE;
     using dreados::bootgen::cmdline;
-    using dreadstd::core::contract_violation;
     using dreados::boot::mm::exclude;
     using dreados::mm::FrameAllocator;
     using dreados::mm::free_pages;
-    using dreadstd::core::from_address;
     using dreados::bootgen::hhdm_offset;
-    using dreadstd::core::is_aligned;
     using dreados::boot::mm::K_USABLE_TYPE;
     using dreados::mm::kernel_memory;
     using dreados::bootgen::memmap;
     using dreados::mm::Metadata;
-    using dreadstd::mm::PAGE_SIZE;
     using dreadstd::txt::printk;
-    using dreadstd::core::Span;
-    using dreadstd::core::u8;
     using dreados::boot::mm::UsableMap;
     using dreados::mm::UsableRange;
 

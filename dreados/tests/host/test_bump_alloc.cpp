@@ -21,19 +21,9 @@
 
 using dreados::boot::mm::BumpAllocator;
 using dreadstd_test::dies_by_signal;
-using dreadstd::mm::PAGE_SIZE;
-using dreadstd::mm::PageError;
-using dreadstd::mm::PhysAddr;
-using dreadstd::core::Span;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::mm::PageSource;
-using dreadstd::core::u64;
-using dreadstd::core::Unit;
-
 /// How many frames each fixture region carries.
 constexpr usize K_FRAMES{8};
 

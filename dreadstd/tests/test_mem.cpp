@@ -16,14 +16,9 @@
 
 #include <doctest/doctest.h>
 
-using dreadstd::core::Array;
 using dreadstd::mm::compare;
 using dreadstd::mm::copy;
 using dreadstd::mm::fill;
-using dreadstd::core::Span;
-using dreadstd::core::u32;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 using dreadstd::mm::zero;
 
 namespace
@@ -197,7 +192,6 @@ TEST_CASE("copy and fill of an empty view move nothing")
 
 TEST_CASE("compare orders every ordered pair of byte values, both directions")
 {
-    using dreadstd::core::isize;
     bool orders{true};
     for (u32 left{0}; left < 256; ++left)
     {

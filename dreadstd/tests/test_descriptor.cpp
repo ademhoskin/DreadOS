@@ -17,17 +17,10 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::core::Array;
 using dreadstd::net::DescriptorRing;
-using dreadstd::core::Span;
-using dreadstd::core::u16;
-using dreadstd::core::u32;
-using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::core::u64;
-
 constexpr usize LAPS{1000};
 
 /// A descriptor shaped like a device's: an address, a length, and an id a test

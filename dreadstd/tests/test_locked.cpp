@@ -19,7 +19,6 @@
 #include <doctest/doctest.h>
 
 using dreadstd::sync::Locked;
-using dreadstd::core::u32;
 
 namespace
 {
@@ -112,8 +111,6 @@ TEST_CASE("try_lock from another thread fails while this one holds it")
 
 TEST_CASE("mutual exclusion: four threads increment one guarded counter")
 {
-    using dreadstd::core::u64;
-    using dreadstd::core::usize;
     constexpr usize THREAD_COUNT{4};
     constexpr u64 INCREMENTS{20'000};
 

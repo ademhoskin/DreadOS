@@ -17,12 +17,8 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::core::Array;
 using dreadstd::core::Batch;
 using dreadstd::core::RingBuffer;
-using dreadstd::core::Span;
-using dreadstd::core::u8;
-using dreadstd::core::usize;
 
 // ---------------------------------------------------------------------------
 // Compile-time: a cursor is one producer, so it cannot be copied

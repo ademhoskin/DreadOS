@@ -14,11 +14,6 @@
 #include "death.hpp"
 #include <doctest/doctest.h>
 
-using dreadstd::core::Span;
-using dreadstd::core::u32;
-using dreadstd::core::u64;
-using dreadstd::core::usize;
-
 namespace
 {
 constexpr u32 NUMBERS[]{10, 20, 30, 40, 50};

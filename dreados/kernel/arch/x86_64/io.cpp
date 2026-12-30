@@ -3,14 +3,8 @@
 #include <dreadstd/core/platform.hpp>
 #include <dreadstd/core/widths.hpp>
 
-using dreadstd::core::u32;
-using dreadstd::core::u8;
-using dreadstd::core::Unit;
-
 namespace
 {
-using dreadstd::core::u16;
-
 /// A 16550 register address, distinct from a data byte so the two cannot be
 /// swapped.
 struct Port

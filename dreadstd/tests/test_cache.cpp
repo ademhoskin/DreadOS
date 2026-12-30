@@ -18,13 +18,10 @@
 #include <doctest/doctest.h>
 
 using dreadstd::mm::CacheMaintenance;
-using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::core::Array;
 using dreadstd::mm::CacheArch;
-using dreadstd::core::Unit;
 
 /// Room for the longest driver sequence below.
 constexpr usize LOG_CAPACITY{8};

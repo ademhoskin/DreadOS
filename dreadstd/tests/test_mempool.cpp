@@ -20,16 +20,10 @@
 
 using dreadstd::mm::MempoolError;
 using dreadstd::mm::Pool;
-using dreadstd::core::Span;
-using dreadstd::core::u32;
-using dreadstd::core::usize;
 
 namespace
 {
-using dreadstd::core::Array;
 using dreadstd::mm::Mempool;
-using dreadstd::core::Result;
-using dreadstd::core::Unit;
 
 /// A payload whose value proves the test is looking at the object it acquired.
 struct Slot
