@@ -307,12 +307,10 @@ auto FrameAllocator::tables(void* carve_base, Metadata const& meta) noexcept
     };
 }
 
-auto FrameAllocator::init(PhysAddr carve_base,
-                          Span<UsableRange const> map,
-                          u8* hhdm_base) noexcept -> FrameAllocator
+auto FrameAllocator::fill_tables(PhysAddr carve_base,
+                                 Span<UsableRange const> map,
+                                 u8* hhdm_base) noexcept -> Tables
 {
-    using dreadstd::core::u64;
-
     Metadata const meta{metadata_for(map)};
     u8* const carve{hhdm_base + carve_base.to_u64()};
     Tables const t{tables(carve, meta)};
@@ -364,7 +362,29 @@ auto FrameAllocator::init(PhysAddr carve_base,
         }
     }
 
-    return {t, hhdm_base};
+    return t;
+}
+
+auto FrameAllocator::init(PhysAddr carve_base,
+                          Span<UsableRange const> map,
+                          u8* hhdm_base) noexcept -> FrameAllocator
+{
+    return {fill_tables(carve_base, map, hhdm_base), hhdm_base};
+}
+
+auto FrameAllocator::attach(PhysAddr carve_base,
+                            Span<UsableRange const> map,
+                            u8* hhdm_base) noexcept -> Unit
+{
+    Tables const t{fill_tables(carve_base, map, hhdm_base)};
+    m_bits = t.bits;
+    m_entries = t.entries;
+    m_regions = t.regions;
+    m_chunk_count = t.chunk_count;
+    m_region_count = t.region_count;
+    m_hhdm_base = hhdm_base;
+    m_hint.store_relaxed(u64{0});
+    return Unit{};
 }
 
 FrameAllocator::FrameAllocator(Tables tables, u8* hhdm_base) noexcept

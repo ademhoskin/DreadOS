@@ -1,0 +1,7 @@
+---
+# This TU declares the freestanding mem* primitives under the kernel's parameter
+# names, but doctest pulls glibc <string.h> into the hosted build, so the two
+# declarations legitimately clash on names and redeclaration. The checks stay on
+# everywhere else.
+InheritParentConfig: true
+Checks: "-readability-inconsistent-declaration-parameter-name,-readability-redundant-declaration"

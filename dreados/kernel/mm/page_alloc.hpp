@@ -16,10 +16,12 @@
 /// maintained: the whole span belongs to the huge page's owner, so the 512 set
 /// bits describe frames the allocator does not hand out from the bitmap.
 ///
-/// The allocator satisfies `PageSource` and `LargePageSource`; nothing else is
-/// public. The metadata tables are laid out inside a carve-out the boot
-/// allocator hands over, so `metadata_for` says how large that carve must be
-/// and `tables` says where the three tables sit in it.
+/// The allocator satisfies `PageSource` and `LargePageSource`; beyond those
+/// concepts its public surface is default construction, `attach` for
+/// in-place initialization of a long-lived allocator, and the static
+/// metadata helpers. The metadata tables are laid out inside a carve-out the
+/// boot allocator hands over, so `metadata_for` says how large that carve
+/// must be and `tables` says where the three tables sit in it.
 ///
 /// @unc Double free, a forged (address, count) pair, and a free of a run that
 /// was never handed out are unrepresentable in the concepts; the implementation
@@ -100,10 +102,29 @@ struct Tables
     dreadstd::core::u64 region_count{0}; ///< regions the tables cover
 };
 
-/// Satisfies `PageSource` and `LargePageSource`; nothing else is public.
+/// Satisfies `PageSource` and `LargePageSource`, and exposes default
+/// construction, `attach` and the static metadata helpers.
 class FrameAllocator
 {
 public:
+    /// A default-constructed allocator with no tables; only a placeholder.
+    constexpr FrameAllocator() noexcept = default;
+
+    /// Builds the allocator's tables in a carve and attaches them to this
+    /// instance.
+    ///
+    /// @param carve_base the physical start of the metadata carve
+    /// @param map the usable spans to manage
+    /// @param hhdm_base the virtual address of physical 0, used to zero frames
+    /// @return `Unit`
+    /// @pre this allocator is default-constructed or not in use
+    /// @pre the carve is at least `metadata_for(map).bytes` bytes and outside
+    /// every usable span
+    /// @post the allocator behaves as one `init` returned for the same map
+    auto attach(dreadstd::mm::PhysAddr carve_base,
+                dreadstd::core::Span<UsableRange const> map,
+                dreadstd::core::u8* hhdm_base) noexcept -> dreadstd::core::Unit;
+
     /// The carve size and table sizes a map needs.
     ///
     /// @param map the usable spans the allocator will manage
@@ -195,6 +216,12 @@ private:
     static constexpr dreadstd::core::u16 K_FRAMES_PER_CHUNK{512};
     static constexpr dreadstd::core::u16 K_CHUNKS_PER_REGION{512};
 
+    /// Zeroes the metadata carve and fills the tables for `map`.
+    [[nodiscard]] static auto
+    fill_tables(dreadstd::mm::PhysAddr carve_base,
+                dreadstd::core::Span<UsableRange const> map,
+                dreadstd::core::u8* hhdm_base) noexcept -> Tables;
+
     FrameAllocator(Tables tables, dreadstd::core::u8* hhdm_base) noexcept;
 
     /// Claims one fully-free chunk as a single Huge2m page.
@@ -215,12 +242,12 @@ private:
     auto unmap_region_huge(dreadstd::core::u64 address) noexcept
         -> dreadstd::core::Unit;
 
-    ChunkBits* m_bits;
-    ChunkEntry* m_entries;
-    RegionEntry* m_regions;
-    dreadstd::core::u64 m_chunk_count;
-    dreadstd::core::u64 m_region_count;
-    dreadstd::sync::Atomic<dreadstd::core::u64> m_hint;
-    dreadstd::core::u8* m_hhdm_base;
+    ChunkBits* m_bits{nullptr};
+    ChunkEntry* m_entries{nullptr};
+    RegionEntry* m_regions{nullptr};
+    dreadstd::core::u64 m_chunk_count{0};
+    dreadstd::core::u64 m_region_count{0};
+    dreadstd::sync::Atomic<dreadstd::core::u64> m_hint{};
+    dreadstd::core::u8* m_hhdm_base{nullptr};
 };
 } // namespace dreados::mm

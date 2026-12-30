@@ -67,6 +67,10 @@ Checks:
   # A place-value loop always emits at least one digit; the do-while is the
   # honest shape and the bound is a data property, not a style choice.
   - "-cppcoreguidelines-avoid-do-while"
+  # Every variable declaration is brace-initialized by the style rule
+  # (AGENTS.md, docs/cpp.md), including members whose default init is already
+  # value-initialization; removing the braces is not allowed.
+  - "-readability-redundant-member-init"
   # <algorithm> and <ranges> are not in the freestanding subset; the loop in
   # Bitmap::any is the implementation, not a missed standard call.
   - "-readability-use-anyofallof"

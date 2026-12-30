@@ -3,6 +3,7 @@
 #include "dreadstd/core/contract.hpp"
 #include "dreadstd/mm/pages.hpp"
 #include "kernel/boot/mm/bump_alloc.hpp"
+#include "kernel/mm/kernel_mem.hpp"
 #include "kernel/mm/page_alloc.hpp"
 #include "limine.h"
 
@@ -52,6 +53,7 @@ extern "C" [[noreturn]] void boot_failed()
 namespace
 {
 using dreadstd::txt::Sink;
+using dreadstd::core::u8;
 using dreadstd::core::usize;
 
 /// The console seam: one byte per call, no allocation, no formatting.
@@ -101,11 +103,87 @@ auto selects_smoke(StrView cmdline) -> bool
     }
     return false;
 }
+
+/// Proves four distinct one-page allocations, HHDM write/read per frame, and a
+/// zeroed recycled frame. Returns false on any failure.
+auto prove_multi_page_smoke(u8* hhdm) -> bool
+{
+    using dreados::mm::alloc_pages;
+    using dreadstd::core::Array;
+    using dreados::mm::free_pages;
+    using dreadstd::core::is_aligned;
+    using dreadstd::mm::PAGE_SIZE;
+    using dreadstd::mm::PhysAddr;
+    using dreadstd::core::Span;
+
+    Array<PhysAddr, 4> picked{};
+    for (usize index{0}; index < picked.size(); ++index)
+    {
+        auto const page{alloc_pages(usize{1})};
+        if (!page.has_value() || !is_aligned<PAGE_SIZE>(page.value().to_u64()))
+        {
+            return false;
+        }
+        for (usize earlier{0}; earlier < index; ++earlier)
+        {
+            if (picked[earlier].to_u64() == page.value().to_u64())
+            {
+                return false;
+            }
+        }
+        picked[index] = page.value();
+        Span<u8> const bytes{hhdm + page.value().to_u64(), PAGE_SIZE};
+        u8 const pattern{static_cast<u8>(index + 1)};
+        for (u8& byte : bytes)
+        {
+            byte = pattern;
+        }
+    }
+    for (usize index{0}; index < picked.size(); ++index)
+    {
+        Span<u8> const bytes{
+            hhdm + picked[index].to_u64(),
+            PAGE_SIZE,
+        };
+        u8 const pattern{static_cast<u8>(index + 1)};
+        for (u8 const byte : bytes)
+        {
+            if (byte != pattern)
+            {
+                return false;
+            }
+        }
+    }
+    for (PhysAddr const address : picked)
+    {
+        free_pages(address, usize{1});
+    }
+    auto const recycled{alloc_pages(usize{1})};
+    if (!recycled.has_value() ||
+        !is_aligned<PAGE_SIZE>(recycled.value().to_u64()))
+    {
+        return false;
+    }
+    Span<u8 const> const recycled_bytes{
+        hhdm + recycled.value().to_u64(),
+        PAGE_SIZE,
+    };
+    for (u8 const byte : recycled_bytes)
+    {
+        if (byte != u8{0})
+        {
+            return false;
+        }
+    }
+    free_pages(recycled.value(), usize{1});
+    return true;
+}
 } // namespace
 
 extern "C" [[noreturn]] void kmain()
 {
     using dreadstd::core::align_up;
+    using dreados::mm::alloc_pages;
     using dreadstd::core::Array;
     using dreados::bootgen::base_revision_ok;
     using dreados::boot::mm::BootRegion;
@@ -115,10 +193,12 @@ extern "C" [[noreturn]] void kmain()
     using dreadstd::core::contract_violation;
     using dreados::boot::mm::exclude;
     using dreados::mm::FrameAllocator;
+    using dreados::mm::free_pages;
     using dreadstd::core::from_address;
     using dreados::bootgen::hhdm_offset;
     using dreadstd::core::is_aligned;
     using dreados::boot::mm::K_USABLE_TYPE;
+    using dreados::mm::kernel_memory;
     using dreados::bootgen::memmap;
     using dreados::mm::Metadata;
     using dreadstd::mm::PAGE_SIZE;
@@ -205,20 +285,23 @@ extern "C" [[noreturn]] void kmain()
     }
     printk(sink, "dread: memmap ok");
 
-    FrameAllocator allocator{
-        FrameAllocator::init(carved.value(), map.span(), hhdm),
-    };
-    auto const allocated{allocator.alloc_pages(usize{1})};
+    kernel_memory().init(map, carved.value(), hhdm);
+    auto const allocated{alloc_pages(usize{1})};
     if (!allocated.has_value() ||
         !is_aligned<PAGE_SIZE>(allocated.value().to_u64()))
     {
         early_exit(EXIT_BOOT_FAILED);
     }
-    allocator.free_pages(allocated.value(), usize{1});
+    free_pages(allocated.value(), usize{1});
     printk(sink, "dread: mm init ok");
 
     char const* const cmdline_text{cmdline()};
     if (cmdline_text == nullptr || !selects_smoke(as_view(cmdline_text)))
+    {
+        early_exit(EXIT_BOOT_FAILED);
+    }
+
+    if (!prove_multi_page_smoke(hhdm))
     {
         early_exit(EXIT_BOOT_FAILED);
     }
